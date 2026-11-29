@@ -6,6 +6,9 @@ import { useParams, useRouter } from 'next/navigation';
 import moment from 'moment';
 
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Avatar,
   Box,
@@ -23,7 +26,8 @@ import {
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import { DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, Trash, Wallet3 } from 'iconsax-react';
+import { ArrowDown2, DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, Trash, Wallet3 } from 'iconsax-react';
+import useUser from 'hooks/useUser';
 
 import MainCard from 'components/MainCard';
 import AccountingPanel from './AccountingPanel';
@@ -148,6 +152,28 @@ const getRecipientName = (item) => {
   return item?.nm_penerima || '-';
 };
 
+// Override perlakuan akunting per item saat Verify (dibaca be PdItemAccountingService.fromVerification).
+// Hanya untuk tim akunting; role sama dengan aksi controller di be PdAccountingController.
+const ACCOUNTING_OVERRIDE_ROLES = ['administrator', 'developer', 'controller', 'direktur'];
+const DEFAULT_ACCOUNTING_OVERRIDE = JSON.stringify({ classifications: [], economic_classes: [] }, null, 2);
+const ACCOUNTING_OVERRIDE_EXAMPLE =
+  '{"classifications":[{"request_item_id":"123","classification":{...}}],"economic_classes":[{"request_item_id":"123","value":"SERVICE"}]}';
+
+/** Teks JSON → { ok, value }. Kosong/default dikirim sebagai {} (tanpa override). */
+const parseAccountingOverride = (text) => {
+  if (!String(text || '').trim()) return { ok: true, value: {} };
+  try {
+    const value = JSON.parse(text);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false };
+    const { classifications = [], economic_classes: economicClasses = [] } = value;
+    if (!Array.isArray(classifications) || !Array.isArray(economicClasses)) return { ok: false };
+    if (!classifications.length && !economicClasses.length) return { ok: true, value: {} };
+    return { ok: true, value: { classifications, economic_classes: economicClasses } };
+  } catch (error) {
+    return { ok: false };
+  }
+};
+
 const isImageAttachment = (file) => ['png', 'jpg', 'jpeg', 'gif'].includes(String(file?.datatype || file?.url?.split('.').pop() || '').toLowerCase());
 
 export default function PengajuanDanaDetailPage() {
@@ -161,7 +187,9 @@ export default function PengajuanDanaDetailPage() {
   const [dialog, setDialog] = useState('');
   const [reason, setReason] = useState('');
   const [loadingAction, setLoadingAction] = useState(false);
-  const [accountingVerification, setAccountingVerification] = useState(JSON.stringify({ classifications: [], advances: [], economic_classes: [] }, null, 2));
+  const user = useUser();
+  const canOverrideAccounting = ACCOUNTING_OVERRIDE_ROLES.includes(String(user?.role || '').toLowerCase());
+  const [accountingVerification, setAccountingVerification] = useState(DEFAULT_ACCOUNTING_OVERRIDE);
   const [deletingItemId, setDeletingItemId] = useState(null);
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [attachmentToRemove, setAttachmentToRemove] = useState(null);
@@ -183,24 +211,8 @@ export default function PengajuanDanaDetailPage() {
   const statusLabel = row?.status === 'open' && row?.last_action === 'returned' ? 'Open - Perlu Revisi' : currentStatus.label;
 
   const handleOpenVerify = () => {
-    const economicClasses = [];
-    let current = {};
-    try {
-      current = JSON.parse(accountingVerification) || {};
-    } catch (error) {
-      current = {};
-    }
-    setAccountingVerification(
-      JSON.stringify(
-        {
-          classifications: Array.isArray(current.classifications) ? current.classifications : [],
-          advances: Array.isArray(current.advances) ? current.advances : [],
-          economic_classes: economicClasses
-        },
-        null,
-        2
-      )
-    );
+    // pengguna non-akunting selalu verify tanpa override
+    if (!canOverrideAccounting) setAccountingVerification(DEFAULT_ACCOUNTING_OVERRIDE);
     setDialog('verify');
   };
 
@@ -218,12 +230,18 @@ export default function PengajuanDanaDetailPage() {
       return;
     }
 
+    const accountingOverride = dialog === 'verify' ? parseAccountingOverride(canOverrideAccounting ? accountingVerification : '') : null;
+    if (accountingOverride && !accountingOverride.ok) {
+      openNotification({ open: true, title: 'error', message: 'Format pengaturan lanjutan tidak valid (harus JSON objek berisi classifications / economic_classes)', alert: { color: 'error' } });
+      return;
+    }
+
     setLoadingAction(true);
     try {
       if (dialog === 'approve') await approvePengajuanDana(id, {});
       if (dialog === 'reject') await rejectPengajuanDana(id, { reason: reason.trim() });
       if (dialog === 'return') await returnPengajuanDana(id, { reason: reason.trim() });
-      if (dialog === 'verify') await verifyPengajuanDana(id, { accounting: JSON.parse(accountingVerification) });
+      if (dialog === 'verify') await verifyPengajuanDana(id, { accounting: accountingOverride.value });
       if (dialog === 'delete') {
         await deletePengajuanDana(id);
         openNotification({ open: true, title: 'success', message: 'Pengajuan berhasil dihapus', alert: { color: 'success' } });
@@ -341,7 +359,7 @@ export default function PengajuanDanaDetailPage() {
   }
 
   console.log('permissions-----', permissions);
-  
+
   return (
     <Fragment>
       <Breadcrumbs custom heading="Detail Pengajuan Dana" links={breadcrumbLinks} />
@@ -622,8 +640,44 @@ export default function PengajuanDanaDetailPage() {
           onSubmit={handleAction}
           submitLabel="Verify"
         >
-          <Typography variant="body2">Proses akunting dimulai setelah verifikasi berhasil dan status menjadi close. Akun belanja memakai akun item pengajuan. Pengaturan berikut opsional untuk klasifikasi khusus seperti uang muka atau pajak masukan. Item pemasok tanpa master barang dibukukan sebagai beban sesuai akun item. Item dengan master barang dibukukan ke Persediaan Dalam Perjalanan.</Typography>
-          <TextField label="Pengaturan verifikasi khusus (JSON, opsional)" multiline minRows={3} value={accountingVerification} onChange={event => setAccountingVerification(event.target.value)} />
+          <Typography variant="body2" color="text.secondary">
+            Setelah verifikasi, item dibukukan memakai akun item pengajuan.
+          </Typography>
+          {canOverrideAccounting && (
+            <Accordion disableGutters variant="outlined" sx={{ '&:before': { display: 'none' } }}>
+              <AccordionSummary expandIcon={<ArrowDown2 size={16} />}>
+                <Typography variant="subtitle2">Pengaturan lanjutan (tim akunting)</Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Stack spacing={1.5}>
+                  <Typography variant="body2" color="text.secondary">
+                    Biarkan apa adanya bila tidak ada perlakuan khusus. Isi hanya untuk mengganti perlakuan akunting item tertentu, misalnya uang
+                    muka atau pajak masukan (<code>classifications</code>), atau menandai item pemasok langsung sebagai barang/jasa
+                    (<code>economic_classes</code>: <code>GOODS</code>/<code>SERVICE</code>). Item pemasok tanpa master barang dibukukan sebagai
+                    beban; item dengan master barang ke Persediaan Dalam Perjalanan. Pengaturan ini diabaikan bila integrasi akunting PD nonaktif.
+                  </Typography>
+                  <TextField
+                    label="Override perlakuan akunting per item (JSON)"
+                    multiline
+                    minRows={4}
+                    value={accountingVerification}
+                    onChange={(event) => setAccountingVerification(event.target.value)}
+                    error={!parseAccountingOverride(accountingVerification).ok}
+                    helperText={
+                      parseAccountingOverride(accountingVerification).ok ? `Contoh: ${ACCOUNTING_OVERRIDE_EXAMPLE}` : 'Format JSON tidak valid'
+                    }
+                    InputProps={{ sx: { fontFamily: 'monospace', fontSize: 12 } }}
+                    fullWidth
+                  />
+                  <Box>
+                    <Button size="small" onClick={() => setAccountingVerification(DEFAULT_ACCOUNTING_OVERRIDE)} disabled={loadingAction}>
+                      Kembalikan ke bawaan
+                    </Button>
+                  </Box>
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+          )}
         </ActionDialog>
 
         <ActionDialog
