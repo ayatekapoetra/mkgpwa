@@ -93,7 +93,7 @@ const ProfilePage = () => {
     setOpen(false);
   };
 
-  
+
 
   return (
     <Box sx={{ flexShrink: 0, ml: 0.75 }}>
@@ -173,7 +173,7 @@ const ProfilePage = () => {
                   </CardContent>
 
                   <TabPanel value={0} index={0} dir={theme.direction}>
-                    <ProfileTab handleLogout={handleLogout} />
+                    <ProfileTab handleLogout={handleLogout} onNavigate={() => setOpen(false)} />
                   </TabPanel>
                 </MainCard>
               </ClickAwayListener>
