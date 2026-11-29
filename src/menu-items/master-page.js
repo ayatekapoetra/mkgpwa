@@ -2,7 +2,7 @@
 import { FormattedMessage } from 'react-intl';
 
 // ASSETS
-import { Book1, I24Support, MessageProgramming, Truck, Box, Airdrop, VoiceCricle, Building3, UsdCoin } from 'iconsax-react';
+import { Book1, I24Support, MessageProgramming, Truck, Box, Airdrop, VoiceCricle, Building3, UsdCoin, CardCoin, WalletMoney } from 'iconsax-react';
 
 // ICONS
 const icons = {
@@ -14,7 +14,9 @@ const icons = {
   barang: Box,
   material: Airdrop,
   unit: Building3,
-  hargaBeli: UsdCoin
+  hargaBeli: UsdCoin,
+  akunBank: CardCoin,
+  akunKas: WalletMoney
 };
 
 // ==============================|| MENU ITEMS - PAGES ||============================== //
@@ -69,6 +71,20 @@ const MasterPage = {
       type: 'item',
       url: '/unit-bisnis',
       icon: icons.unit
+    },
+    {
+      id: 'akun-bank',
+      title: <FormattedMessage id="Akun Bank" />,
+      type: 'item',
+      url: '/akun-bank',
+      icon: icons.akunBank
+    },
+    {
+      id: 'akun-kas',
+      title: <FormattedMessage id="Akun Kas" />,
+      type: 'item',
+      url: '/akun-kas',
+      icon: icons.akunKas
     }
   ]
 };

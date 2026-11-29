@@ -49,6 +49,7 @@ import {
   useOrderPaymentDetail,
 } from "api/order-payments";
 import { openNotification } from "api/notification";
+import KeuMappingAlert from "./KeuMappingAlert";
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import MainCard from "components/MainCard";
 import BtnBack from "components/BtnBack";
@@ -1026,6 +1027,11 @@ export default function OrderPaymentDetailPage() {
               </Grid>
 
               <Grid item xs={12} md={6} />
+              {selectedWallet?.keu_mapping?.warning ? (
+                <Grid item xs={12}>
+                  <KeuMappingAlert wallet={selectedWallet} />
+                </Grid>
+              ) : null}
               <Grid item xs={12}>
                 <TextField
                   fullWidth

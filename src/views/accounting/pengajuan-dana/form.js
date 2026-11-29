@@ -118,7 +118,13 @@ const validationSchema = Yup.object({
         satuan: Yup.string().required('Satuan wajib diisi'),
         prioritas: Yup.string().required('Prioritas wajib diisi'),
         penerima: Yup.string().required('Penerima wajib diisi'),
-        type_bayar: Yup.string().required('Type bayar wajib diisi')
+        type_bayar: Yup.string().required('Type bayar wajib diisi'),
+        // PRD R4.5: gudang diisi → barang wajib (item tanpa master barang tidak bisa menjadi persediaan).
+        barang_id: Yup.string().when('gudang_id', {
+          is: (gudang) => Boolean(gudang) && String(gudang) !== '0',
+          then: (schema) => schema.required('Barang wajib dipilih bila gudang diisi'),
+          otherwise: (schema) => schema.nullable()
+        })
       })
     )
     .min(1, 'Minimal 1 item')
@@ -675,7 +681,9 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                                     <OptionBarang
                                       value={item.barang_id || ''}
                                       name={`items.${index}.barang_id`}
-                                      label="Barang (opsional)"
+                                      label={item.gudang_id ? 'Barang *' : 'Barang (opsional)'}
+                                      error={itemErrors.barang_id}
+                                      touched={Boolean(itemTouched.barang_id || itemTouched.gudang_id)}
                                       setFieldValue={setFieldValue}
                                       onSelect={(selectedBarang) => {
                                         setFieldValue(

@@ -26,6 +26,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, Trash, Wallet3 } from 'iconsax-react';
 
 import MainCard from 'components/MainCard';
+import AccountingPanel from './AccountingPanel';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import BtnBack from 'components/BtnBack';
 import LoadingScreen from 'components/screens/LoadingScreen';
@@ -62,13 +63,14 @@ const breadcrumbLinks = [
   { title: 'Detail' }
 ];
 
-function ActionDialog({ open, title, message, requireReason = false, loading = false, reason, onReasonChange, onClose, onSubmit, submitLabel }) {
+function ActionDialog({ open, title, message, children, requireReason = false, loading = false, reason, onReasonChange, onClose, onSubmit, submitLabel }) {
   return (
     <Dialog open={open} onClose={loading ? undefined : onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2">{message}</Typography>
+          {children}
           {requireReason && (
             <TextField
               label="Alasan"
@@ -159,6 +161,7 @@ export default function PengajuanDanaDetailPage() {
   const [dialog, setDialog] = useState('');
   const [reason, setReason] = useState('');
   const [loadingAction, setLoadingAction] = useState(false);
+  const [accountingVerification, setAccountingVerification] = useState(JSON.stringify({ classifications: [], advances: [], economic_classes: [] }, null, 2));
   const [deletingItemId, setDeletingItemId] = useState(null);
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [attachmentToRemove, setAttachmentToRemove] = useState(null);
@@ -179,6 +182,28 @@ export default function PengajuanDanaDetailPage() {
   const currentStatus = statusMeta[row?.status] || { label: row?.status || '-', color: 'default' };
   const statusLabel = row?.status === 'open' && row?.last_action === 'returned' ? 'Open - Perlu Revisi' : currentStatus.label;
 
+  const handleOpenVerify = () => {
+    const economicClasses = [];
+    let current = {};
+    try {
+      current = JSON.parse(accountingVerification) || {};
+    } catch (error) {
+      current = {};
+    }
+    setAccountingVerification(
+      JSON.stringify(
+        {
+          classifications: Array.isArray(current.classifications) ? current.classifications : [],
+          advances: Array.isArray(current.advances) ? current.advances : [],
+          economic_classes: economicClasses
+        },
+        null,
+        2
+      )
+    );
+    setDialog('verify');
+  };
+
   const handleCloseDialog = () => {
     if (loadingAction) return;
     setDialog('');
@@ -198,7 +223,7 @@ export default function PengajuanDanaDetailPage() {
       if (dialog === 'approve') await approvePengajuanDana(id, {});
       if (dialog === 'reject') await rejectPengajuanDana(id, { reason: reason.trim() });
       if (dialog === 'return') await returnPengajuanDana(id, { reason: reason.trim() });
-      if (dialog === 'verify') await verifyPengajuanDana(id, {});
+      if (dialog === 'verify') await verifyPengajuanDana(id, { accounting: JSON.parse(accountingVerification) });
       if (dialog === 'delete') {
         await deletePengajuanDana(id);
         openNotification({ open: true, title: 'success', message: 'Pengajuan berhasil dihapus', alert: { color: 'success' } });
@@ -499,6 +524,8 @@ export default function PengajuanDanaDetailPage() {
                   </Stack>
                 </SectionCard>
 
+                {row.status === 'close' && <AccountingPanel row={row} canValidate={permissions?.can_validate} />}
+
                 <SectionCard title="History Workflow" subtitle="Jejak perubahan status dan aktor dokumen" icon={<Profile2User size={20} />}>
                   <Stack spacing={1.5}>
                     {(row.histories || []).length === 0 ? <Typography variant="body2" color="text.secondary">Belum ada history workflow.</Typography> : null}
@@ -558,7 +585,7 @@ export default function PengajuanDanaDetailPage() {
                     <Typography variant="subtitle1" fontWeight={700}>Aksi Dokumen</Typography>
                     {row.status === 'open' && permissions.can_update && <Button component={Link} href={`/pengajuan-dana/${id}/edit`} variant="outlined">Edit Pengajuan</Button>}
                     {permissions.can_approve && <Button variant="contained" onClick={() => setDialog('approve')}>Approve</Button>}
-                    {permissions.can_verify && <Button variant="contained" color="success" onClick={() => setDialog('verify')}>Verify</Button>}
+                    {permissions.can_verify && <Button variant="contained" color="success" onClick={handleOpenVerify}>Verify</Button>}
                     {permissions.can_return && <Button variant="outlined" color="warning" onClick={() => setDialog('return')}>Return untuk Revisi</Button>}
                     {permissions.can_reject && <Button variant="outlined" color="error" onClick={() => setDialog('reject')}>Reject</Button>}
                     {row.status === 'open' && permissions.can_remove && <Button variant="outlined" color="error" onClick={() => setDialog('delete')}>Hapus Dokumen</Button>}
@@ -594,7 +621,10 @@ export default function PengajuanDanaDetailPage() {
           onClose={handleCloseDialog}
           onSubmit={handleAction}
           submitLabel="Verify"
-        />
+        >
+          <Typography variant="body2">Proses akunting dimulai setelah verifikasi berhasil dan status menjadi close. Akun belanja memakai akun item pengajuan. Pengaturan berikut opsional untuk klasifikasi khusus seperti uang muka atau pajak masukan. Item pemasok tanpa master barang dibukukan sebagai beban sesuai akun item. Item dengan master barang dibukukan ke Persediaan Dalam Perjalanan.</Typography>
+          <TextField label="Pengaturan verifikasi khusus (JSON, opsional)" multiline minRows={3} value={accountingVerification} onChange={event => setAccountingVerification(event.target.value)} />
+        </ActionDialog>
 
         <ActionDialog
           open={dialog === 'reject'}
