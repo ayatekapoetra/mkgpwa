@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -46,6 +46,7 @@ import { AttachmentRow, ConfirmActionDialog, Field, ReasonDialog, SectionCard, S
 import { AttachmentDialog, BupotDialog, EfakturDialog, PaymentDialog } from "./dialogs";
 import WorkflowGuide from "./WorkflowGuide";
 import AccountingCard from "./AccountingCard";
+import { DetailsView } from "./LineDetails";
 import {
   BILLING_LABELS,
   BUPOT_META,
@@ -187,6 +188,8 @@ export default function InvoiceDetailPage() {
   const bpMeta = BUPOT_META[header.bupot_status] || BUPOT_META.PENDING;
   const division = options.divisions.find((d) => d.code === header.division_code);
   const serviceName = (code) => options.service_codes.find((s) => s.code === code)?.name;
+  const revenueItemName = (code) => (code ? (options.revenue_items || []).find((i) => i.code === code)?.name || code : null);
+  const detailColumnsOf = (code) => (options.revenue_items || []).find((i) => i.code === code)?.detail_columns;
   const afterApproval = ["APPROVED", "PARTIALLY_PAID", "PAID", "CLOSED", "CANCELLED"].includes(header.status);
 
   const handleRemoveAttachment = async (file) => {
@@ -333,10 +336,14 @@ export default function InvoiceDetailPage() {
                 <SectionCard title="Nilai Invoice" icon={<Receipt21 size={20} />}>
                   {data.lines.length === 1 ? (
                     <Grid container spacing={2}>
+                      <Grid item xs={12} md={6}><Field label="Jenis Jasa" value={revenueItemName(data.lines[0].revenue_item_code)} /></Grid>
                       <Grid item xs={12} md={6}>
-                        <Field label="Kode Jasa" value={`${data.lines[0].service_code}${serviceName(data.lines[0].service_code) ? ` — ${serviceName(data.lines[0].service_code)}` : ""}`} />
+                        <Field label="Kode Jasa (pajak)" value={`${data.lines[0].service_code}${serviceName(data.lines[0].service_code) ? ` — ${serviceName(data.lines[0].service_code)}` : ""}`} />
                       </Grid>
                       <Grid item xs={12} md={6}><Field label="Uraian" value={data.lines[0].description} /></Grid>
+                      <Grid item xs={6} md={3}>
+                        <Field label="Qty × Harga" value={`${money(data.lines[0].qty)} ${data.lines[0].uom || ""} × ${money(data.lines[0].unit_price)}`} />
+                      </Grid>
                       <Grid item xs={6} md={3}><Field label="Nilai (DPP)" value={money(data.lines[0].line_base)} emphasize /></Grid>
                       <Grid item xs={6} md={3}>
                         <Field
@@ -349,6 +356,11 @@ export default function InvoiceDetailPage() {
                       ) : null}
                       {data.lines[0].is_reimbursement ? (
                         <Grid item xs={6} md={3}><Field label="Jenis" value="Penggantian biaya (reimburse)" /></Grid>
+                      ) : null}
+                      {data.lines[0].details?.length ? (
+                        <Grid item xs={12}>
+                          <DetailsView columns={detailColumnsOf(data.lines[0].revenue_item_code)} details={data.lines[0].details} />
+                        </Grid>
                       ) : null}
                     </Grid>
                   ) : (
@@ -366,11 +378,13 @@ export default function InvoiceDetailPage() {
                       </Box>
                       <Box component="tbody">
                         {data.lines.map((line) => (
-                          <Box component="tr" key={line.id || line.line_no}>
+                          <Fragment key={line.id || line.line_no}>
+                          <Box component="tr">
                             <Box component="td" sx={cellSx}>{line.line_no}</Box>
                             <Box component="td" sx={cellSx}>
                               <Typography variant="body2" fontWeight={600}>{line.description}</Typography>
                               <Typography variant="caption" color="text.secondary" display="block">
+                                {line.revenue_item_code ? `${revenueItemName(line.revenue_item_code)} · ` : ""}
                                 {line.service_code}
                                 {serviceName(line.service_code) ? ` — ${serviceName(line.service_code)}` : ""}
                               </Typography>
@@ -400,6 +414,15 @@ export default function InvoiceDetailPage() {
                               )}
                             </Box>
                           </Box>
+                          {line.details?.length ? (
+                            <Box component="tr">
+                              <Box component="td" sx={cellSx} />
+                              <Box component="td" colSpan={5} sx={{ ...cellSx, pt: 0 }}>
+                                <DetailsView columns={detailColumnsOf(line.revenue_item_code)} details={line.details} />
+                              </Box>
+                            </Box>
+                          ) : null}
+                          </Fragment>
                         ))}
                       </Box>
                     </Box>

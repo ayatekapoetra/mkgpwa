@@ -52,7 +52,7 @@ export default function SequenceDialog({ open, onClose }) {
       <DialogContent>
         <Stack spacing={2} pt={1}>
           <Alert severity="info">
-            Nomor final dibuat saat invoice disetujui dengan pola <b>Invc.{yy}-001/MTKR-AREA/I/{year}</b>, berurutan per entitas per tahun.
+            Nomor final dibuat saat invoice disetujui dengan pola <b>Invc.{yy}-001/MTKR-AREA/I/{year}</b> (CV Makkuraga Tama: <b>…/MT-AREA/…</b>), berurutan per entitas per tahun.
             Isi nomor urut terakhir yang sudah terbit di luar sistem agar nomor berikutnya tidak bentrok.
           </Alert>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

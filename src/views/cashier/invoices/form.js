@@ -22,24 +22,52 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { ArrowDown2, Calculator, InfoCircle, NoteText, Receipt21, Send2, Wallet3 } from "iconsax-react";
+import { ArrowDown2, Calculator, NoteText, Receipt21, Send2, Wallet3 } from "iconsax-react";
 
 import { createInvoice, invoiceAction, previewInvoice, updateInvoice, useDpCandidates } from "api/ar-invoices";
 import { openNotification } from "api/notification";
 
 import { ErrorList, SectionCard } from "./components";
+import { newDetail } from "./LineDetails";
+import LineItems, { applyRevenueItem, newLine } from "./LineItems";
 import NumberField from "./NumberField";
 import { formatDate, money, notifyError, notifySuccess, PPH_LABELS, today } from "./utils";
 
 const rawNumber = (v) => (v === null || v === undefined || v === "" ? "" : String(v));
-/** Pesan engine diawali "Baris 1:" — form ini hanya punya satu nilai, jadi prefiksnya dibuang. */
 const cleanMessage = (m) => String(m || "").replace(/^Baris \d+:\s*/, "");
+/** Nomor baris dari error server: `line_no`, atau awalan "Baris N:" pada pesan. */
+const errorLineNo = (e) => Number(e.line_no) || Number(String(e.message || "").match(/^Baris (\d+):/)?.[1]) || null;
+
+const lineFromData = (l) =>
+  newLine({
+    revenue_item_code: l.revenue_item_code || "",
+    service_code: l.service_code || "",
+    description: l.description || "",
+    qty: rawNumber(l.qty),
+    uom: l.uom || "",
+    unit_price: rawNumber(l.unit_price),
+    sbu_qualification: l.sbu_qualification || "",
+    minimum_charge: rawNumber(l.minimum_charge),
+    discount: Number(l.discount) ? rawNumber(l.discount) : "",
+    gross_up_factor: rawNumber(l.gross_up_factor),
+    details: (l.details || []).map((d) => newDetail({ cells: d.cells || {}, amount: rawNumber(d.amount) })),
+  });
+
+/** Payload ke server: buang `key` React dan nilai kosong opsional. */
+const linesPayload = (lines) =>
+  lines.map(({ key, details, ...l }) => ({
+    ...l,
+    details: (details || []).map((d) => ({ cells: d.cells, amount: d.amount === "-" ? "" : d.amount })),
+    minimum_charge: l.minimum_charge || null,
+    discount: l.discount || 0,
+    gross_up_factor: l.gross_up_factor || null,
+    sbu_qualification: l.sbu_qualification || null,
+  }));
 
 const CUSTOMER_FIELDS = ["customer_npwp", "customer_nitku", "customer_name", "customer_address"];
 
 function initialState(data) {
   const h = data?.header;
-  const line = data?.lines?.[0];
   if (!h) {
     return {
       bisnis_id: "",
@@ -62,10 +90,7 @@ function initialState(data) {
       pph_withheld_by_customer: true,
       notes: "",
       dp_ref_ids: [],
-      service_code: "",
-      description: "",
-      amount: "",
-      sbu_qualification: "",
+      lines: [newLine()],
     };
   }
   return {
@@ -89,10 +114,7 @@ function initialState(data) {
     pph_withheld_by_customer: h.pph_withheld_by_customer !== false,
     notes: h.notes || "",
     dp_ref_ids: (data.dp_refs || []).map((d) => d.id),
-    service_code: line?.service_code || "",
-    description: line?.description || "",
-    amount: rawNumber(h.gross_dpp || line?.line_base || ""),
-    sbu_qualification: line?.sbu_qualification || "",
+    lines: data.lines?.length ? data.lines.map(lineFromData) : [newLine()],
   };
 }
 
@@ -132,7 +154,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
   const [saveError, setSaveError] = useState(null);
   const requestRef = useRef(0);
 
-  const service = options.service_codes.find((s) => s.code === form.service_code) || null;
+  const revenueItems = options.revenue_items || [];
   const customer = options.customers.find((c) => String(c.id) === String(form.pelanggan_id)) || null;
   const entity = options.entities.find((e) => String(e.id) === String(form.bisnis_id)) || null;
   const needsContract = form.billing_type !== "NORMAL";
@@ -152,9 +174,10 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
   }, [form.invoice_date, form.payment_term_days, dueTouched]);
 
   // Pratinjau pajak dari backend (debounce).
-  const payloadKey = JSON.stringify({ ...form, id: invoiceId });
+  const payloadKey = JSON.stringify({ ...form, lines: linesPayload(form.lines), id: invoiceId });
+  const hasPricedLine = form.lines.some((l) => (l.revenue_item_code || l.service_code) && l.unit_price !== "");
   useEffect(() => {
-    if (!form.invoice_date || !form.service_code || form.amount === "") {
+    if (!form.invoice_date || !hasPricedLine) {
       setPreview(null);
       return undefined;
     }
@@ -195,24 +218,39 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
     });
   };
 
-  const selectService = (code) => {
-    const next = options.service_codes.find((s) => s.code === code);
-    setForm((prev) => ({
-      ...prev,
-      service_code: code,
-      sbu_qualification: code === "KONSTRUKSI" ? prev.sbu_qualification : "",
-      description: prev.description || next?.name || "",
-    }));
-  };
+  const changeLine = (index, patch) =>
+    setForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
+
+  const selectItem = (index, item) =>
+    setForm((prev) => {
+      const current = prev.lines[index];
+      const prevItem = revenueItems.find((i) => i.code === current.revenue_item_code);
+      const nextBilling = item?.billing_type && prev.billing_type === "NORMAL" ? item.billing_type : prev.billing_type;
+      return {
+        ...prev,
+        division_code: prev.division_code || item?.division_code || "",
+        billing_type: nextBilling,
+        dp_ref_ids: nextBilling === prev.billing_type ? prev.dp_ref_ids : [],
+        lines: prev.lines.map((l, i) => (i === index ? applyRevenueItem(l, item, prevItem) : l)),
+      };
+    });
+
+  const addLine = () => setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }));
+  const removeLine = (index) => setForm((prev) => ({ ...prev, lines: prev.lines.length > 1 ? prev.lines.filter((_, i) => i !== index) : prev.lines }));
 
   const allErrors = useMemo(() => [...(saveError?.errors || []), ...(preview?.errors || [])], [saveError, preview]);
-  const fieldErrors = useMemo(() => {
-    const map = {};
+  const { fieldErrors, lineErrors } = useMemo(() => {
+    const fields = {};
+    const byLine = {};
     for (const e of allErrors) {
-      const key = e.field || (e.line_no ? "amount" : null);
-      if (key && !map[key]) map[key] = cleanMessage(e.message);
+      const lineNo = errorLineNo(e);
+      if (lineNo) {
+        const message = cleanMessage(e.message);
+        byLine[lineNo] = byLine[lineNo] || [];
+        if (!byLine[lineNo].includes(message)) byLine[lineNo].push(message);
+      } else if (e.field && !fields[e.field]) fields[e.field] = cleanMessage(e.message);
     }
-    return map;
+    return { fieldErrors: fields, lineErrors: byLine };
   }, [allErrors]);
   const customerHasError = CUSTOMER_FIELDS.some((f) => fieldErrors[f]);
 
@@ -220,7 +258,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
     setSaving(true);
     setSaveError(null);
     try {
-      const payload = { ...form, ...(isEdit ? { version_no: initialData?.header?.version_no } : {}) };
+      const payload = { ...form, lines: linesPayload(form.lines), ...(isEdit ? { version_no: initialData?.header?.version_no } : {}) };
       const saved = isEdit ? await updateInvoice(invoiceId, payload) : await createInvoice(payload);
       const id = saved?.header?.id || invoiceId;
       if (submitAfter) {
@@ -246,7 +284,8 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
   const totals = preview?.totals;
   const warnings = preview?.warnings || [];
   const errors = preview?.errors || [];
-  const divisionPrefix = options.divisions.find((d) => d.code === form.division_code)?.prefix;
+  // Prefiks nomor: entitas (CV Makkuraga Tama → MT) atau divisi (MTKR/MTKD/…).
+  const numberPrefix = entity?.invoice_prefix || options.divisions.find((d) => d.code === form.division_code)?.prefix;
   const keyword = form.billing_type === "UANG_MUKA" ? "uang muka" : form.billing_type === "PELUNASAN" ? "pelunasan" : null;
 
   return (
@@ -260,7 +299,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
           ) : null}
           {saveError ? <ErrorList error={saveError} /> : null}
 
-          <SectionCard title="Informasi Invoice" subtitle="Penerbit, pelanggan, dan termin pembayaran" icon={<NoteText size={20} />}>
+          <SectionCard title="Informasi Invoice" subtitle="Penerbit, pelanggan, termin pembayaran, dan periode kerja" icon={<NoteText size={20} />}>
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>
                 <TextField
@@ -324,7 +363,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   value={form.area_code}
                   onChange={(e) => set("area_code", e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5))}
                   error={Boolean(fieldErrors.area_code)}
-                  helperText={fieldErrors.area_code || `Nomor: …/${divisionPrefix || "MTK?"}-${form.area_code || "AREA"}/…`}
+                  helperText={fieldErrors.area_code || `Nomor: …/${numberPrefix || "MTK?"}-${form.area_code || "AREA"}/…`}
                 />
               </Grid>
               <Grid item xs={12} sm={4}>
@@ -357,34 +396,26 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   helperText={fieldErrors.due_date}
                 />
               </Grid>
+              <Grid item xs={6}>
+                <TextField fullWidth type="date" label="Periode Kerja dari" InputLabelProps={{ shrink: true }} value={form.work_period_from} onChange={(e) => set("work_period_from", e.target.value)} />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="Periode Kerja sampai"
+                  InputLabelProps={{ shrink: true }}
+                  value={form.work_period_to}
+                  onChange={(e) => set("work_period_to", e.target.value)}
+                  error={Boolean(fieldErrors.work_period_to)}
+                  helperText={fieldErrors.work_period_to}
+                />
+              </Grid>
             </Grid>
           </SectionCard>
 
-          <SectionCard title="Nilai Invoice" subtitle="Nilai sebelum PPN — PPN & PPh dihitung otomatis" icon={<Receipt21 size={20} />}>
+          <SectionCard title="Item Invoice" subtitle="Nilai sebelum PPN — PPN & PPh dihitung otomatis dari total" icon={<Receipt21 size={20} />}>
             <Grid container spacing={2}>
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  select
-                  fullWidth
-                  required
-                  label="Kode Jasa"
-                  value={form.service_code}
-                  onChange={(e) => selectService(e.target.value)}
-                  SelectProps={{ renderValue: (v) => v }}
-                  helperText={service ? `${service.name}${service.pph_type ? ` · ${PPH_LABELS[service.pph_type] || service.pph_type}` : ""}` : "Menentukan tarif PPh"}
-                >
-                  {options.service_codes.map((s) => (
-                    <MenuItem key={s.code} value={s.code}>
-                      <Box>
-                        <Typography variant="body2">{s.code}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {s.name}
-                        </Typography>
-                      </Box>
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField
                   select
@@ -400,29 +431,6 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   ))}
                 </TextField>
               </Grid>
-              <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  required
-                  label="Uraian (tampil di faktur pajak)"
-                  value={form.description}
-                  onChange={(e) => set("description", e.target.value.slice(0, 255))}
-                  error={Boolean(fieldErrors.lines)}
-                  helperText={fieldErrors.lines || (keyword ? `Wajib memuat kata "${keyword}"` : `${form.description.length}/255`)}
-                />
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <NumberField
-                  fullWidth
-                  required
-                  label="Nilai Invoice (DPP, sebelum PPN)"
-                  value={form.amount}
-                  onChange={(v) => set("amount", v)}
-                  error={Boolean(fieldErrors.amount)}
-                  helperText={fieldErrors.amount || "Rupiah"}
-                  InputProps={{ startAdornment: <Typography color="text.secondary" mr={1}>Rp</Typography> }}
-                />
-              </Grid>
               <Grid item xs={12} sm={6}>
                 <FormControlLabel
                   sx={{ mt: { sm: 1 } }}
@@ -430,17 +438,6 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   label="Pelanggan memotong PPh"
                 />
               </Grid>
-              {form.service_code === "KONSTRUKSI" ? (
-                <Grid item xs={12} sm={6}>
-                  <TextField select fullWidth required label="Kualifikasi SBU" value={form.sbu_qualification} onChange={(e) => set("sbu_qualification", e.target.value)}>
-                    {options.sbu_qualifications.map((s) => (
-                      <MenuItem key={s.code} value={s.code}>
-                        {s.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
-              ) : null}
               {needsContract ? (
                 <>
                   <Grid item xs={12} sm={6}>
@@ -467,11 +464,26 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   </Grid>
                 </>
               ) : null}
-              {service?.is_reimbursement ? (
+              <Grid item xs={12}>
+                <LineItems
+                  lines={form.lines}
+                  options={options}
+                  divisionCode={form.division_code}
+                  lineErrors={lineErrors}
+                  previewLines={preview?.lines}
+                  previewing={previewing}
+                  keyword={keyword}
+                  onChangeLine={changeLine}
+                  onSelectItem={selectItem}
+                  onAdd={addLine}
+                  onRemove={removeLine}
+                />
+              </Grid>
+              {fieldErrors.lines ? (
                 <Grid item xs={12}>
-                  <Alert severity="info" icon={<InfoCircle size={18} />}>
-                    PPh 0% hanya bila invoice pihak ketiga dan bukti bayar diunggah saat Draft (di halaman detail). Tanpa keduanya, PPh dikenakan 2%.
-                  </Alert>
+                  <Typography variant="caption" color="error">
+                    {fieldErrors.lines}
+                  </Typography>
                 </Grid>
               ) : null}
             </Grid>
@@ -576,35 +588,19 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
             </AccordionDetails>
           </Accordion>
 
-          <Accordion disableGutters sx={accordionSx} defaultExpanded={Boolean(form.notes || form.work_period_from)}>
+          <Accordion disableGutters sx={accordionSx} defaultExpanded={Boolean(form.notes || (form.contract_ref && !needsContract))}>
             <AccordionSummary expandIcon={<ArrowDown2 size={18} />}>
               <Box>
                 <Typography variant="subtitle1" fontWeight={700}>
                   Keterangan Tambahan
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Opsional — periode kerja & catatan internal
+                  Opsional — no. kontrak & catatan internal
                 </Typography>
               </Box>
             </AccordionSummary>
             <AccordionDetails>
               <Grid container spacing={2}>
-                <Grid item xs={6}>
-                  <TextField fullWidth size="small" type="date" label="Periode Kerja dari" InputLabelProps={{ shrink: true }} value={form.work_period_from} onChange={(e) => set("work_period_from", e.target.value)} />
-                </Grid>
-                <Grid item xs={6}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    type="date"
-                    label="sampai"
-                    InputLabelProps={{ shrink: true }}
-                    value={form.work_period_to}
-                    onChange={(e) => set("work_period_to", e.target.value)}
-                    error={Boolean(fieldErrors.work_period_to)}
-                    helperText={fieldErrors.work_period_to}
-                  />
-                </Grid>
                 {!needsContract ? (
                   <Grid item xs={12}>
                     <TextField fullWidth size="small" label="No. Kontrak / PO Pelanggan" value={form.contract_ref} onChange={(e) => set("contract_ref", e.target.value)} />
@@ -621,7 +617,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
 
       <Grid item xs={12} lg={4}>
         <Box sx={{ position: { lg: "sticky" }, top: { lg: 88 } }}>
-          <SectionCard title="Ringkasan Pajak" subtitle="Dihitung server, pembulatan per rupiah" icon={<Calculator size={20} />}>
+          <SectionCard title="Ringkasan Pajak" subtitle="Dihitung server — DPP 2 desimal, PPN & PPh dibulatkan per rupiah" icon={<Calculator size={20} />}>
             <Stack spacing={1.25}>
               {previewing ? (
                 <Typography variant="caption" color="text.secondary">
@@ -631,7 +627,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
               {previewError ? <Alert severity="error">{previewError.message}</Alert> : null}
               {!totals ? (
                 <Typography variant="body2" color="text.secondary">
-                  Pilih kode jasa dan isi nilai invoice untuk melihat perhitungan.
+                  Pilih jenis jasa dan isi harga satuan untuk melihat perhitungan.
                 </Typography>
               ) : (
                 <>
@@ -659,7 +655,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   </Typography>
                   {errors.slice(0, 8).map((e, i) => (
                     <Typography key={`${e.code}-${i}`} variant="caption" display="block">
-                      • {cleanMessage(e.message)}
+                      • {e.message}
                     </Typography>
                   ))}
                 </Alert>
@@ -668,7 +664,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                 <Alert severity="warning">
                   {warnings.map((w, i) => (
                     <Typography key={`${w.code}-${i}`} variant="caption" display="block">
-                      • {cleanMessage(w.message)}
+                      • {w.message}
                     </Typography>
                   ))}
                 </Alert>

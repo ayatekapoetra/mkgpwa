@@ -129,6 +129,7 @@ export function useInvoiceOptions(enabled = true) {
       customers: rows.customers || [],
       banks: rows.banks || [],
       service_codes: rows.service_codes || [],
+      revenue_items: rows.revenue_items || [],
       divisions: rows.divisions || [],
       billing_types: rows.billing_types || [],
       uoms: rows.uoms || [],
