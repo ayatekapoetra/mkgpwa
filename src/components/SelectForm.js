@@ -19,11 +19,12 @@ const SelectForm = ({
   onBlur,
   touched = {},
   errors = {},
-  startAdornment = null // ✅ tambahkan props baru
+  startAdornment = null, // ✅ tambahkan props baru
+  disabled = false
 }) => {
   return (
     <Stack justifyContent="flex-start" alignItems="flex-start">
-      <FormControl fullWidth variant="outlined" error={Boolean(touched[name] && errors[name])}>
+      <FormControl fullWidth variant="outlined" disabled={disabled} error={Boolean(touched[name] && errors[name])}>
         <InputLabel id={labelId || `label-for-${name}`}>{label || 'No Label'}</InputLabel>
         <Select
           labelId={labelId || `label-for-${name}`}
@@ -72,7 +73,8 @@ SelectForm.propTypes = {
   onBlur: PropTypes.func,
   touched: PropTypes.object,
   errors: PropTypes.object,
-  startAdornment: PropTypes.node // ✅ tambahkan validasi props
+  startAdornment: PropTypes.node, // ✅ tambahkan validasi props
+  disabled: PropTypes.bool
 };
 
 export default SelectForm;

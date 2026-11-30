@@ -7,7 +7,7 @@ import { useReactTable, getCoreRowModel, flexRender } from '@tanstack/react-tabl
 import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, styled, IconButton } from '@mui/material';
 
 import { Edit } from 'iconsax-react';
-import { AKUN_TYPES } from 'api/akun-kas-bank';
+import { AKUN_TYPES, KEU_MAPPING_STATUS } from 'api/akun-kas-bank';
 
 const ResizeHandle = styled('div')(({ theme, isresizing }) => ({
   position: 'absolute',
@@ -32,6 +32,16 @@ export const KEU_STATUS = {
   TIDAK_DITEMUKAN: { label: 'Kode tidak ditemukan', color: 'error' },
   TIDAK_AKTIF: { label: 'Akun KEU tidak aktif', color: 'error' },
   BELUM_DIVERIFIKASI: { label: 'Belum diverifikasi', color: 'info' }
+};
+
+/**
+ * Status gabungan: masalah kode di master (tidak ditemukan / tidak aktif) diutamakan,
+ * lalu kondisi mapping di mkgkeu, lalu status kode saja.
+ */
+export const mappingStatusOf = (row) => {
+  if (['TIDAK_DITEMUKAN', 'TIDAK_AKTIF'].includes(row?.keu_status)) return KEU_STATUS[row.keu_status];
+  const mapping = KEU_MAPPING_STATUS[row?.keu_mapping?.status];
+  return mapping || KEU_STATUS[row?.keu_status] || KEU_STATUS.KOSONG;
 };
 
 export const formatSaldo = (value) =>
@@ -101,9 +111,17 @@ export default function ListTableAkunKasBank({ type = 'bank', data = [] }) {
         accessorKey: 'keu_status',
         size: 170,
         minSize: 150,
-        cell: (info) => {
-          const status = KEU_STATUS[info.getValue()] || KEU_STATUS.KOSONG;
-          return <Chip size="small" variant="light" color={status.color} label={status.label} />;
+        cell: ({ row }) => {
+          const status = mappingStatusOf(row.original);
+          return (
+            <Chip
+              size="small"
+              variant="light"
+              color={status.color}
+              label={status.label}
+              title={row.original.keu_mapping?.warning || undefined}
+            />
+          );
         }
       },
       {

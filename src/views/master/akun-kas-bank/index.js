@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { mutate as globalMutate } from 'swr';
 import Link from 'next/link';
 
 import Stack from '@mui/material/Stack';
@@ -17,7 +18,8 @@ import Paginate from 'components/Paginate';
 import useFilterStorage from 'hooks/useFilterStorage';
 import { Filter } from 'iconsax-react';
 
-import { AKUN_TYPES, errorMessage, useAkunKasBankAccess, useGetAkunKasBank } from 'api/akun-kas-bank';
+import { openNotification } from 'api/notification';
+import { AKUN_TYPES, errorMessage, syncAllAkunKeu, useAkunKasBankAccess, useGetAkunKasBank } from 'api/akun-kas-bank';
 import ListTableAkunKasBank from './listtable';
 import FilterAkunKasBank from './filter';
 
@@ -38,18 +40,49 @@ export default function AkunKasBankScreen({ type = 'bank' }) {
   const { akun, akunVerified, akunLoading, akunError, akunValidating } = useGetAkunKasBank(type, params);
   const { access } = useAkunKasBankAccess(type);
 
+  const [syncing, setSyncing] = useState(false);
+
   const toggleFilterHandle = () => setOpenFilter(!openFilter);
+
+  const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
+
+  // Sinkron Akun KEU semua bank/kas (sesuai filter unit bisnis) ke mapping mkgkeu — peran akuntansi.
+  const syncAllHandle = async () => {
+    setSyncing(true);
+    try {
+      const resp = await syncAllAkunKeu(type, params.bisnis_id);
+      const { synced = 0, failed = 0, results = [] } = resp?.rows || {};
+      await globalMutate((key) => typeof key === 'string' && key.startsWith(cfg.key));
+      if (failed) {
+        const first = results.find((r) => r.status === 'FAILED');
+        notify('warning', `${synced} tersinkron, ${failed} gagal. ${first ? `${first.name}: ${first.message}` : ''}`);
+      } else {
+        notify('success', synced ? `${synced} ${cfg.title.toLowerCase()} tersinkron ke KEU.` : 'Tidak ada yang perlu disinkronkan.');
+      }
+    } catch (err) {
+      notify('error', errorMessage(err, 'Sinkron Akun KEU gagal'));
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   return (
     <MainCard
       title={
-        access?.can_insert ? (
-          <Button variant="contained" component={Link} href={`${cfg.path}/create`}>
-            Add {cfg.title}
-          </Button>
-        ) : (
-          <Typography variant="h5">{cfg.title}</Typography>
-        )
+        <Stack direction="row" spacing={1} alignItems="center">
+          {access?.can_insert ? (
+            <Button variant="contained" component={Link} href={`${cfg.path}/create`}>
+              Add {cfg.title}
+            </Button>
+          ) : (
+            <Typography variant="h5">{cfg.title}</Typography>
+          )}
+          {access?.can_edit_keu ? (
+            <Button variant="outlined" onClick={syncAllHandle} disabled={syncing}>
+              {syncing ? 'Menyinkronkan...' : 'Sinkronkan Akun KEU'}
+            </Button>
+          ) : null}
+        </Stack>
       }
       secondary={
         <List component="nav" sx={{ p: 0, '& .MuiListItemIcon-root': { minWidth: 32 } }}>

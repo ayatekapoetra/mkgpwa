@@ -103,3 +103,41 @@ export const saveAkunKasBank = async (type, id, values) => {
   });
   return response.data;
 };
+
+/** Status mapping di mkgkeu per bank/kas (field `keu_mapping.status` dari list/show). */
+export const KEU_MAPPING_STATUS = {
+  MAPPED: { label: 'Aktif di KEU', color: 'success' },
+  OUT_OF_SYNC: { label: 'Perlu sinkron', color: 'warning' },
+  PENDING_APPROVAL: { label: 'Belum tersinkron', color: 'warning' },
+  MAPPED_INACTIVE: { label: 'Mapping nonaktif', color: 'error' },
+  NO_CODE: { label: 'Belum diisi', color: 'warning' },
+  NOT_INTEGRATED: { label: 'Tidak terhubung KEU', color: 'secondary' },
+  UNVERIFIED: { label: 'Belum diverifikasi', color: 'info' }
+};
+
+/** Sinkron ulang mapping KEU satu bank/kas (peran akuntansi). */
+export const syncAkunKeu = async (type, id) => {
+  const cfg = AKUN_TYPES[type];
+  const response = await axiosServices({ url: `${cfg.key}/${id}/keu-sync`, method: 'POST', skipOfflineQueue: true });
+  return response.data;
+};
+
+/** Sinkron semua bank/kas (opsional per unit bisnis) ke mapping KEU (peran akuntansi). */
+export const syncAllAkunKeu = async (type, bisnisId) => {
+  const cfg = AKUN_TYPES[type];
+  const response = await axiosServices({
+    url: `${cfg.key}/keu-sync-all${toQuery({ bisnis_id: bisnisId })}`,
+    method: 'POST',
+    skipOfflineQueue: true
+  });
+  return response.data;
+};
+
+/** Ringkasan hasil sinkron (`keu_sync` dari respons simpan/sinkron) untuk notifikasi. */
+export const keuSyncNotice = (keuSync) => {
+  if (!keuSync) return null;
+  if (keuSync.status === 'FAILED') return { color: 'warning', message: `Sinkron mapping KEU gagal: ${keuSync.message}` };
+  if (keuSync.status === 'SYNCED' && keuSync.message) return { color: 'success', message: keuSync.message };
+  if (keuSync.status === 'SKIPPED' && keuSync.message) return { color: 'info', message: keuSync.message };
+  return null;
+};
