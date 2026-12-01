@@ -290,6 +290,8 @@ export default function LineItems({ lines, options, divisionCode, lineErrors, pr
                 <LineDetails
                   lineNo={no}
                   columns={item?.detail_columns}
+                  itemName={item?.name || ""}
+                  itemCode={item?.code || ""}
                   details={line.details || []}
                   onChange={(details) => onChangeLine(index, detailsPatch(details))}
                 />

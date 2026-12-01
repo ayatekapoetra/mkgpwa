@@ -16,10 +16,11 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Add, ArrowDown2, ArrowUp2, DocumentText, Trash } from "iconsax-react";
+import { Add, ArrowDown2, ArrowUp2, DocumentDownload, DocumentUpload, Trash } from "iconsax-react";
 
 import { formatRaw, parseInput } from "./NumberField";
 import { money } from "./utils";
+import { AMOUNT_HEADER, MAX_IMPORT_ROWS, downloadTemplate, parseRincianRows, readWorkbookRows, templateFileName } from "./RincianExcel";
 
 const DEFAULT_COLUMNS = [{ key: "description", label: "Keterangan", type: "text" }];
 const MAX_ROWS = 500;
@@ -132,30 +133,6 @@ export function cellChangePatch(columns, cells, changedKey) {
   return { cells: next, amount: centsToRaw(Number(cents)) };
 }
 
-/** Baris teks tempelan (tab-separated) → rincian. Kolom berurutan sesuai tabel; sel TERAKHIR tiap baris = Nilai. */
-export function parsePasted(text, columns) {
-  const rows = String(text || "")
-    .split(/\r?\n/)
-    .map((r) => r.replace(/\s+$/, ""))
-    .filter((r) => r.trim());
-  const details = [];
-  const invalid = [];
-  rows.forEach((row, i) => {
-    const cells = row.split("\t").map((c) => c.trim());
-    const amount = parseAmount(cells[cells.length - 1]);
-    if (amount === null) {
-      invalid.push(i + 1);
-      return;
-    }
-    const values = {};
-    columns.forEach((c, ci) => {
-      if (ci < cells.length - 1 && cells[ci]) values[c.key] = cells[ci].slice(0, 120);
-    });
-    details.push(newDetail({ cells: values, amount }));
-  });
-  return { details, invalid, total: rows.length };
-}
-
 /** Input Nilai: format ribuan Indonesia, boleh negatif. */
 function AmountInput({ value, onChange, ...props }) {
   const display = value === "-" ? "-" : formatRaw(value);
@@ -174,56 +151,201 @@ function AmountInput({ value, onChange, ...props }) {
   );
 }
 
-function PasteDialog({ open, columns, hasRows, onClose, onApply }) {
-  const [text, setText] = useState("");
-  const parsed = parsePasted(text, columns);
-  const totalCents = detailsTotalCents(parsed.details);
+/**
+ * Dialog upload Excel rincian. Format sudah diunduh saat tombol dibuka; bisa diunduh ulang dari sini.
+ * File dibaca di browser (tidak dikirim ke server) lalu dipratinjau sebelum dipakai.
+ */
+function ExcelDialog({ open, columns, meta, hasRows, onClose, onApply }) {
+  const [parsed, setParsed] = useState(null);
+  const [fileName, setFileName] = useState("");
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const hmCalc = hasHmCalc(columns);
+
+  const reset = () => {
+    setParsed(null);
+    setFileName("");
+    setError("");
+    setDragging(false);
+  };
   const close = () => {
-    setText("");
+    reset();
     onClose();
   };
+  const readFile = async (file) => {
+    if (!file) return;
+    reset();
+    setFileName(file.name);
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      setError("Format file harus .xlsx, .xls, atau .csv.");
+      return;
+    }
+    setReading(true);
+    try {
+      const raw = readWorkbookRows(await file.arrayBuffer());
+      const result = parseRincianRows(raw, columns, {
+        parseText: parseAmount,
+        // Sewa alat: Nilai kosong dihitung dari HM Akhir − HM Awal (atau Total HM) × Tarif/Jam.
+        complete: hmCalc ? (cells) => cellChangePatch(columns, cells, cells.hm_start && cells.hm_end ? "hm_end" : "hours") : null,
+      });
+      if (!result.rows.length && !result.invalid.length) setError("Tidak ada baris rincian di file ini.");
+      setParsed(result);
+    } catch (err) {
+      setError(`File tidak dapat dibaca: ${err?.message || "format tidak dikenali"}.`);
+    } finally {
+      setReading(false);
+    }
+  };
   const apply = (mode) => {
-    onApply(parsed.details, mode);
+    onApply(parsed.rows.map((r) => newDetail({ cells: r.cells, amount: r.amount })), mode);
     close();
   };
+
+  const rows = parsed?.rows || [];
+  const totalCents = detailsTotalCents(rows);
+  const preview = rows.slice(0, 5);
+  const previewCols = columns.filter((c) => preview.some((r) => r.cells[c.key]));
+
   return (
     <Dialog open={open} onClose={close} maxWidth="md" fullWidth>
-      <DialogTitle>Tempel rincian dari Excel</DialogTitle>
+      <DialogTitle>Upload rincian dari Excel</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5}>
-          <Typography variant="body2">
-            Salin baris dari Excel lalu tempel di bawah. Urutan kolom: <b>{[...columns.map((c) => c.label), "Nilai"].join(" · ")}</b>. Sel terakhir setiap baris dibaca sebagai <b>Nilai</b>; kolom yang tidak ada boleh dilewati.
-          </Typography>
-          <Alert severity="info" sx={{ py: 0 }}>
-            Pastikan kolom Nilai di Excel menampilkan 2 desimal sebelum disalin — angka yang disembunyikan format sel tidak ikut tersalin.
+          <Alert
+            severity="info"
+            sx={{ py: 0 }}
+            action={
+              <Button size="small" color="inherit" startIcon={<DocumentDownload size={16} />} onClick={() => downloadTemplate(columns, meta)}>
+                Unduh lagi
+              </Button>
+            }
+          >
+            Format <b>{templateFileName(meta)}</b> sudah diunduh. Isi sheet <b>Rincian</b> mulai baris 2 (kolom <b>{AMOUNT_HEADER}</b> wajib angka), simpan, lalu unggah di sini.
           </Alert>
-          <TextField
-            multiline
-            minRows={8}
-            maxRows={16}
-            fullWidth
-            autoFocus
-            placeholder={"M 57\tSK200-10\t1 - 4 Nov\t3211,2\t3232,8\t21,6\t275.000\t5.940.000"}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            inputProps={{ "aria-label": "Teks tempelan rincian", style: { fontFamily: "monospace", fontSize: 13 } }}
-          />
-          {text.trim() ? (
-            <Typography variant="body2" color={parsed.invalid.length ? "error" : "text.secondary"}>
-              {parsed.details.length} baris terbaca · total Rp {money(totalCents / 100)}
-              {parsed.invalid.length ? ` · ${parsed.invalid.length} baris dilewati karena Nilai bukan angka (baris ${parsed.invalid.slice(0, 10).join(", ")})` : ""}
+
+          <Box
+            component="label"
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              readFile(e.dataTransfer.files?.[0]);
+            }}
+            sx={{
+              display: "block",
+              border: "1px dashed",
+              borderColor: dragging ? "primary.main" : "divider",
+              bgcolor: dragging ? "action.hover" : "transparent",
+              borderRadius: 1.5,
+              p: 2.5,
+              textAlign: "center",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              hidden
+              type="file"
+              accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+              aria-label="Pilih file Excel rincian"
+              onChange={(e) => {
+                readFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <DocumentUpload size={28} />
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              {reading ? "Membaca file…" : fileName ? `File: ${fileName} — klik untuk mengganti` : "Klik untuk memilih file, atau seret file Excel ke sini"}
             </Typography>
+            <Typography variant="caption" color="text.secondary">
+              .xlsx / .xls / .csv · maksimal {MAX_IMPORT_ROWS} baris · file hanya dibaca di browser
+            </Typography>
+          </Box>
+
+          {error ? <Alert severity="error">{error}</Alert> : null}
+
+          {parsed && rows.length ? (
+            <>
+              <Typography variant="body2">
+                <b>{rows.length}</b> baris terbaca · total <b>Rp {money(totalCents / 100)}</b>
+              </Typography>
+              <Box sx={{ overflowX: "auto" }}>
+                <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 12, "& th, & td": { ...cellSx, whiteSpace: "nowrap" }, "& th": { fontWeight: 600, color: "text.secondary", textAlign: "left" } }}>
+                  <Box component="thead">
+                    <Box component="tr">
+                      <Box component="th">Baris</Box>
+                      {previewCols.map((c) => (
+                        <Box component="th" key={c.key}>
+                          {c.label}
+                        </Box>
+                      ))}
+                      <Box component="th" sx={{ textAlign: "right !important" }}>
+                        Nilai (Rp)
+                      </Box>
+                    </Box>
+                  </Box>
+                  <Box component="tbody">
+                    {preview.map((r) => (
+                      <Box component="tr" key={r.line}>
+                        <Box component="td" sx={{ color: "text.secondary" }}>
+                          {r.line}
+                        </Box>
+                        {previewCols.map((c) => (
+                          <Box component="td" key={c.key} sx={{ textAlign: c.type === "number" ? "right" : "left" }}>
+                            {r.cells[c.key] || ""}
+                          </Box>
+                        ))}
+                        <Box component="td" sx={{ textAlign: "right", fontWeight: 600 }}>
+                          {money(r.amount)}
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                </Box>
+              </Box>
+              {rows.length > preview.length ? (
+                <Typography variant="caption" color="text.secondary">
+                  Menampilkan {preview.length} dari {rows.length} baris.
+                </Typography>
+              ) : null}
+            </>
+          ) : null}
+
+          {parsed && !parsed.headerFound ? (
+            <Alert severity="warning" sx={{ py: 0 }}>
+              Judul kolom tidak dikenali — kolom dibaca berurutan dan sel terakhir setiap baris dianggap Nilai. Sebaiknya gunakan format yang diunduh.
+            </Alert>
+          ) : null}
+          {parsed?.invalid.length ? (
+            <Alert severity="warning" sx={{ py: 0 }}>
+              {parsed.invalid.length} baris dilewati karena Nilai kosong/bukan angka (baris Excel {parsed.invalid.slice(0, 10).join(", ")}
+              {parsed.invalid.length > 10 ? ", …" : ""}).
+            </Alert>
+          ) : null}
+          {parsed?.skipped ? (
+            <Typography variant="caption" color="text.secondary">
+              {parsed.skipped} baris TOTAL/JUMLAH diabaikan.
+            </Typography>
+          ) : null}
+          {parsed?.truncated ? (
+            <Alert severity="warning" sx={{ py: 0 }}>
+              File berisi lebih dari {MAX_IMPORT_ROWS} baris; hanya {MAX_IMPORT_ROWS} baris pertama yang dibaca.
+            </Alert>
           ) : null}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={close}>Batal</Button>
         {hasRows ? (
-          <Button variant="outlined" onClick={() => apply("append")} disabled={!parsed.details.length}>
+          <Button variant="outlined" onClick={() => apply("append")} disabled={!rows.length}>
             Tambahkan ke rincian
           </Button>
         ) : null}
-        <Button variant="contained" onClick={() => apply("replace")} disabled={!parsed.details.length}>
+        <Button variant="contained" onClick={() => apply("replace")} disabled={!rows.length}>
           {hasRows ? "Ganti semua rincian" : "Pakai rincian"}
         </Button>
       </DialogActions>
@@ -237,9 +359,9 @@ const cellSx = { px: 0.75, py: 0.25, borderBottom: "1px solid", borderColor: "di
  * Rincian item invoice — input saja, tanpa rumus. Kolom mengikuti template jenis jasa; kolom Nilai dijumlahkan
  * menjadi Tot. Harga item.
  */
-export default function LineDetails({ lineNo, columns: templateColumns, details, onChange }) {
+export default function LineDetails({ lineNo, columns: templateColumns, itemName = "", itemCode = "", details, onChange }) {
   const [open, setOpen] = useState(details.length > 0);
-  const [pasteOpen, setPasteOpen] = useState(false);
+  const [excelOpen, setExcelOpen] = useState(false);
   const columns = detailColumns(templateColumns, details);
   const totalCents = detailsTotalCents(details);
 
@@ -251,7 +373,17 @@ export default function LineDetails({ lineNo, columns: templateColumns, details,
     onChange([...details, newDetail()]);
   };
   const removeRow = (index) => onChange(details.filter((_, i) => i !== index));
-  const applyPaste = (rows, mode) => {
+  const meta = { itemName, itemCode };
+  // Tombol Excel: unduh format sesuai kolom jenis jasa sekaligus membuka dialog upload.
+  const openExcel = () => {
+    try {
+      downloadTemplate(columns, meta);
+    } catch {
+      // Gagal unduh tidak menghalangi upload; format bisa diunduh ulang dari dialog.
+    }
+    setExcelOpen(true);
+  };
+  const applyExcel = (rows, mode) => {
     setOpen(true);
     onChange((mode === "append" ? [...details, ...rows] : rows).slice(0, MAX_ROWS));
   };
@@ -271,9 +403,11 @@ export default function LineDetails({ lineNo, columns: templateColumns, details,
           Rincian {details.length ? `(${details.length} baris · Rp ${money(totalCents / 100)})` : "(opsional)"}
         </Button>
         <Stack direction="row" spacing={1}>
-          <Button size="small" startIcon={<DocumentText size={16} />} onClick={() => setPasteOpen(true)}>
-            Tempel dari Excel
-          </Button>
+          <Tooltip title="Unduh format Excel sesuai kolom jenis jasa, lalu upload file yang sudah diisi">
+            <Button size="small" startIcon={<DocumentDownload size={16} />} onClick={openExcel}>
+              Format &amp; Upload Excel
+            </Button>
+          </Tooltip>
           <Button size="small" startIcon={<Add size={16} />} onClick={addRow} disabled={details.length >= MAX_ROWS}>
             Tambah rincian
           </Button>
@@ -357,7 +491,7 @@ export default function LineDetails({ lineNo, columns: templateColumns, details,
         </Stack>
       </Collapse>
 
-      <PasteDialog open={pasteOpen} columns={columns} hasRows={details.length > 0} onClose={() => setPasteOpen(false)} onApply={applyPaste} />
+      <ExcelDialog open={excelOpen} columns={columns} meta={meta} hasRows={details.length > 0} onClose={() => setExcelOpen(false)} onApply={applyExcel} />
     </Box>
   );
 }
