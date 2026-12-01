@@ -365,7 +365,7 @@ export function AttachmentDialog({ open, header, docTypes = [], onClose, onSaved
         {["THIRD_PARTY_INVOICE", "PROOF_OF_PAYMENT"].includes(docType) ? (
           <Alert severity="info">Bila invoice pihak ketiga dan bukti bayar sama-sama ada, PPh baris reimburse menjadi 0%.</Alert>
         ) : null}
-        <FilePicker multiple files={files} onChange={setFiles} disabled={saving} required />
+        <FilePicker multiple office files={files} onChange={setFiles} disabled={saving} required />
         <UploadProgress value={progress} />
         <ErrorList error={error} />
       </Stack>

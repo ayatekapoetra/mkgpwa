@@ -117,12 +117,20 @@ export const fileSize = (bytes) => {
 };
 
 export const ACCEPT_FILES = "application/pdf,image/jpeg,image/png,image/webp";
+/** Lampiran Pendukung: + Word & Excel (backend memverifikasi isi file dan menolak dokumen bermakro). */
+export const ACCEPT_ATTACHMENT_FILES = `${ACCEPT_FILES},.doc,.docx,.xls,.xlsx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const OFFICE_EXT = /\.(docx?|xlsx?)$/i;
 
-export const checkFiles = (files) => {
+/** @param {{ office?: boolean }} opts office = izinkan Word/Excel (Lampiran Pendukung) */
+export const checkFiles = (files, { office = false } = {}) => {
   for (const f of Array.from(files || [])) {
     if (f.size > MAX_FILE_BYTES) return `${f.name} melebihi 10 MB`;
-    if (!ACCEPT_FILES.split(",").includes(f.type)) return `${f.name}: format harus PDF, JPEG, PNG, atau WebP`;
+    const basic = ACCEPT_FILES.split(",").includes(f.type);
+    // Tipe MIME dokumen Office sering kosong/berbeda antar browser — cukup cek ekstensi; isi divalidasi server.
+    if (!basic && !(office && OFFICE_EXT.test(f.name))) {
+      return `${f.name}: format harus ${office ? "PDF, JPEG, PNG, WebP, Word (.doc/.docx), atau Excel (.xls/.xlsx)" : "PDF, JPEG, PNG, atau WebP"}`;
+    }
   }
   return null;
 };

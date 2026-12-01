@@ -22,7 +22,7 @@ import {
 import { alpha, useTheme } from "@mui/material/styles";
 import { DocumentUpload, Eye, Trash } from "iconsax-react";
 
-import { ACCEPT_FILES, BUPOT_META, checkFiles, cleanMessage, EFAKTUR_META, fileSize, formatDateTime, STATUS_META } from "./utils";
+import { ACCEPT_ATTACHMENT_FILES, ACCEPT_FILES, BUPOT_META, checkFiles, cleanMessage, EFAKTUR_META, fileSize, formatDateTime, STATUS_META } from "./utils";
 
 export function StatusChip({ status, size = "small" }) {
   const meta = STATUS_META[status] || { label: status || "—", color: "default" };
@@ -230,14 +230,14 @@ export function ErrorList({ error }) {
   );
 }
 
-/** Pemilih file (PDF/gambar) dengan validasi ukuran & format. */
-export function FilePicker({ label = "Pilih file", multiple = false, files = [], onChange, helper, disabled, required }) {
+/** Pemilih file (PDF/gambar; `office` = + Word/Excel untuk Lampiran Pendukung) dengan validasi ukuran & format. */
+export function FilePicker({ label = "Pilih file", multiple = false, files = [], onChange, helper, disabled, required, office = false }) {
   const inputRef = useRef(null);
   const [error, setError] = useState("");
   const pick = (event) => {
     const list = Array.from(event.target.files || []);
     event.target.value = "";
-    const problem = checkFiles(list);
+    const problem = checkFiles(list, { office });
     if (problem) {
       setError(problem);
       return;
@@ -247,7 +247,7 @@ export function FilePicker({ label = "Pilih file", multiple = false, files = [],
   };
   return (
     <Stack spacing={1}>
-      <input ref={inputRef} type="file" hidden accept={ACCEPT_FILES} multiple={multiple} onChange={pick} />
+      <input ref={inputRef} type="file" hidden accept={office ? ACCEPT_ATTACHMENT_FILES : ACCEPT_FILES} multiple={multiple} onChange={pick} />
       <Button
         variant="outlined"
         color={error ? "error" : "primary"}
@@ -271,7 +271,7 @@ export function FilePicker({ label = "Pilih file", multiple = false, files = [],
         </Stack>
       ))}
       <Typography variant="caption" color={error ? "error" : "text.secondary"}>
-        {error || helper || "PDF, JPEG, PNG, atau WebP · maks. 10 MB per file"}
+        {error || helper || (office ? "PDF, gambar (JPEG/PNG/WebP), Word, atau Excel · maks. 10 MB per file · tanpa makro" : "PDF, JPEG, PNG, atau WebP · maks. 10 MB per file")}
       </Typography>
     </Stack>
   );
@@ -294,7 +294,7 @@ export function AttachmentRow({ file, onRemove, removing }) {
           {file.doc_label} · {fileSize(file.size_bytes)} · {formatDateTime(file.created_at)}
         </Typography>
       </Box>
-      <Tooltip title="Lihat dokumen">
+      <Tooltip title={/\.(docx?|xlsx?)$/i.test(file.file_name || "") ? "Unduh dokumen" : "Lihat dokumen"}>
         <IconButton size="small" color="primary" component="a" href={file.url} target="_blank" rel="noopener noreferrer" aria-label={`Lihat ${file.file_name}`}>
           <Eye size={18} />
         </IconButton>
