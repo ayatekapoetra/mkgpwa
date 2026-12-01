@@ -244,10 +244,14 @@ export default function PurchaseOrderDetail() {
   };
 
   const handleRollback = (rollbackReason) => {
+    // open → PR men-soft delete PO (aktif=N), jadi detail tidak bisa dimuat
+    // ulang; kembali ke daftar PO. verify → open tetap di halaman ini.
+    const toPR = rollbackPreview.data?.rollback_type === "to_pr";
     runAction(
       () => rollbackPurchaseOrder(params.id, rollbackReason),
-      "Rollback berhasil",
+      toPR ? "Rollback berhasil, PO dikembalikan ke PR" : "Rollback berhasil",
       "Rollback",
+      toPR ? "/purchasing-orders" : undefined,
     );
   };
 

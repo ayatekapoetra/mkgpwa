@@ -32,6 +32,13 @@ export default function RollbackDialog({
   const rollbackAllowed = preview?.rollback_allowed;
   const rollbackType = preview?.rollback_type;
   const disabled = !reason.trim() || !rollbackAllowed;
+  // BE mengirim impact.invoices sebagai array objek faktur; jangan dirender
+  // langsung sebagai child React (crash "Objects are not valid as a React child").
+  const invoices = Array.isArray(preview?.impact?.invoices)
+    ? preview.impact.invoices
+    : [];
+  const blockingInvoices =
+    rollbackType === "to_open" ? invoices.filter((f) => !f.deletable) : [];
 
   return (
     <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm">
@@ -53,9 +60,20 @@ export default function RollbackDialog({
             </Alert>
             {preview?.impact && (
               <Typography variant="body2" color="text.secondary">
-                Dampak: {preview.impact.delivery_waiting} delivery waiting,{" "}
-                {preview.impact.invoices} faktur.
+                Dampak: {Number(preview.impact.delivery_waiting) || 0} delivery
+                waiting, {invoices.length} faktur
+                {invoices.length > 0 &&
+                  ` (${invoices.map((f) => f.kdfb || f.id).join(", ")})`}
+                .
               </Typography>
+            )}
+            {blockingInvoices.length > 0 && (
+              <Alert severity="error">
+                Faktur{" "}
+                {blockingInvoices.map((f) => f.kdfb || f.id).join(", ")} sudah
+                memiliki pembayaran/jurnal, sehingga rollback akan ditolak.
+                Gunakan reversal workflow.
+              </Alert>
             )}
             <TextField
               label="Alasan rollback"
