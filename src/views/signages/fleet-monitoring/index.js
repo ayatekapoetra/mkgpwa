@@ -39,6 +39,8 @@ import {
   localDate,
 } from 'views/operational/mining/fleet-assignment/shared';
 
+import { groupFleetBoard } from './groupFleetBoard';
+
 moment.locale('id');
 
 const REFRESH_INTERVAL_MS = 30000;
@@ -200,6 +202,26 @@ function SummaryCardSection({ summary, loading, presentation }) {
           </Card>
         );
       })}
+    </Box>
+  );
+}
+
+const BOARD_STATUS_COLORS = { beroperasi: '#27e879', standby: '#ffc928', breakdown: '#ff4664', nostatus: '#7f93a8' };
+
+function BoardUnitGrid({ units, presentation }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: presentation
+          ? 'repeat(auto-fill, minmax(96px, 1fr))'
+          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
+        gap: presentation ? 0.75 : 0.8
+      }}
+    >
+      {units.map((item, index) => (
+        <EquipmentCardReadOnly key={item.item_id || item.equipment_id || index} item={item} presentation={presentation} />
+      ))}
     </Box>
   );
 }
@@ -368,6 +390,7 @@ export default function FleetMonitoringScreen() {
   const matrixData = matrix.matrix.data || [];
   const summaryData = summary.summary || {};
   const hasData = matrixData.length > 0;
+  const boardGroups = useMemo(() => groupFleetBoard(matrixData), [matrixData]);
   const areaOptions = useMemo(
     () => [...new Set(lokasiKerja.lokasiKerja.map((item) => String(item.area || '').trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'id')),
     [lokasiKerja.lokasiKerja]
@@ -713,23 +736,50 @@ export default function FleetMonitoringScreen() {
                       </Typography>
                     </Box>
                   ) : (
-                    <Box
-                      sx={{
-                        display: 'grid',
-                        gridTemplateColumns: isPresentation
-                          ? 'repeat(auto-fill, minmax(96px, 1fr))'
-                          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
-                        gap: isPresentation ? 0.75 : 0.8,
-                        p: isPresentation ? 0.5 : { xs: 0.5, md: 1 },
-                        borderRadius: 2.5,
-                      }}
-                    >
-                      {matrixData.map((item, index) => (
-                        <EquipmentCardReadOnly
-                          key={item.item_id || item.equipment_id || index}
-                          item={item}
-                          presentation={isPresentation}
-                        />
+                    <Box sx={{ p: isPresentation ? 0.5 : { xs: 0.5, md: 1 } }}>
+                      {boardGroups.map((pit) => (
+                        <Box key={pit.key} sx={{ mb: isPresentation ? 1 : 1.75 }}>
+                          <Stack
+                            direction="row"
+                            alignItems="center"
+                            spacing={0.75}
+                            sx={{ px: 0.75, py: isPresentation ? 0.25 : 0.5, mb: 0.5, borderRadius: 1, borderLeft: '3px solid', borderColor: 'info.main', bgcolor: alpha(theme.palette.info.main, 0.1) }}
+                          >
+                            <Typography noWrap sx={{ fontSize: isPresentation ? 12 : 13, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+                              {pit.name}
+                            </Typography>
+                            <Typography color="text.secondary" sx={{ fontSize: isPresentation ? 10 : 11, fontWeight: 700 }}>{pit.total} unit</Typography>
+                          </Stack>
+                          {pit.categories.map((category) => (
+                            <Box key={category.key} sx={{ mb: isPresentation ? 0.5 : 1, pl: { xs: 0.5, md: 1 } }}>
+                              <Typography sx={{ fontSize: isPresentation ? 10.5 : 11.5, fontWeight: 800, letterSpacing: 0.8, mb: 0.35 }}>
+                                {category.label} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 700 }}>· {category.total} unit</Box>
+                              </Typography>
+                              {category.statuses.map((status) => (
+                                <Box key={status.key} sx={{ mb: isPresentation ? 0.4 : 0.75 }}>
+                                  <Stack direction="row" alignItems="center" spacing={0.6} sx={{ mb: 0.3 }}>
+                                    <Box sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: BOARD_STATUS_COLORS[status.key] }} />
+                                    <Typography sx={{ fontSize: isPresentation ? 9.5 : 10.5, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase', color: BOARD_STATUS_COLORS[status.key] }}>
+                                      {status.label} · {status.total}
+                                    </Typography>
+                                  </Stack>
+                                  {status.kinds ? (
+                                    status.kinds.map((kind) => (
+                                      <Box key={kind.key} sx={{ mb: isPresentation ? 0.3 : 0.5, pl: { xs: 0.5, md: 1 } }}>
+                                        <Typography color="text.secondary" sx={{ fontSize: isPresentation ? 9 : 10, fontWeight: 700, mb: 0.25 }}>
+                                          {kind.label} · {kind.total}
+                                        </Typography>
+                                        <BoardUnitGrid units={kind.units} presentation={isPresentation} />
+                                      </Box>
+                                    ))
+                                  ) : (
+                                    <BoardUnitGrid units={status.units} presentation={isPresentation} />
+                                  )}
+                                </Box>
+                              ))}
+                            </Box>
+                          ))}
+                        </Box>
                       ))}
                     </Box>
                   )}
