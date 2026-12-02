@@ -6,10 +6,12 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 
 import { formatTime } from 'views/operational/mining/fleet-assignment/shared';
 
 import { getUnitFullCode, getUnitLabel, STATUS_LABELS } from '../groupFleetBoard';
+import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../unitCardStyle';
 import { SLIDE_COLUMNS, SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex } from '../slides';
 
 const COLORS = {
@@ -25,11 +27,20 @@ const GAP_VW = 0.45;
 const ROW_VW = BOX_H_VW + GAP_VW;
 const HEADER_VW = { category: 2.25, status: 1.7, kind: 1.7 };
 
+// Warna header/kontrol slide mengikuti tema (terang/gelap).
+export function getSlideChrome(darkMode) {
+  return darkMode
+    ? { accent: '#39c6ff', accentRgb: '57,198,255', muted: '#91a4b7', value: '#f5f9fc', btnBorder: '#35516a', btnColor: '#cfe3f5', dotOff: '#26405a' }
+    : { accent: '#0a7fb0', accentRgb: '10,127,176', muted: '#5f6b76', value: '#1f2e3b', btnBorder: '#9fb3c4', btnColor: '#27425a', dotOff: '#c3d0db' };
+}
+
 const pct = (n, total) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
 function SlideUnitBox({ item }) {
+  const theme = useTheme();
+  const darkMode = theme.palette.mode === 'dark';
   const status = String(item.status || '').toLowerCase();
-  const neon = COLORS[status] || COLORS.nostatus;
+  const visual = getUnitCardVisual(status, darkMode);
   const label = getUnitLabel(item) || '-';
   const sub = String(item.kegiatan_name || '').trim() || (STATUS_LABELS[status] || '').toUpperCase();
   const tip = [
@@ -50,42 +61,41 @@ function SlideUnitBox({ item }) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          overflow: 'hidden',
           borderRadius: '0.45vw',
-          border: '1px solid',
-          borderColor: neon.main,
-          background: `linear-gradient(145deg, rgba(${neon.rgb},0.06) 0%, rgba(8,24,38,0.96) 52%, rgba(${neon.rgb},0.14) 100%)`,
-          boxShadow: `inset 0 0 14px rgba(${neon.rgb},0.12), 0 0 6px rgba(${neon.rgb},0.55)`
+          ...getUnitCardSx(status, darkMode)
         }}
       >
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: '#f5f9fc', fontSize: '1.875vw', fontWeight: 900, lineHeight: 1.05 }}>{label}</Typography>
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: neon.main, fontSize: '0.68vw', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1, mt: '0.15vw' }}>{sub}</Typography>
+        {RIVET_KEYS.map((key) => (
+          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: '0.26vw', size: '0.26vw' })} />
+        ))}
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: '1.875vw', fontWeight: 900, lineHeight: 1.05 }}>{label}</Typography>
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.68vw', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1, mt: '0.15vw' }}>{sub}</Typography>
       </Box>
     </Tooltip>
   );
 }
 
-function SummaryBox({ label, value, total, color }) {
+function SummaryBox({ label, value, total, color, chrome }) {
   const c = COLORS[color];
   return (
     <Box sx={{ minWidth: '8.5vw', px: '0.9vw', py: '0.35vw', borderRadius: '0.5vw', border: '1px solid', borderColor: c.main, bgcolor: `rgba(${c.rgb},0.08)`, textAlign: 'center' }}>
       <Typography sx={{ color: c.main, fontSize: '0.7vw', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.2 }}>{label}</Typography>
-      <Typography sx={{ color: '#f5f9fc', fontSize: '1.7vw', fontWeight: 900, lineHeight: 1.1 }}>
+      <Typography sx={{ color: chrome.value, fontSize: '1.7vw', fontWeight: 900, lineHeight: 1.1 }}>
         {value} <Box component="span" sx={{ color: c.main, fontSize: '0.85vw' }}>{pct(value, total)}%</Box>
       </Typography>
     </Box>
   );
 }
 
-function SlideSection({ section }) {
+function SlideSection({ section, chrome }) {
   const { category, status, kind, units, showCategory, showStatus, showKind } = section;
   const color = COLORS[status.key] || COLORS.nostatus;
   return (
     <Box>
       {showCategory && (
-        <Stack direction="row" alignItems="center" spacing="0.6vw" sx={{ height: `${HEADER_VW.category}vw`, borderBottom: '1px solid rgba(57,198,255,0.35)', mb: '0.1vw' }}>
-          <Typography sx={{ color: '#39c6ff', fontSize: '1.3vw', fontWeight: 900, letterSpacing: '0.06em' }}>{category.label}</Typography>
-          <Typography sx={{ color: '#91a4b7', fontSize: '0.95vw', fontWeight: 700 }}>{category.total} unit</Typography>
+        <Stack direction="row" alignItems="center" spacing="0.6vw" sx={{ height: `${HEADER_VW.category}vw`, borderBottom: '1px solid', borderColor: `rgba(${chrome.accentRgb},0.35)`, mb: '0.1vw' }}>
+          <Typography sx={{ color: chrome.accent, fontSize: '1.3vw', fontWeight: 900, letterSpacing: '0.06em' }}>{category.label}</Typography>
+          <Typography sx={{ color: chrome.muted, fontSize: '0.95vw', fontWeight: 700 }}>{category.total} unit</Typography>
         </Stack>
       )}
       {showStatus && !kind && (
@@ -111,6 +121,8 @@ function SlideSection({ section }) {
 }
 
 export default function SlideBoard({ groups, dateLabel, shiftLabel, paused, onTogglePaused }) {
+  const theme = useTheme();
+  const chrome = getSlideChrome(theme.palette.mode === 'dark');
   const bodyRef = useRef(null);
   const [capacityRows, setCapacityRows] = useState(6);
   const [active, setActive] = useState(null);
@@ -181,24 +193,24 @@ export default function SlideBoard({ groups, dateLabel, shiftLabel, paused, onTo
   const { summary } = slide;
   const { pitIndex, pitCount } = pitPosition(slides, index);
   const pitTitle = slide.pageCount > 1 ? `${slide.pitName} (${slide.page}/${slide.pageCount})` : slide.pitName;
-  const btn = { px: '0.9vw', py: '0.25vw', borderRadius: '0.35vw', border: '1px solid #35516a', bgcolor: 'transparent', color: '#cfe3f5', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.85vw', fontWeight: 800 };
+  const btn = { px: '0.9vw', py: '0.25vw', borderRadius: '0.35vw', border: '1px solid', borderColor: chrome.btnBorder, bgcolor: 'transparent', color: chrome.btnColor, cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.85vw', fontWeight: 800 };
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0.6vw' }}>
       {/* Header slide */}
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0, px: '1.2vw', py: '0.6vw', borderRadius: '0.9vw', border: '2px solid #39c6ff', bgcolor: 'rgba(57,198,255,0.06)' }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0, px: '1.2vw', py: '0.6vw', borderRadius: '0.9vw', border: '2px solid', borderColor: chrome.accent, bgcolor: `rgba(${chrome.accentRgb},0.06)` }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography noWrap sx={{ color: '#39c6ff', fontSize: '3vw', fontWeight: 900, lineHeight: 1.05, letterSpacing: '0.03em', textTransform: 'uppercase' }}>{pitTitle}</Typography>
-          <Typography noWrap sx={{ color: '#91a4b7', fontSize: '0.95vw', fontWeight: 700 }}>Fleet Status Board · {dateLabel} · {shiftLabel}</Typography>
+          <Typography noWrap sx={{ color: chrome.accent, fontSize: '3vw', fontWeight: 900, lineHeight: 1.05, letterSpacing: '0.03em', textTransform: 'uppercase' }}>{pitTitle}</Typography>
+          <Typography noWrap sx={{ color: chrome.muted, fontSize: '0.95vw', fontWeight: 700 }}>Fleet Status Board · {dateLabel} · {shiftLabel}</Typography>
         </Box>
         <Stack direction="row" spacing="0.6vw" alignItems="center">
-          <SummaryBox label="Beroperasi" value={summary.beroperasi} total={summary.total} color="beroperasi" />
-          <SummaryBox label="Standby" value={summary.standby} total={summary.total} color="standby" />
-          <SummaryBox label="Breakdown" value={summary.breakdown} total={summary.total} color="breakdown" />
-          {summary.nostatus > 0 && <SummaryBox label="Tanpa Status" value={summary.nostatus} total={summary.total} color="nostatus" />}
+          <SummaryBox label="Beroperasi" value={summary.beroperasi} total={summary.total} color="beroperasi" chrome={chrome} />
+          <SummaryBox label="Standby" value={summary.standby} total={summary.total} color="standby" chrome={chrome} />
+          <SummaryBox label="Breakdown" value={summary.breakdown} total={summary.total} color="breakdown" chrome={chrome} />
+          {summary.nostatus > 0 && <SummaryBox label="Tanpa Status" value={summary.nostatus} total={summary.total} color="nostatus" chrome={chrome} />}
           <Box sx={{ pl: '0.8vw', textAlign: 'center' }}>
-            <Typography sx={{ color: '#39c6ff', fontSize: '0.7vw', fontWeight: 900, letterSpacing: '0.08em' }}>TOTAL</Typography>
-            <Typography sx={{ color: '#39c6ff', fontSize: '2.2vw', fontWeight: 900, lineHeight: 1 }}>{summary.total}</Typography>
+            <Typography sx={{ color: chrome.accent, fontSize: '0.7vw', fontWeight: 900, letterSpacing: '0.08em' }}>TOTAL</Typography>
+            <Typography sx={{ color: chrome.accent, fontSize: '2.2vw', fontWeight: 900, lineHeight: 1 }}>{summary.total}</Typography>
           </Box>
         </Stack>
       </Stack>
@@ -206,13 +218,13 @@ export default function SlideBoard({ groups, dateLabel, shiftLabel, paused, onTo
       {/* Body: HE di atas, DT di bawah, lebar penuh, tanpa scroll */}
       <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {slide.sections.map((section, i) => (
-          <SlideSection key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`} section={section} />
+          <SlideSection chrome={chrome} key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`} section={section} />
         ))}
       </Box>
 
       {/* Footer: kontrol */}
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0, px: '0.5vw' }}>
-        <Typography sx={{ color: '#91a4b7', fontSize: '0.85vw', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+        <Typography sx={{ color: chrome.muted, fontSize: '0.85vw', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
           {paused ? 'Dijeda' : `Auto-slide · slide berikutnya dalam ${countdown} detik`}
         </Typography>
         <Stack direction="row" spacing="0.6vw" alignItems="center">
@@ -223,10 +235,10 @@ export default function SlideBoard({ groups, dateLabel, shiftLabel, paused, onTo
         <Stack direction="row" spacing="0.8vw" alignItems="center">
           <Stack direction="row" spacing="0.35vw" aria-hidden="true">
             {slides.map((s, i) => (
-              <Box key={s.key} sx={{ width: '0.6vw', height: '0.6vw', borderRadius: '50%', bgcolor: i === index ? '#39c6ff' : '#26405a' }} />
+              <Box key={s.key} sx={{ width: '0.6vw', height: '0.6vw', borderRadius: '50%', bgcolor: i === index ? chrome.accent : chrome.dotOff }} />
             ))}
           </Stack>
-          <Typography sx={{ color: '#91a4b7', fontSize: '0.85vw', fontWeight: 700 }}>Pit {pitIndex} / {pitCount}</Typography>
+          <Typography sx={{ color: chrome.muted, fontSize: '0.85vw', fontWeight: 700 }}>Pit {pitIndex} / {pitCount}</Typography>
         </Stack>
       </Stack>
     </Box>

@@ -41,6 +41,7 @@ import {
 
 import { getUnitFullCode, getUnitLabel, groupFleetBoard } from './groupFleetBoard';
 import SlideBoard from './components/SlideBoard';
+import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from './unitCardStyle';
 
 moment.locale('id');
 
@@ -235,20 +236,8 @@ function EquipmentCardReadOnly({ item, presentation }) {
   const fullCode = getUnitFullCode(item);
   const category = String(item.equipment_kategori || item.ctgunit || '-').toUpperCase();
   const locationName = item.lokasi_pit_nama || 'Tanpa lokasi';
-  const neon = {
-    beroperasi: { main: '#27e879', rgb: '39,232,121' },
-    standby: { main: '#ffc928', rgb: '255,201,40' },
-    breakdown: { main: '#ff4664', rgb: '255,70,100' }
-  }[status] || { main: '#7f93a8', rgb: '127,147,168' };
-  const background = darkMode
-    ? `linear-gradient(145deg, rgba(${neon.rgb},0.05) 0%, rgba(8,24,38,0.96) 52%, rgba(${neon.rgb},0.12) 100%)`
-    : `linear-gradient(145deg, #ffffff 0%, rgba(${neon.rgb},0.08) 100%)`;
-  const rivets = [
-    { top: 5, left: 5 },
-    { top: 5, right: 5 },
-    { bottom: 5, left: 5 },
-    { bottom: 5, right: 5 }
-  ];
+  const { hoverShadow, codeColor, codeShadow, subColor, subShadow } = getUnitCardVisual(status, darkMode);
+  const cardSx = getUnitCardSx(status, darkMode);
 
   return (
     <Tooltip title={`${fullCode ? `${fullCode} · ` : ''}${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
@@ -262,62 +251,17 @@ function EquipmentCardReadOnly({ item, presentation }) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          position: 'relative',
-          overflow: 'hidden',
           borderRadius: 1.4,
-          border: '1px solid',
-          borderColor: neon.main,
-          background,
-          boxShadow: darkMode
-            ? `inset 0 0 18px rgba(${neon.rgb},0.12), 0 0 7px rgba(${neon.rgb},0.7), 0 0 18px rgba(${neon.rgb},0.28), 0 8px 18px rgba(0,0,0,0.28)`
-            : `inset 0 0 14px rgba(${neon.rgb},0.08), 0 0 6px rgba(${neon.rgb},0.42), 0 7px 15px rgba(24,39,52,0.12)`,
+          ...cardSx,
           transition: 'transform 160ms ease, box-shadow 160ms ease',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            left: '18%',
-            right: '18%',
-            bottom: -2,
-            height: 5,
-            borderRadius: '50%',
-            bgcolor: neon.main,
-            filter: 'blur(5px)',
-            opacity: darkMode ? 0.75 : 0.38
-          },
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            inset: 0,
-            borderRadius: 'inherit',
-            boxShadow: `inset 0 0 0 1px rgba(${neon.rgb},0.2)`,
-            pointerEvents: 'none'
-          },
-          '&:hover': {
-            transform: 'translateY(-2px)',
-            boxShadow: `inset 0 0 22px rgba(${neon.rgb},0.16), 0 0 10px rgba(${neon.rgb},0.8), 0 0 24px rgba(${neon.rgb},0.38), 0 10px 20px rgba(0,0,0,0.28)`
-          }
+          '&:hover': { transform: 'translateY(-2px)', boxShadow: hoverShadow }
         }}
       >
-        {rivets.map((position, index) => (
-          <Box
-            key={index}
-            aria-hidden="true"
-            sx={{
-              position: 'absolute',
-              ...position,
-              width: 5,
-              height: 5,
-              borderRadius: '50%',
-              bgcolor: darkMode ? '#07111d' : '#dce3e9',
-              border: '1px solid',
-              borderColor: `rgba(${neon.rgb},0.72)`,
-              boxShadow: `inset 0 0 2px rgba(255,255,255,0.55), 0 0 4px rgba(${neon.rgb},0.48)`,
-              zIndex: 2
-            }}
-          />
+        {RIVET_KEYS.map((key) => (
+          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key)} />
         ))}
-        <Typography sx={{ width: '100%', textAlign: 'center', color: darkMode ? '#f5f9fc' : 'text.primary', fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: darkMode ? '0 1px 4px rgba(0,0,0,0.8)' : 'none' }}>{code}</Typography>
-        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: neon.main, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: `0 0 8px rgba(${neon.rgb},0.7)` }}>{locationName}</Typography>
+        <Typography sx={{ width: '100%', textAlign: 'center', color: codeColor, fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: codeShadow }}>{code}</Typography>
+        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: subColor, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: subShadow }}>{locationName}</Typography>
       </Box>
     </Tooltip>
   );
