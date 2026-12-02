@@ -23,8 +23,7 @@ const WODashboard = ({ data }) => {
     total: 0,
     WT: 0,
     WP: 0,
-    WS: 0,
-    DONE: 0
+    WS: 0
   });
 
   const kanbanData = transformToKanbanData(data);
@@ -46,8 +45,7 @@ const WODashboard = ({ data }) => {
         total: Math.round(stats.total * easeProgress),
         WT: Math.round(stats.WT * easeProgress),
         WP: Math.round(stats.WP * easeProgress),
-        WS: Math.round(stats.WS * easeProgress),
-        DONE: Math.round(stats.DONE * easeProgress)
+        WS: Math.round(stats.WS * easeProgress)
       });
 
       if (currentStep >= steps) {
@@ -164,14 +162,6 @@ const WODashboard = ({ data }) => {
             value={animatedStats.WS}
             color={STATUS_COLORS.WS.primary}
             icon="🟢"
-          />
-        </Grid>
-        <Grid item xs={6} sm={3} md={1.5}>
-          <StatCard
-            title={STATUS_LABELS.DONE}
-            value={animatedStats.DONE}
-            color={STATUS_COLORS.DONE.primary}
-            icon="✅"
           />
         </Grid>
       </Grid>

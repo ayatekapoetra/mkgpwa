@@ -351,7 +351,6 @@ const WorkOrderCard = ({ workOrder, onClick }) => {
               {workOrder.status === 'WT' && 'Wait Tech'}
               {workOrder.status === 'WP' && 'Wait Part'}
               {workOrder.status === 'WS' && 'In Service'}
-              {workOrder.status === 'DONE' && 'Completed'}
             </Typography>
           </Box>
 
