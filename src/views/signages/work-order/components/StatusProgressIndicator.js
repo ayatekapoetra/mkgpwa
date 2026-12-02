@@ -17,7 +17,6 @@ const StatusProgressIndicator = ({ stats, animated = true }) => {
   const wtCount = stats?.WT || 0;
   const wpCount = stats?.WP || 0;
   const wsCount = stats?.WS || 0;
-  const doneCount = stats?.DONE || 0;
 
   if (total === 0) {
     return null;
@@ -26,7 +25,6 @@ const StatusProgressIndicator = ({ stats, animated = true }) => {
   const wtPercent = (wtCount / total) * 100;
   const wpPercent = (wpCount / total) * 100;
   const wsPercent = (wsCount / total) * 100;
-  const donePercent = (doneCount / total) * 100;
 
   return (
     <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 0.5 }}>
@@ -50,12 +48,6 @@ const StatusProgressIndicator = ({ stats, animated = true }) => {
             WS: <span style={{ color: STATUS_COLORS.WS.primary }}>{wsCount}</span>
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: STATUS_COLORS.DONE.primary }} />
-          <Typography sx={{ fontSize: '11px', fontWeight: 700, color: 'text.primary' }}>
-            DONE: <span style={{ color: STATUS_COLORS.DONE.primary }}>{doneCount}</span>
-          </Typography>
-        </Box>
       </Stack>
 
       {/* Progress Bar - Compact */}
@@ -74,9 +66,7 @@ const StatusProgressIndicator = ({ stats, animated = true }) => {
                 ${STATUS_COLORS.WP.primary} ${wtPercent}%,
                 ${STATUS_COLORS.WP.primary} ${wtPercent + wpPercent}%,
                 ${STATUS_COLORS.WS.primary} ${wtPercent + wpPercent}%,
-                ${STATUS_COLORS.WS.primary} ${wtPercent + wpPercent + wsPercent}%,
-                ${STATUS_COLORS.DONE.primary} ${wtPercent + wpPercent + wsPercent}%,
-                ${STATUS_COLORS.DONE.primary} 100%
+                ${STATUS_COLORS.WS.primary} 100%
               )`,
               transition: 'all 0.5s ease'
             }

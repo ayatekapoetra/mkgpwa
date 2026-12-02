@@ -35,6 +35,7 @@ export default function WorkOrderScreen() {
     ctg: API_DEFAULTS.CTG,
     page: API_DEFAULTS.PAGE,
     perPage: API_DEFAULTS.PER_PAGE,
+    exclude_done: 1, // WO Completed tidak ditampilkan (BE opt-in; FE juga memfilter)
   });
 
   // Data Fetching

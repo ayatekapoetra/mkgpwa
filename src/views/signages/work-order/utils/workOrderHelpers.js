@@ -192,12 +192,13 @@ export const getDurationColor = (item) => {
  * @param {Object} data - API response data (array of units with items)
  * @returns {Object} Kanban columns object
  */
+export const isDoneStatus = (status) => String(status || '').trim().toUpperCase() === 'DONE';
+
 export const transformToKanbanData = (data) => {
   const columns = {
     WT: [],
     WP: [],
-    WS: [],
-    DONE: []
+    WS: []
   };
 
   console.log('[transformToKanbanData] Input data type:', typeof data, 'Is array:', Array.isArray(data), 'Length:', data?.length);
@@ -227,6 +228,8 @@ export const transformToKanbanData = (data) => {
 
     // Process each work order in items array
     unit.items?.forEach((wo) => {
+      // WO Completed (DONE) tidak ditampilkan di panel work-order
+      if (isDoneStatus(wo?.status)) return;
       const workOrder = {
         id: wo.id || wo.kode_wo || `wo-${woIndex++}`,
         woNumber: wo.kode_wo || 'N/A',
@@ -278,8 +281,7 @@ export const transformToKanbanData = (data) => {
     WT: columns.WT.length,
     WP: columns.WP.length,
     WS: columns.WS.length,
-    DONE: columns.DONE.length,
-    total: columns.WT.length + columns.WP.length + columns.WS.length + columns.DONE.length
+    total: columns.WT.length + columns.WP.length + columns.WS.length
   });
 
   return columns;
@@ -295,8 +297,7 @@ export const calculateColumnStats = (kanbanData) => {
     total: Object.values(kanbanData).reduce((sum, col) => sum + col.length, 0),
     WT: kanbanData.WT?.length || 0,
     WP: kanbanData.WP?.length || 0,
-    WS: kanbanData.WS?.length || 0,
-    DONE: kanbanData.DONE?.length || 0
+    WS: kanbanData.WS?.length || 0
   };
 };
 

@@ -86,7 +86,6 @@ const StatusColumn = ({ status, workOrders, onCardClick }) => {
               {status === 'WT' && 'Wait Technician'}
               {status === 'WP' && 'Wait Part'}
               {status === 'WS' && 'In Service'}
-              {status === 'DONE' && 'Completed'}
             </Typography>
 
             {/* Count Badge */}

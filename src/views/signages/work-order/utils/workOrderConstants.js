@@ -17,7 +17,6 @@ export const STATUS_LABELS = {
   WT: "Wait Technician",
   WP: "Wait Part",
   WS: "In Service",
-  DONE: "Completed",
 };
 
 /**
