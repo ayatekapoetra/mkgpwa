@@ -123,25 +123,6 @@ export default function ListTableAkunKasBank({ type = 'bank', data = [] }) {
             />
           );
         }
-      },
-      {
-        header: 'Saldo',
-        accessorKey: 'saldo_rill',
-        size: 140,
-        minSize: 120,
-        cell: (info) => <Typography sx={{ textAlign: 'right' }}>{formatSaldo(info.getValue())}</Typography>
-      },
-      {
-        header: 'Aktif',
-        accessorKey: 'aktif',
-        size: 80,
-        minSize: 80,
-        cell: (info) =>
-          info.getValue() === 'Y' ? (
-            <Chip size="small" variant="light" color="success" label="Aktif" />
-          ) : (
-            <Chip size="small" variant="light" color="secondary" label="Nonaktif" />
-          )
       }
     );
     return cols;

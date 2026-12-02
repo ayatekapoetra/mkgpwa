@@ -29,8 +29,7 @@ const defaultParams = {
   name: '',
   rekening: '',
   bisnis_id: '',
-  mapping: '',
-  aktif: 'Y'
+  mapping: ''
 };
 
 export default function AkunKasBankScreen({ type = 'bank' }) {

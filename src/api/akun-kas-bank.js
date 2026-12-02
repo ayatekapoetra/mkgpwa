@@ -35,8 +35,8 @@ export const errorMessage = (err, fallback = 'Gagal mengirim data') =>
 
 export const useGetAkunKasBank = (type, params) => {
   const cfg = AKUN_TYPES[type];
-  // Backend menganggap aktif kosong = hanya aktif; pilihan "Semua" dikirim sebagai ALL.
-  const query = toQuery({ ...params, aktif: params?.aktif || 'ALL' });
+  // Daftar hanya menampilkan akun aktif (nilai aktif tersimpan di filter lama diabaikan).
+  const query = toQuery({ ...params, aktif: 'Y' });
   const { data, isLoading, error, isValidating, mutate } = useSWR(`${cfg.key}/list${query}`, fetcher, {
     ...swrOptions,
     keepPreviousData: true

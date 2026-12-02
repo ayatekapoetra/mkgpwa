@@ -24,10 +24,6 @@ const mappingOptions = [
   { key: 'terisi', teks: 'Akun KEU sudah diisi' },
   { key: 'kosong', teks: 'Akun KEU belum diisi' }
 ];
-const aktifOptions = [
-  { key: 'Y', teks: 'Aktif' },
-  { key: 'N', teks: 'Nonaktif' }
-];
 
 export default function FilterAkunKasBank({ type = 'bank', count, open, onClose, data, setData, onReset, anchor = 'right' }) {
   const cfg = AKUN_TYPES[type];
@@ -117,17 +113,6 @@ export default function FilterAkunKasBank({ type = 'bank', count, open, onClose,
                   value={data?.mapping || ''}
                   array={mappingOptions}
                   onChange={(e) => setField('mapping', e.target.value)}
-                  startAdornment={<TickCircle size={20} />}
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <SelectForm
-                  label="Status Aktif"
-                  name="aktif"
-                  placeholder="Semua"
-                  value={data?.aktif || ''}
-                  array={aktifOptions}
-                  onChange={(e) => setField('aktif', e.target.value)}
                   startAdornment={<TickCircle size={20} />}
                 />
               </Grid>
