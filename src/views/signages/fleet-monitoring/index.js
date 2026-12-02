@@ -40,6 +40,7 @@ import {
 } from 'views/operational/mining/fleet-assignment/shared';
 
 import { getUnitFullCode, getUnitLabel, groupFleetBoard } from './groupFleetBoard';
+import { DAILY_BREAKDOWN_NOTE, buildBreakdownTooltip, getBreakdownInfo, groupHasDailyBreakdown } from './breakdownInfo';
 import SlideBoard from './components/SlideBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from './unitCardStyle';
 
@@ -238,12 +239,14 @@ function EquipmentCardReadOnly({ item, presentation }) {
   const locationName = item.lokasi_pit_nama || 'Tanpa lokasi';
   const { hoverShadow, codeColor, codeShadow, subColor, subShadow } = getUnitCardVisual(status, darkMode);
   const cardSx = getUnitCardSx(status, darkMode);
+  const bd = getBreakdownInfo(item);
+  const bdTip = bd ? buildBreakdownTooltip(item, bd, { unitCode: fullCode, location: item.lokasi_pit_nama || '' }) : null;
 
   return (
-    <Tooltip title={`${fullCode ? `${fullCode} · ` : ''}${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
+    <Tooltip title={bdTip ? <Box sx={{ whiteSpace: 'pre-line' }}>{bdTip}</Box> : `${fullCode ? `${fullCode} · ` : ''}${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
       <Box
         sx={{
-          height: 62,
+          height: bd ? 82 : 62,
           minWidth: 0,
           px: presentation ? 0.7 : 0.6,
           py: presentation ? 0.5 : 0.55,
@@ -261,7 +264,10 @@ function EquipmentCardReadOnly({ item, presentation }) {
           <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key)} />
         ))}
         <Typography sx={{ width: '100%', textAlign: 'center', color: codeColor, fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: codeShadow }}>{code}</Typography>
-        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: subColor, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: subShadow }}>{locationName}</Typography>
+        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: subColor, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: subShadow }}>{bd ? bd.line : locationName}</Typography>
+        {bd && bd.issue && (
+          <Typography title={bd.issue} sx={{ width: 'calc(100% - 12px)', mt: 0.2, color: codeColor, opacity: 0.8, textAlign: 'center', fontSize: presentation ? '0.5rem' : '0.47rem', fontWeight: 600, lineHeight: 0.95, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bd.issue}</Typography>
+        )}
       </Box>
     </Tooltip>
   );
@@ -717,6 +723,9 @@ export default function FleetMonitoringScreen() {
                                     <Typography sx={{ fontSize: isPresentation ? 9.5 : 10.5, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase', color: BOARD_STATUS_COLORS[status.key] }}>
                                       {status.label} · {status.total}
                                     </Typography>
+                                    {status.key === 'breakdown' && groupHasDailyBreakdown(status) && (
+                                      <Typography color="text.secondary" sx={{ fontSize: isPresentation ? 9 : 10, fontWeight: 600 }}>{DAILY_BREAKDOWN_NOTE}</Typography>
+                                    )}
                                   </Stack>
                                   {status.kinds ? (
                                     status.kinds.map((kind) => (

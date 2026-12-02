@@ -12,6 +12,7 @@ import { formatTime } from 'views/operational/mining/fleet-assignment/shared';
 
 import { getUnitFullCode, getUnitLabel, STATUS_LABELS } from '../groupFleetBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../unitCardStyle';
+import { DAILY_BREAKDOWN_NOTE, buildBreakdownTooltip, getBreakdownInfo, groupHasDailyBreakdown } from '../breakdownInfo';
 import { SLIDE_COLUMNS, SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex } from '../slides';
 
 const COLORS = {
@@ -27,6 +28,10 @@ const GAP_VW = 0.45;
 const ROW_VW = BOX_H_VW + GAP_VW;
 // Ukuran font kode unit = ukuran angka SummaryBox (satu konstanta bersama).
 const CODE_FONT_VW = 1.7;
+// FLEETMON-002: kotak breakdown berinfo (status+lama, keluhan) sedikit lebih tinggi; kotak lain tetap BOX_H_VW.
+const BD_BOX_H_VW = 5.6;
+const BD_ROW_EXTRA = (BD_BOX_H_VW - BOX_H_VW) / ROW_VW;
+const isTallUnit = (u) => Boolean(getBreakdownInfo(u));
 const HEADER_VW = { category: 2.25, status: 1.7, kind: 1.7 };
 
 // Warna header/kontrol slide mengikuti tema (terang/gelap).
@@ -45,7 +50,9 @@ function SlideUnitBox({ item }) {
   const visual = getUnitCardVisual(status, darkMode);
   const label = getUnitLabel(item) || '-';
   const sub = String(item.kegiatan_name || '').trim() || (STATUS_LABELS[status] || '').toUpperCase();
-  const tip = [
+  const bd = getBreakdownInfo(item);
+  const tipText = bd ? buildBreakdownTooltip(item, bd, { unitCode: getUnitFullCode(item), location: item.lokasi_pit_nama || '' }) : null;
+  const tip = tipText ? <Box sx={{ whiteSpace: 'pre-line' }}>{tipText}</Box> : [
     getUnitFullCode(item),
     item.equipment_abbr && item.equipment_abbr !== label ? `abbr ${item.equipment_abbr}` : null,
     item.equipment_model || item.equipment_nama || null,
@@ -56,7 +63,7 @@ function SlideUnitBox({ item }) {
     <Tooltip title={tip} arrow>
       <Box
         sx={{
-          height: `${BOX_H_VW}vw`,
+          height: `${bd ? BD_BOX_H_VW : BOX_H_VW}vw`,
           minWidth: 0,
           px: '0.3vw',
           display: 'flex',
@@ -71,7 +78,10 @@ function SlideUnitBox({ item }) {
           <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: '0.26vw', size: '0.26vw' })} />
         ))}
         <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.05 }}>{label}</Typography>
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.68vw', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1, mt: '0.15vw' }}>{sub}</Typography>
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.68vw', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1, mt: '0.15vw' }}>{bd ? bd.line : sub}</Typography>
+        {bd && bd.issue && (
+          <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, opacity: 0.8, fontSize: '0.6vw', fontWeight: 600, lineHeight: 1.1, mt: '0.1vw' }}>{bd.issue}</Typography>
+        )}
       </Box>
     </Tooltip>
   );
@@ -106,11 +116,17 @@ function SlideSection({ section, chrome }) {
           <Typography sx={{ color: chrome.heading, fontSize: '0.95vw', fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
             {status.label} ({status.total})
           </Typography>
+          {status.key === 'breakdown' && groupHasDailyBreakdown(status) && (
+            <Typography sx={{ color: chrome.muted, fontSize: '0.7vw', fontWeight: 600 }}>{DAILY_BREAKDOWN_NOTE}</Typography>
+          )}
         </Stack>
       )}
       {showKind && (
         <Typography sx={{ height: `${HEADER_VW.kind}vw`, pl: '1vw', color: chrome.heading, fontSize: '0.8vw', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center' }}>
           {status.label} ({status.total}) › {kind.label} ({kind.total})
+          {status.key === 'breakdown' && groupHasDailyBreakdown(status) && (
+            <Box component="span" sx={{ ml: '0.6vw', color: chrome.muted, fontSize: '0.7vw', fontWeight: 600, textTransform: 'none', letterSpacing: 0 }}>{DAILY_BREAKDOWN_NOTE}</Box>
+          )}
         </Typography>
       )}
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SLIDE_COLUMNS}, 1fr)`, gap: `${GAP_VW}vw`, mb: `${GAP_VW}vw` }}>
@@ -146,7 +162,7 @@ export default function SlideBoard({ groups, dateLabel, shiftLabel, paused, onTo
     return () => { window.removeEventListener('resize', measure); if (ro) ro.disconnect(); };
   }, []);
 
-  const slides = useMemo(() => buildSlides(groups, { cols: SLIDE_COLUMNS, capacityRows }), [groups, capacityRows]);
+  const slides = useMemo(() => buildSlides(groups, { cols: SLIDE_COLUMNS, capacityRows, isTall: isTallUnit, tallExtra: BD_ROW_EXTRA }), [groups, capacityRows]);
   const index = resolveActiveIndex(slides, active, lastIndexRef.current);
   const slide = slides[index];
   lastIndexRef.current = index;

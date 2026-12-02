@@ -29,7 +29,7 @@ function flattenGroups(pit) {
  * capacityRows = tinggi tersedia / tinggi satu baris kotak (boleh pecahan).
  * Unit dalam satu grup yang tidak muat dilanjutkan di halaman berikutnya (header ditampilkan ulang).
  */
-export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6 } = {}) {
+export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6, isTall = null, tallExtra = 0 } = {}) {
   const capacity = Math.max(1, Number(capacityRows) || 1);
   const pages = [];
   let cur = [];
@@ -54,9 +54,27 @@ export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6 } = {}
         if (cur.length) { flush(); continue; }
         rows = 1;
       }
-      const take = remaining.slice(0, rows * cols);
+      let take;
+      let rowsCost;
+      if (typeof isTall === 'function' && tallExtra > 0) {
+        // FLEETMON-002: baris yang memuat kotak breakdown berinfo lebih tinggi (1 + tallExtra baris).
+        const budget = capacity - used - hc + 1e-9;
+        let n = 0;
+        rowsCost = 0;
+        while (n < remaining.length) {
+          const chunk = remaining.slice(n, n + cols);
+          const c = chunk.some(isTall) ? 1 + tallExtra : 1;
+          if (n > 0 && rowsCost + c > budget) break;
+          rowsCost += c;
+          n += chunk.length;
+        }
+        take = remaining.slice(0, n);
+      } else {
+        take = remaining.slice(0, rows * cols);
+        rowsCost = Math.ceil(take.length / cols);
+      }
       cur.push({ category: g.cat, status: g.status, kind: g.kind, units: take, showCategory, showStatus, showKind });
-      used += hc + Math.ceil(take.length / cols);
+      used += hc + rowsCost;
       last = { cat: g.cat.key, status: g.status.key, kind: g.kind ? g.kind.key : null };
       remaining = remaining.slice(take.length);
     }
