@@ -8,11 +8,13 @@ import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
-import { CloseSquare } from 'iconsax-react';
+import { CloseSquare, Calendar } from 'iconsax-react';
+import moment from 'moment';
 import { useGetGudang } from 'api/gudang';
 import { useGetBisnisUnit } from 'api/bisnis-unit';
 
@@ -30,10 +32,32 @@ const sourceOptions = [
   { value: 'API', label: 'API' }
 ];
 
+// Sama dengan default list & backend (GoodsIssueServices.LIST): awal bulan s/d hari ini.
+const getDefaultDateRange = () => ({
+  date_from: moment().startOf('month').format('YYYY-MM-DD'),
+  date_to: moment().format('YYYY-MM-DD')
+});
+
+const validateDateRange = (from, to) => {
+  if (!moment(from, 'YYYY-MM-DD', true).isValid() || !moment(to, 'YYYY-MM-DD', true).isValid()) {
+    return 'Format tanggal tidak valid.';
+  }
+  if (from > to) return 'Tanggal awal tidak boleh melebihi tanggal akhir.';
+  return '';
+};
+
+const isDefaultDateRange = (from, to) => {
+  const def = getDefaultDateRange();
+  return (from || def.date_from) === def.date_from && (to || def.date_to) === def.date_to;
+};
+
 export default function FilterGoodsIssues({ count, data, setData, onReset, open, onClose }) {
   const [kodeInput, setKodeInput] = useState(data.kode || '');
   const [penerimaInput, setPenerimaInput] = useState(data.penerima || '');
   const [narasiInput, setNarasiInput] = useState(data.narasi || '');
+  const [fromInput, setFromInput] = useState(data.date_from || '');
+  const [toInput, setToInput] = useState(data.date_to || '');
+  const [dateError, setDateError] = useState('');
   const { data: gudangRows, dataLoading: gudangLoading } = useGetGudang();
   const bisnisUnitHook = useGetBisnisUnit({ my_units: true });
   const bisnisRows = bisnisUnitHook?.bisnisUnit?.rows || [];
@@ -42,6 +66,25 @@ export default function FilterGoodsIssues({ count, data, setData, onReset, open,
   useEffect(() => setKodeInput(data.kode || ''), [data.kode]);
   useEffect(() => setPenerimaInput(data.penerima || ''), [data.penerima]);
   useEffect(() => setNarasiInput(data.narasi || ''), [data.narasi]);
+
+  useEffect(() => {
+    setFromInput(data.date_from || '');
+    setToInput(data.date_to || '');
+    setDateError('');
+  }, [data.date_from, data.date_to]);
+
+  // Kosong => kembali ke default; rentang tidak valid => tampilkan error dan jangan kirim request.
+  const handleDateChange = (field, value) => {
+    const def = getDefaultDateRange();
+    const nextFrom = field === 'date_from' ? value || def.date_from : fromInput;
+    const nextTo = field === 'date_to' ? value || def.date_to : toInput;
+    setFromInput(nextFrom);
+    setToInput(nextTo);
+    const message = validateDateRange(nextFrom, nextTo);
+    setDateError(message);
+    if (message) return;
+    setData((prev) => ({ ...prev, page: 1, date_from: nextFrom, date_to: nextTo }));
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -55,6 +98,7 @@ export default function FilterGoodsIssues({ count, data, setData, onReset, open,
 
   const filterCount = useMemo(() => {
     let applied = 0;
+    if (!isDefaultDateRange(data.date_from, data.date_to)) applied += 1;
     if (data.kode) applied += 1;
     if (data.penerima) applied += 1;
     if (data.narasi) applied += 1;
@@ -89,12 +133,14 @@ export default function FilterGoodsIssues({ count, data, setData, onReset, open,
     setKodeInput('');
     setPenerimaInput('');
     setNarasiInput('');
+    setDateError('');
     if (onReset) {
       onReset();
     } else {
       setData((prev) => ({
         ...prev,
         page: 1,
+        ...getDefaultDateRange(),
         kode: '',
         penerima: '',
         narasi: '',
@@ -119,6 +165,47 @@ export default function FilterGoodsIssues({ count, data, setData, onReset, open,
         </Stack>
         <Divider sx={{ mb: 2 }} />
         <Stack spacing={2.5}>
+          <TextField
+            fullWidth
+            size="small"
+            type="date"
+            label="Dari Tanggal"
+            value={fromInput}
+            onChange={(e) => handleDateChange('date_from', e.target.value)}
+            error={Boolean(dateError)}
+            inputProps={{ max: toInput || undefined }}
+            InputLabelProps={{ shrink: true }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Calendar size={18} />
+                </InputAdornment>
+              )
+            }}
+          />
+          <TextField
+            fullWidth
+            size="small"
+            type="date"
+            label="Sampai Tanggal"
+            value={toInput}
+            onChange={(e) => handleDateChange('date_to', e.target.value)}
+            error={Boolean(dateError)}
+            inputProps={{ min: fromInput || undefined }}
+            InputLabelProps={{ shrink: true }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Calendar size={18} />
+                </InputAdornment>
+              )
+            }}
+          />
+          {dateError ? (
+            <Typography variant="caption" color="error" role="alert" sx={{ mt: '-16px !important' }}>
+              {dateError}
+            </Typography>
+          ) : null}
           <TextField label="Kode Dokumen" size="small" fullWidth value={kodeInput} onChange={(e) => setKodeInput(e.target.value)} />
           <TextField label="Penerima" size="small" fullWidth value={penerimaInput} onChange={(e) => setPenerimaInput(e.target.value)} />
           <TextField
