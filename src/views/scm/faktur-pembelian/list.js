@@ -67,7 +67,6 @@ export default function FakturPembelianList({ rows = [] }) {
           <Box component="tr">
             <Box component="th" sx={{ textAlign: "right" }}>Aksi</Box>
             <Box component="th">No. Faktur</Box>
-            <Box component="th">Sumber</Box>
             <Box component="th">Pemasok / Penerima</Box>
             <Box component="th">Bisnis / Cabang</Box>
             <Box component="th">Tgl Faktur</Box>
@@ -80,7 +79,10 @@ export default function FakturPembelianList({ rows = [] }) {
           </Box>
         </Box>
         <Box component="tbody">
-          {rows.map((row) => (
+          {rows.map((row) => {
+            console.log(row);
+
+            return (
             <Box component="tr" key={row.id}>
               <Box component="td" sx={{ ...cellSx, textAlign: "right" }}>
                 <Button
@@ -103,13 +105,6 @@ export default function FakturPembelianList({ rows = [] }) {
                     {row.kdfb || `#${row.id}`}
                   </Typography>
                 </Link>
-                {row.kode ? (
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    Vendor: {row.kode}
-                  </Typography>
-                ) : null}
-              </Box>
-              <Box component="td" sx={cellSx}>
                 <Typography variant="body2">
                   {row.source_type === "po"
                     ? row.no_po || "PO"
@@ -117,9 +112,18 @@ export default function FakturPembelianList({ rows = [] }) {
                       ? row.nopd || "Pengajuan Dana"
                       : "Manual"}
                 </Typography>
+                {row.kode ? (
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Vendor: {row.kode}
+                  </Typography>
+                ) : null}
               </Box>
               <Box component="td" sx={cellSx}>
-                <Typography variant="body2">{row.pemasok_nama || "—"}</Typography>
+                {/* penerima_nama: pemasok, atau nm_penerima Pengajuan Dana untuk faktur tanpa pemasok */}
+                <Typography variant="body2">{row.penerima_nama || row.pemasok_nama || "—"}</Typography>
+                {row.is_overdue ? (
+                    <Chip size="small" color="error" variant="outlined" label="OverDue" />
+                  ) : null}
               </Box>
               <Box component="td" sx={cellSx}>
                 <Typography variant="body2">{row.bisnis_nama || "—"}</Typography>
@@ -170,13 +174,11 @@ export default function FakturPembelianList({ rows = [] }) {
                   {row.planned ? (
                     <Chip size="small" color="info" variant="outlined" label="Rencana" />
                   ) : null}
-                  {row.is_overdue ? (
-                    <Chip size="small" color="error" variant="outlined" label="Lewat" />
-                  ) : null}
                 </Stack>
               </Box>
             </Box>
-          ))}
+          )
+          })}
         </Box>
       </Box>
     </Box>
