@@ -25,13 +25,15 @@ const COLORS = {
 const BOX_H_VW = 4.06;
 const GAP_VW = 0.45;
 const ROW_VW = BOX_H_VW + GAP_VW;
+// Ukuran font kode unit = ukuran angka SummaryBox (satu konstanta bersama).
+const CODE_FONT_VW = 1.7;
 const HEADER_VW = { category: 2.25, status: 1.7, kind: 1.7 };
 
 // Warna header/kontrol slide mengikuti tema (terang/gelap).
 export function getSlideChrome(darkMode) {
   return darkMode
-    ? { accent: '#39c6ff', accentRgb: '57,198,255', muted: '#91a4b7', value: '#f5f9fc', btnBorder: '#35516a', btnColor: '#cfe3f5', dotOff: '#26405a' }
-    : { accent: '#0a7fb0', accentRgb: '10,127,176', muted: '#5f6b76', value: '#1f2e3b', btnBorder: '#9fb3c4', btnColor: '#27425a', dotOff: '#c3d0db' };
+    ? { accent: '#39c6ff', accentRgb: '57,198,255', muted: '#91a4b7', value: '#f5f9fc', heading: '#f5f9fc', btnBorder: '#35516a', btnColor: '#cfe3f5', dotOff: '#26405a' }
+    : { accent: '#0a7fb0', accentRgb: '10,127,176', muted: '#5f6b76', value: '#1f2e3b', heading: '#000000', btnBorder: '#9fb3c4', btnColor: '#27425a', dotOff: '#c3d0db' };
 }
 
 const pct = (n, total) => (total > 0 ? Math.round((n / total) * 100) : 0);
@@ -68,7 +70,7 @@ function SlideUnitBox({ item }) {
         {RIVET_KEYS.map((key) => (
           <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: '0.26vw', size: '0.26vw' })} />
         ))}
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: '1.875vw', fontWeight: 900, lineHeight: 1.05 }}>{label}</Typography>
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.05 }}>{label}</Typography>
         <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.68vw', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1, mt: '0.15vw' }}>{sub}</Typography>
       </Box>
     </Tooltip>
@@ -80,7 +82,7 @@ function SummaryBox({ label, value, total, color, chrome }) {
   return (
     <Box sx={{ minWidth: '8.5vw', px: '0.9vw', py: '0.35vw', borderRadius: '0.5vw', border: '1px solid', borderColor: c.main, bgcolor: `rgba(${c.rgb},0.08)`, textAlign: 'center' }}>
       <Typography sx={{ color: c.main, fontSize: '0.7vw', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.2 }}>{label}</Typography>
-      <Typography sx={{ color: chrome.value, fontSize: '1.7vw', fontWeight: 900, lineHeight: 1.1 }}>
+      <Typography sx={{ color: chrome.value, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.1 }}>
         {value} <Box component="span" sx={{ color: c.main, fontSize: '0.85vw' }}>{pct(value, total)}%</Box>
       </Typography>
     </Box>
@@ -101,13 +103,13 @@ function SlideSection({ section, chrome }) {
       {showStatus && !kind && (
         <Stack direction="row" alignItems="center" spacing="0.5vw" sx={{ height: `${HEADER_VW.status}vw` }}>
           <Box sx={{ width: '0.5vw', height: '1vw', borderRadius: '0.2vw', bgcolor: color.main }} />
-          <Typography sx={{ color: color.main, fontSize: '0.95vw', fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          <Typography sx={{ color: chrome.heading, fontSize: '0.95vw', fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
             {status.label} ({status.total})
           </Typography>
         </Stack>
       )}
       {showKind && (
-        <Typography sx={{ height: `${HEADER_VW.kind}vw`, pl: '1vw', color: color.main, fontSize: '0.8vw', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center' }}>
+        <Typography sx={{ height: `${HEADER_VW.kind}vw`, pl: '1vw', color: chrome.heading, fontSize: '0.8vw', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center' }}>
           {status.label} ({status.total}) › {kind.label} ({kind.total})
         </Typography>
       )}
