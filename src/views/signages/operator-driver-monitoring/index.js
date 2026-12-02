@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 
 import Alert from '@mui/material/Alert';
@@ -37,6 +37,9 @@ import {
   localDate,
 } from 'views/operational/mining/fleet-assignment/shared';
 
+import { SUMMARY_LABELS, buildPersonTooltip, countStatuses, getSubLine, groupOdmonBoard, personName } from './groupOdmonBoard';
+import SlideBoard from './components/SlideBoard';
+
 moment.locale('id');
 
 const REFRESH_INTERVAL_MS = 30000;
@@ -47,9 +50,9 @@ function SummaryCardSection({ summary, loading, presentation }) {
   const darkMode = theme.palette.mode === 'dark';
   const total = Number(summary.total) || 0;
   const cards = [
-    { key: 'beroperasi', label: 'Beroperasi', caption: 'Karyawan aktif bekerja', value: summary.beroperasi, icon: <CheckCircleIcon />, accent: '#27e879', rgb: '39,232,121' },
+    { key: 'beroperasi', label: SUMMARY_LABELS.beroperasi, caption: 'Karyawan aktif bekerja', value: summary.beroperasi, icon: <CheckCircleIcon />, accent: '#27e879', rgb: '39,232,121' },
     { key: 'standby', label: 'Standby', caption: 'Menunggu aktivitas', value: summary.standby, icon: <WarningAmberIcon />, accent: '#ffc928', rgb: '255,201,40' },
-    { key: 'breakdown', label: 'Breakdown', caption: 'Tidak dapat beroperasi', value: summary.breakdown, icon: <ErrorOutlineIcon />, accent: '#ff4664', rgb: '255,70,100' },
+    { key: 'breakdown', label: SUMMARY_LABELS.breakdown, caption: 'Unit rusak, belum selesai', value: summary.breakdown, icon: <ErrorOutlineIcon />, accent: '#ff4664', rgb: '255,70,100' },
     { key: 'nostatus', label: 'Tanpa Status', caption: 'Belum dilaporkan', value: summary.nostatus, icon: <HelpOutlineIcon />, accent: '#7f93a8', rgb: '127,147,168' },
     { key: 'total', label: 'Total Karyawan', caption: 'Operator & Driver terpantau', value: summary.total, icon: <SpeedIcon />, accent: '#39c6ff', rgb: '57,198,255' },
   ];
@@ -206,11 +209,7 @@ function KaryawanCardReadOnly({ item, presentation }) {
   const theme = useTheme();
   const darkMode = theme.palette.mode === 'dark';
   const status = String(item.status || '').toLowerCase();
-  const nama = item.nama || item.nik || `Karyawan ${item.id}`;
-  const section = String(item.section || '').toUpperCase();
-  const kdunit = item.kdunit || '-';
-  const kegiatan = item.kegiatan_name || 'Belum ada kegiatan';
-  const lokasiPit = item.lokasi_pit_nama || 'Tanpa lokasi';
+  const nama = personName(item);
   const neon = {
     beroperasi: { main: '#27e879', rgb: '39,232,121' },
     standby: { main: '#ffc928', rgb: '255,201,40' },
@@ -226,19 +225,13 @@ function KaryawanCardReadOnly({ item, presentation }) {
     { bottom: 5, right: 5 }
   ];
 
-  const tooltipTitle = [
-    `${nama} · ${section}`,
-    `Unit: ${kdunit}`,
-    `Kegiatan: ${kegiatan}`,
-    `Lokasi: ${lokasiPit}`,
-    item.start_time ? `Jam: ${formatTime(item.start_time)}-${formatTime(item.finish_time)}` : 'Belum ada jam aktivitas'
-  ].join(' · ');
+  const tooltipTitle = <Box sx={{ whiteSpace: 'pre-line' }}>{buildPersonTooltip(item, formatTime)}</Box>;
 
   return (
     <Tooltip title={tooltipTitle} arrow>
       <Box
         sx={{
-          height: 62,
+          height: 74,
           minWidth: 0,
           px: presentation ? 0.7 : 0.6,
           py: presentation ? 0.5 : 0.55,
@@ -300,10 +293,30 @@ function KaryawanCardReadOnly({ item, presentation }) {
             }}
           />
         ))}
-        <Typography sx={{ width: '100%', textAlign: 'center', color: darkMode ? '#f5f9fc' : 'text.primary', fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: darkMode ? '0 1px 4px rgba(0,0,0,0.8)' : 'none' }}>{nama}</Typography>
-        <Typography sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: neon.main, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: `0 0 8px rgba(${neon.rgb},0.7)` }}>{section}</Typography>
+        <Typography sx={{ width: 'calc(100% - 4px)', textAlign: 'center', color: darkMode ? '#f5f9fc' : 'text.primary', fontSize: '0.7rem', fontWeight: 900, lineHeight: 1.05, mt: 0.1, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', textShadow: darkMode ? '0 1px 4px rgba(0,0,0,0.8)' : 'none' }}>{nama}</Typography>
+        <Typography sx={{ width: 'calc(100% - 12px)', mt: 0.3, color: neon.main, textAlign: 'center', fontSize: '0.54rem', fontWeight: 800, lineHeight: 1, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: `0 0 8px rgba(${neon.rgb},0.7)` }}>{getSubLine(item)}</Typography>
       </Box>
     </Tooltip>
+  );
+}
+
+const BOARD_STATUS_COLORS = { beroperasi: '#27e879', standby: '#ffc928', breakdown: '#ff4664', nostatus: '#7f93a8' };
+
+function BoardPersonGrid({ units, presentation }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: presentation
+          ? 'repeat(auto-fill, minmax(96px, 1fr))'
+          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
+        gap: presentation ? 0.75 : 0.8
+      }}
+    >
+      {units.map((item, index) => (
+        <KaryawanCardReadOnly key={item.id || item.nik || index} item={item} presentation={presentation} />
+      ))}
+    </Box>
   );
 }
 
@@ -314,7 +327,7 @@ function MatrixSkeleton({ presentation }) {
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: cols, gap: 0.8 }}>
       {Array.from({ length: 24 }).map((_, i) => (
-        <Skeleton key={i} variant="rounded" height={62} sx={{ borderRadius: 1.4 }} />
+        <Skeleton key={i} variant="rounded" height={74} sx={{ borderRadius: 1.4 }} />
       ))}
     </Box>
   );
@@ -328,6 +341,7 @@ export default function OperatorDriverMonitoringScreen() {
   const lokasiKerja = usePublicLokasiKerja();
 
   const [isPresentation, setIsPresentation] = useState(false);
+  const [slidePaused, setSlidePaused] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(REFRESH_INTERVAL_SECONDS);
   const [filters, setFilters] = useState({
     date_ops: localDate(),
@@ -362,8 +376,10 @@ export default function OperatorDriverMonitoringScreen() {
   const monitoring = useOperatorDriverMonitoring(monitoringParams, enabled, REFRESH_INTERVAL_MS);
 
   const monitoringData = monitoring.monitoring.data || [];
-  const summaryData = monitoring.monitoring.summary || {};
   const hasData = monitoringData.length > 0;
+  const boardGroups = useMemo(() => groupOdmonBoard(monitoringData), [monitoringData]);
+  // R6: ringkasan = jumlah kotak per status.
+  const boardSummary = useMemo(() => countStatuses(monitoringData), [monitoringData]);
   const areaOptions = useMemo(
     () => [...new Set(lokasiKerja.lokasiKerja.map((item) => String(item.area || '').trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'id')),
     [lokasiKerja.lokasiKerja]
@@ -396,6 +412,12 @@ export default function OperatorDriverMonitoringScreen() {
   };
 
   const handleTogglePresentation = () => setIsPresentation((prev) => !prev);
+  const handleToggleSlidePaused = useCallback(() => setSlidePaused((prev) => !prev), []);
+  const shiftLabel = filters.shift_id
+    ? (filterOptions.shifts.find((x) => String(x.id) === String(filters.shift_id))?.nama || `Shift ${filters.shift_id}`)
+    : 'All Shift';
+  const dateLabel = moment(filters.date_ops).locale('id').format('dddd, DD MMM YYYY');
+  const showSlides = isPresentation && !monitoring.isLoading && hasData;
 
   const filterPaperStyle = {
     px: 1.25,
@@ -639,7 +661,9 @@ export default function OperatorDriverMonitoringScreen() {
 
         {/* Body */}
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: isPresentation ? 0.75 : 1.25 }}>
-          {(
+          {showSlides ? (
+            <SlideBoard groups={boardGroups} dateLabel={dateLabel} shiftLabel={shiftLabel} paused={slidePaused} onTogglePaused={handleToggleSlidePaused} />
+          ) : (
             <>
               {/* Summary Cards */}
               <Paper component="section" variant="outlined" sx={{ ...sectionStyle, p: isPresentation ? 0.75 : sectionStyle.p, borderRadius: isPresentation ? 1.5 : 2, flexShrink: 0 }}>
@@ -653,7 +677,7 @@ export default function OperatorDriverMonitoringScreen() {
                     {filters.shift_id ? ` · Shift ${filters.shift_id}` : ' · All Shift'}
                   </Typography>
                 </Stack>
-                <SummaryCardSection summary={summaryData} loading={monitoring.isLoading} presentation={isPresentation} />
+                <SummaryCardSection summary={boardSummary} loading={monitoring.isLoading} presentation={isPresentation} />
               </Paper>
 
               {/* Personnel Board */}
@@ -702,23 +726,48 @@ export default function OperatorDriverMonitoringScreen() {
                       </Typography>
                     </Box>
                   ) : (
-                    <Box
-                      sx={{
-                        display: 'grid',
-                        gridTemplateColumns: isPresentation
-                          ? 'repeat(auto-fill, minmax(96px, 1fr))'
-                          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
-                        gap: isPresentation ? 0.75 : 0.8,
-                        p: isPresentation ? 0.5 : { xs: 0.5, md: 1 },
-                        borderRadius: 2.5,
-                      }}
-                    >
-                      {monitoringData.map((item, index) => (
-                        <KaryawanCardReadOnly
-                          key={item.id || index}
-                          item={item}
-                          presentation={isPresentation}
-                        />
+                    <Box sx={{ p: { xs: 0.5, md: 1 } }}>
+                      {boardGroups.map((pit) => (
+                        <Box key={pit.key} sx={{ mb: 1.75 }}>
+                          <Stack
+                            direction="row"
+                            alignItems="center"
+                            spacing={0.75}
+                            sx={{ px: 0.75, py: 0.5, mb: 0.5, borderRadius: 1, borderLeft: '3px solid', borderColor: 'info.main', bgcolor: alpha(theme.palette.info.main, 0.1) }}
+                          >
+                            <Typography noWrap sx={{ fontSize: 13, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase' }}>{pit.name}</Typography>
+                            <Typography color="text.secondary" sx={{ fontSize: 11, fontWeight: 700 }}>{pit.total} orang</Typography>
+                          </Stack>
+                          {pit.categories.map((category) => (
+                            <Box key={category.key} sx={{ mb: 1, pl: { xs: 0.5, md: 1 } }}>
+                              <Typography sx={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.8, mb: 0.35 }}>
+                                {category.label} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 700 }}>· {category.total} orang</Box>
+                              </Typography>
+                              {category.statuses.map((status) => (
+                                <Box key={status.key} sx={{ mb: 0.75 }}>
+                                  <Stack direction="row" alignItems="center" spacing={0.6} sx={{ mb: 0.3 }}>
+                                    <Box sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: BOARD_STATUS_COLORS[status.key] }} />
+                                    <Typography sx={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase', color: BOARD_STATUS_COLORS[status.key] }}>
+                                      {status.label} · {status.total}
+                                    </Typography>
+                                  </Stack>
+                                  {status.kinds ? (
+                                    status.kinds.map((kind) => (
+                                      <Box key={kind.key} sx={{ mb: 0.5, pl: { xs: 0.5, md: 1 } }}>
+                                        <Typography color="text.secondary" sx={{ fontSize: 10, fontWeight: 700, mb: 0.25 }}>
+                                          {kind.label} · {kind.total}
+                                        </Typography>
+                                        <BoardPersonGrid units={kind.units} presentation={isPresentation} />
+                                      </Box>
+                                    ))
+                                  ) : (
+                                    <BoardPersonGrid units={status.units} presentation={isPresentation} />
+                                  )}
+                                </Box>
+                              ))}
+                            </Box>
+                          ))}
+                        </Box>
                       ))}
                     </Box>
                   )}
