@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 
 import Alert from '@mui/material/Alert';
@@ -38,6 +38,10 @@ import {
   formatTime,
   localDate,
 } from 'views/operational/mining/fleet-assignment/shared';
+
+import { getUnitFullCode, getUnitLabel, groupFleetBoard } from './groupFleetBoard';
+import SlideBoard from './components/SlideBoard';
+import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from './unitCardStyle';
 
 moment.locale('id');
 
@@ -204,30 +208,39 @@ function SummaryCardSection({ summary, loading, presentation }) {
   );
 }
 
+const BOARD_STATUS_COLORS = { beroperasi: '#27e879', standby: '#ffc928', breakdown: '#ff4664', nostatus: '#7f93a8' };
+
+function BoardUnitGrid({ units, presentation }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: presentation
+          ? 'repeat(auto-fill, minmax(96px, 1fr))'
+          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
+        gap: presentation ? 0.75 : 0.8
+      }}
+    >
+      {units.map((item, index) => (
+        <EquipmentCardReadOnly key={item.item_id || item.equipment_id || index} item={item} presentation={presentation} />
+      ))}
+    </Box>
+  );
+}
+
 function EquipmentCardReadOnly({ item, presentation }) {
   const theme = useTheme();
   const darkMode = theme.palette.mode === 'dark';
   const status = String(item.status || '').toLowerCase();
-  const code = item.equipment_abbr || item.equipment_kode || item.kode || item.code || item.kdunit || '-';
+  const code = getUnitLabel(item) || '-';
+  const fullCode = getUnitFullCode(item);
   const category = String(item.equipment_kategori || item.ctgunit || '-').toUpperCase();
   const locationName = item.lokasi_pit_nama || 'Tanpa lokasi';
-  const neon = {
-    beroperasi: { main: '#27e879', rgb: '39,232,121' },
-    standby: { main: '#ffc928', rgb: '255,201,40' },
-    breakdown: { main: '#ff4664', rgb: '255,70,100' }
-  }[status] || { main: '#7f93a8', rgb: '127,147,168' };
-  const background = darkMode
-    ? `linear-gradient(145deg, rgba(${neon.rgb},0.05) 0%, rgba(8,24,38,0.96) 52%, rgba(${neon.rgb},0.12) 100%)`
-    : `linear-gradient(145deg, #ffffff 0%, rgba(${neon.rgb},0.08) 100%)`;
-  const rivets = [
-    { top: 5, left: 5 },
-    { top: 5, right: 5 },
-    { bottom: 5, left: 5 },
-    { bottom: 5, right: 5 }
-  ];
+  const { hoverShadow, codeColor, codeShadow, subColor, subShadow } = getUnitCardVisual(status, darkMode);
+  const cardSx = getUnitCardSx(status, darkMode);
 
   return (
-    <Tooltip title={`${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
+    <Tooltip title={`${fullCode ? `${fullCode} · ` : ''}${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
       <Box
         sx={{
           height: 62,
@@ -238,62 +251,17 @@ function EquipmentCardReadOnly({ item, presentation }) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          position: 'relative',
-          overflow: 'hidden',
           borderRadius: 1.4,
-          border: '1px solid',
-          borderColor: neon.main,
-          background,
-          boxShadow: darkMode
-            ? `inset 0 0 18px rgba(${neon.rgb},0.12), 0 0 7px rgba(${neon.rgb},0.7), 0 0 18px rgba(${neon.rgb},0.28), 0 8px 18px rgba(0,0,0,0.28)`
-            : `inset 0 0 14px rgba(${neon.rgb},0.08), 0 0 6px rgba(${neon.rgb},0.42), 0 7px 15px rgba(24,39,52,0.12)`,
+          ...cardSx,
           transition: 'transform 160ms ease, box-shadow 160ms ease',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            left: '18%',
-            right: '18%',
-            bottom: -2,
-            height: 5,
-            borderRadius: '50%',
-            bgcolor: neon.main,
-            filter: 'blur(5px)',
-            opacity: darkMode ? 0.75 : 0.38
-          },
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            inset: 0,
-            borderRadius: 'inherit',
-            boxShadow: `inset 0 0 0 1px rgba(${neon.rgb},0.2)`,
-            pointerEvents: 'none'
-          },
-          '&:hover': {
-            transform: 'translateY(-2px)',
-            boxShadow: `inset 0 0 22px rgba(${neon.rgb},0.16), 0 0 10px rgba(${neon.rgb},0.8), 0 0 24px rgba(${neon.rgb},0.38), 0 10px 20px rgba(0,0,0,0.28)`
-          }
+          '&:hover': { transform: 'translateY(-2px)', boxShadow: hoverShadow }
         }}
       >
-        {rivets.map((position, index) => (
-          <Box
-            key={index}
-            aria-hidden="true"
-            sx={{
-              position: 'absolute',
-              ...position,
-              width: 5,
-              height: 5,
-              borderRadius: '50%',
-              bgcolor: darkMode ? '#07111d' : '#dce3e9',
-              border: '1px solid',
-              borderColor: `rgba(${neon.rgb},0.72)`,
-              boxShadow: `inset 0 0 2px rgba(255,255,255,0.55), 0 0 4px rgba(${neon.rgb},0.48)`,
-              zIndex: 2
-            }}
-          />
+        {RIVET_KEYS.map((key) => (
+          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key)} />
         ))}
-        <Typography sx={{ width: '100%', textAlign: 'center', color: darkMode ? '#f5f9fc' : 'text.primary', fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: darkMode ? '0 1px 4px rgba(0,0,0,0.8)' : 'none' }}>{code}</Typography>
-        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: neon.main, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: `0 0 8px rgba(${neon.rgb},0.7)` }}>{locationName}</Typography>
+        <Typography sx={{ width: '100%', textAlign: 'center', color: codeColor, fontSize: presentation ? '0.72rem' : '0.68rem', fontWeight: 900, lineHeight: 0.98, mt: 0.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: codeShadow }}>{code}</Typography>
+        <Typography title={locationName} sx={{ width: 'calc(100% - 12px)', mt: 0.25, color: subColor, textAlign: 'center', fontSize: presentation ? '0.53rem' : '0.5rem', fontWeight: 800, lineHeight: 0.95, letterSpacing: 0.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: subShadow }}>{locationName}</Typography>
       </Box>
     </Tooltip>
   );
@@ -321,6 +289,7 @@ export default function FleetMonitoringScreen() {
   const lokasiKerja = usePublicLokasiKerja();
 
   const [isPresentation, setIsPresentation] = useState(false);
+  const [slidePaused, setSlidePaused] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(REFRESH_INTERVAL_SECONDS);
   const [filters, setFilters] = useState({
     date_ops: localDate(),
@@ -368,6 +337,7 @@ export default function FleetMonitoringScreen() {
   const matrixData = matrix.matrix.data || [];
   const summaryData = summary.summary || {};
   const hasData = matrixData.length > 0;
+  const boardGroups = useMemo(() => groupFleetBoard(matrixData), [matrixData]);
   const areaOptions = useMemo(
     () => [...new Set(lokasiKerja.lokasiKerja.map((item) => String(item.area || '').trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'id')),
     [lokasiKerja.lokasiKerja]
@@ -400,6 +370,12 @@ export default function FleetMonitoringScreen() {
   };
 
   const handleTogglePresentation = () => setIsPresentation((prev) => !prev);
+  const handleToggleSlidePaused = useCallback(() => setSlidePaused((prev) => !prev), []);
+  const shiftLabel = filters.shift_id
+    ? (filterOptions.shifts.find((x) => String(x.id) === String(filters.shift_id))?.nama || `Shift ${filters.shift_id}`)
+    : 'All Shift';
+  const dateLabel = moment(filters.date_ops).locale('id').format('dddd, DD MMM YYYY');
+  const showSlides = isPresentation && !matrix.isLoading && hasData;
 
   const filterPaperStyle = {
     px: 1.25,
@@ -647,6 +623,8 @@ export default function FleetMonitoringScreen() {
             <Stack alignItems="center" sx={{ py: 10 }}><CircularProgress /></Stack>
           ) : access.accessError || !access.permissions.read ? (
             <Alert severity="error" sx={{ borderRadius: 2 }}>Akses Fleet Assignment tidak tersedia. Data ditutup secara default.</Alert>
+          ) : showSlides ? (
+            <SlideBoard groups={boardGroups} dateLabel={dateLabel} shiftLabel={shiftLabel} paused={slidePaused} onTogglePaused={handleToggleSlidePaused} />
           ) : (
             <>
               {/* Summary Cards */}
@@ -713,23 +691,50 @@ export default function FleetMonitoringScreen() {
                       </Typography>
                     </Box>
                   ) : (
-                    <Box
-                      sx={{
-                        display: 'grid',
-                        gridTemplateColumns: isPresentation
-                          ? 'repeat(auto-fill, minmax(96px, 1fr))'
-                          : { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))', lg: 'repeat(12, minmax(0, 1fr))' },
-                        gap: isPresentation ? 0.75 : 0.8,
-                        p: isPresentation ? 0.5 : { xs: 0.5, md: 1 },
-                        borderRadius: 2.5,
-                      }}
-                    >
-                      {matrixData.map((item, index) => (
-                        <EquipmentCardReadOnly
-                          key={item.item_id || item.equipment_id || index}
-                          item={item}
-                          presentation={isPresentation}
-                        />
+                    <Box sx={{ p: isPresentation ? 0.5 : { xs: 0.5, md: 1 } }}>
+                      {boardGroups.map((pit) => (
+                        <Box key={pit.key} sx={{ mb: isPresentation ? 1 : 1.75 }}>
+                          <Stack
+                            direction="row"
+                            alignItems="center"
+                            spacing={0.75}
+                            sx={{ px: 0.75, py: isPresentation ? 0.25 : 0.5, mb: 0.5, borderRadius: 1, borderLeft: '3px solid', borderColor: 'info.main', bgcolor: alpha(theme.palette.info.main, 0.1) }}
+                          >
+                            <Typography noWrap sx={{ fontSize: isPresentation ? 12 : 13, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+                              {pit.name}
+                            </Typography>
+                            <Typography color="text.secondary" sx={{ fontSize: isPresentation ? 10 : 11, fontWeight: 700 }}>{pit.total} unit</Typography>
+                          </Stack>
+                          {pit.categories.map((category) => (
+                            <Box key={category.key} sx={{ mb: isPresentation ? 0.5 : 1, pl: { xs: 0.5, md: 1 } }}>
+                              <Typography sx={{ fontSize: isPresentation ? 10.5 : 11.5, fontWeight: 800, letterSpacing: 0.8, mb: 0.35 }}>
+                                {category.label} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 700 }}>· {category.total} unit</Box>
+                              </Typography>
+                              {category.statuses.map((status) => (
+                                <Box key={status.key} sx={{ mb: isPresentation ? 0.4 : 0.75 }}>
+                                  <Stack direction="row" alignItems="center" spacing={0.6} sx={{ mb: 0.3 }}>
+                                    <Box sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: BOARD_STATUS_COLORS[status.key] }} />
+                                    <Typography sx={{ fontSize: isPresentation ? 9.5 : 10.5, fontWeight: 900, letterSpacing: 0.6, textTransform: 'uppercase', color: BOARD_STATUS_COLORS[status.key] }}>
+                                      {status.label} · {status.total}
+                                    </Typography>
+                                  </Stack>
+                                  {status.kinds ? (
+                                    status.kinds.map((kind) => (
+                                      <Box key={kind.key} sx={{ mb: isPresentation ? 0.3 : 0.5, pl: { xs: 0.5, md: 1 } }}>
+                                        <Typography color="text.secondary" sx={{ fontSize: isPresentation ? 9 : 10, fontWeight: 700, mb: 0.25 }}>
+                                          {kind.label} · {kind.total}
+                                        </Typography>
+                                        <BoardUnitGrid units={kind.units} presentation={isPresentation} />
+                                      </Box>
+                                    ))
+                                  ) : (
+                                    <BoardUnitGrid units={status.units} presentation={isPresentation} />
+                                  )}
+                                </Box>
+                              ))}
+                            </Box>
+                          ))}
+                        </Box>
                       ))}
                     </Box>
                   )}
