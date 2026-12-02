@@ -10,9 +10,19 @@ const CATEGORY_LABELS = { HE: 'HE', DT: 'DT', LAINNYA: 'Lainnya' };
 
 const collator = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
 
-export function getUnitCode(item) {
-  return String(item.equipment_abbr || item.equipment_kode || item.kode || item.code || item.kdunit || '');
+// R-KODE: label kotak = equipment_kode tanpa bagian dalam kurung ("M 48 (CAT 26)" -> "M 48"); fallback abbr.
+export function getUnitLabel(item) {
+  const kode = String(item.equipment_kode || item.kode || item.code || item.kdunit || '');
+  const cleaned = kode.replace(/\([^)]*\)?/g, '').replace(/[\u00a0\s]+/g, ' ').trim();
+  return cleaned || String(item.equipment_abbr || '').trim();
 }
+
+// Kode lengkap (untuk tooltip).
+export function getUnitFullCode(item) {
+  return String(item.equipment_kode || item.kode || item.code || item.kdunit || item.equipment_abbr || '').trim();
+}
+
+export const getUnitCode = getUnitLabel;
 
 const compareUnits = (a, b) => collator.compare(getUnitCode(a), getUnitCode(b));
 

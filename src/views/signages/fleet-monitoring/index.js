@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 
 import Alert from '@mui/material/Alert';
@@ -39,7 +39,8 @@ import {
   localDate,
 } from 'views/operational/mining/fleet-assignment/shared';
 
-import { groupFleetBoard } from './groupFleetBoard';
+import { getUnitFullCode, getUnitLabel, groupFleetBoard } from './groupFleetBoard';
+import SlideBoard from './components/SlideBoard';
 
 moment.locale('id');
 
@@ -230,7 +231,8 @@ function EquipmentCardReadOnly({ item, presentation }) {
   const theme = useTheme();
   const darkMode = theme.palette.mode === 'dark';
   const status = String(item.status || '').toLowerCase();
-  const code = item.equipment_abbr || item.equipment_kode || item.kode || item.code || item.kdunit || '-';
+  const code = getUnitLabel(item) || '-';
+  const fullCode = getUnitFullCode(item);
   const category = String(item.equipment_kategori || item.ctgunit || '-').toUpperCase();
   const locationName = item.lokasi_pit_nama || 'Tanpa lokasi';
   const neon = {
@@ -249,7 +251,7 @@ function EquipmentCardReadOnly({ item, presentation }) {
   ];
 
   return (
-    <Tooltip title={`${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
+    <Tooltip title={`${fullCode ? `${fullCode} · ` : ''}${item.equipment_model || item.equipment_nama || category} · ${item.kegiatan_name || 'Belum ada kegiatan'} · ${formatTime(item.start_time)}-${formatTime(item.finish_time)}`} arrow>
       <Box
         sx={{
           height: 62,
@@ -343,6 +345,7 @@ export default function FleetMonitoringScreen() {
   const lokasiKerja = usePublicLokasiKerja();
 
   const [isPresentation, setIsPresentation] = useState(false);
+  const [slidePaused, setSlidePaused] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(REFRESH_INTERVAL_SECONDS);
   const [filters, setFilters] = useState({
     date_ops: localDate(),
@@ -423,6 +426,12 @@ export default function FleetMonitoringScreen() {
   };
 
   const handleTogglePresentation = () => setIsPresentation((prev) => !prev);
+  const handleToggleSlidePaused = useCallback(() => setSlidePaused((prev) => !prev), []);
+  const shiftLabel = filters.shift_id
+    ? (filterOptions.shifts.find((x) => String(x.id) === String(filters.shift_id))?.nama || `Shift ${filters.shift_id}`)
+    : 'All Shift';
+  const dateLabel = moment(filters.date_ops).locale('id').format('dddd, DD MMM YYYY');
+  const showSlides = isPresentation && !matrix.isLoading && hasData;
 
   const filterPaperStyle = {
     px: 1.25,
@@ -670,6 +679,8 @@ export default function FleetMonitoringScreen() {
             <Stack alignItems="center" sx={{ py: 10 }}><CircularProgress /></Stack>
           ) : access.accessError || !access.permissions.read ? (
             <Alert severity="error" sx={{ borderRadius: 2 }}>Akses Fleet Assignment tidak tersedia. Data ditutup secara default.</Alert>
+          ) : showSlides ? (
+            <SlideBoard groups={boardGroups} dateLabel={dateLabel} shiftLabel={shiftLabel} paused={slidePaused} onTogglePaused={handleToggleSlidePaused} />
           ) : (
             <>
               {/* Summary Cards */}
