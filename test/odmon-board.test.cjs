@@ -184,3 +184,11 @@ test('resolveActiveIndex tetap di pit/halaman yang sama setelah refresh', async 
   assert.equal(resolveActiveIndex(slides, { pitKey: 'b', page: 5 }), 2);
   assert.equal(resolveActiveIndex(slides, { pitKey: 'zz', page: 1 }, 1), 1);
 });
+
+test('SlideBoard: ukuran nama cukup kecil agar nama 30 karakter muat 2 baris (FIX-1 D-1)', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '..', dir + 'components/SlideBoard.js'), 'utf8');
+  const nameFont = Number(/const NAME_FONT_VW = ([\d.]+)/.exec(src)[1]);
+  const boxPx = Number(/const BOX_PX_VW = ([\d.]+)/.exec(src)[1]);
+  assert.ok(nameFont <= 0.82 && nameFont >= 0.7, `NAME_FONT_VW ${nameFont}`);
+  assert.ok(boxPx <= 0.3, `BOX_PX_VW ${boxPx}`);
+});

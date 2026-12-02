@@ -26,7 +26,8 @@ const BOX_H_VW = 4.9;
 const GAP_VW = 0.45;
 const ROW_VW = BOX_H_VW + GAP_VW;
 const CODE_FONT_VW = 1.7; // angka SummaryBox
-const NAME_FONT_VW = 0.95; // nama orang, maks 2 baris
+const NAME_FONT_VW = 0.76; // nama orang, maks 2 baris (nama ≤30 karakter muat 2 baris di 1920 & 1366)
+const BOX_PX_VW = 0.3; // padding horizontal kotak
 const HEADER_VW = { category: 2.25, status: 1.7, kind: 1.7 };
 
 // Warna header/kontrol slide mengikuti tema (terang/gelap).
@@ -50,7 +51,7 @@ function SlideUnitBox({ item }) {
         sx={{
           height: `${BOX_H_VW}vw`,
           minWidth: 0,
-          px: '0.5vw',
+          px: `${BOX_PX_VW}vw`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
