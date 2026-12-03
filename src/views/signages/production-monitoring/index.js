@@ -64,6 +64,9 @@ function SlideTitle({ title, subtitle }) {
   );
 }
 
+// Ruang aman kanan di mode presentasi: tombol tema melayang (Fab, zona x >= W-56) tidak boleh menutupi konten (D-1).
+export const PRESENTATION_FAB_SAFE_PX = 80;
+
 function SlideFooter({ ui, index, total, paused, countdown, onPrev, onNext, onToggle, onJump }) {
   const btn = {
     px: '0.9vw',
@@ -189,7 +192,8 @@ export default function ProductionMonitoringScreen() {
         height: isPresentation ? '100vh' : 'auto',
         width: '100%',
         overflow: isPresentation ? 'hidden' : 'auto',
-        px: isPresentation ? '0.8vw' : { xs: 1.25, md: 2.25 },
+        pl: isPresentation ? '0.8vw' : { xs: 1.25, md: 2.25 },
+        pr: isPresentation ? `${PRESENTATION_FAB_SAFE_PX}px` : { xs: 1.25, md: 2.25 },
         py: isPresentation ? '0.6vw' : { xs: 1.25, md: 1.5 },
         color: 'text.primary',
         background: `radial-gradient(circle at 18% 0, ${alpha(theme.palette.primary.main, ui.dark ? 0.18 : 0.1)} 0, transparent 32%), ${ui.canvas}`
