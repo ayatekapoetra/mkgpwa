@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 
 import ComboChart from './ComboChart';
+import { getNeonCardSx, getNeonCardVisual, isZeroValue } from '../neonStyle';
 import {
   MATERIAL_KEYS,
   MATERIAL_LABELS,
@@ -50,23 +51,21 @@ export function Panel({ title, tone, right, children, ui, sx }) {
 
 export function KpiCard({ label, value, unit, note, tone, ui, noteTone }) {
   const accent = ui.tones[tone] || ui.tones.info;
+  const v = getNeonCardVisual(accent, ui.dark, isZeroValue(value));
   return (
     <Box
       sx={{
         minWidth: 0,
         px: '1vw',
         py: '0.7vw',
-        border: '1px solid',
-        borderColor: ui.tones.divider,
-        borderTop: `3px solid ${accent}`,
         borderRadius: '0.7vw',
-        bgcolor: ui.surface,
-        boxShadow: `inset 0 1px 0 ${alpha(accent, 0.14)}`
+        ...getNeonCardSx(accent, ui.dark, isZeroValue(value)),
+        '& > *': { position: 'relative', zIndex: 1 }
       }}
     >
-      <Typography sx={{ color: accent, fontSize: '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.3 }}>{label}</Typography>
+      <Typography sx={{ color: accent, fontSize: '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.3, textShadow: v.labelShadow }}>{label}</Typography>
       <Stack direction="row" alignItems="baseline" spacing="0.5vw" flexWrap="wrap" useFlexGap>
-        <Typography sx={{ fontSize: '2.3vw', fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: '2.3vw', fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
         {unit && <Typography sx={{ color: 'text.secondary', fontSize: '0.9vw', fontWeight: 700 }}>{unit}</Typography>}
       </Stack>
       {note && (
