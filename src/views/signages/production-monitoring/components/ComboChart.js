@@ -3,7 +3,7 @@
 import Box from '@mui/material/Box';
 
 // PRODMON-001: chart SVG ringan (tanpa dependensi baru). Teks dalam satuan viewBox sehingga ikut skala dan tidak terpotong.
-import { fmtNum, niceScale } from './prodmonTransform';
+import { fmtNum, niceScale } from '../prodmonTransform';
 
 const W = 1000;
 
