@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import moment from "moment";
 import "moment/locale/id";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import {
   Alert,
@@ -30,6 +31,12 @@ import {
   Link as MuiLink,
   MenuItem,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Tooltip,
   Typography,
@@ -117,11 +124,13 @@ const isImageAttachment = (attachment) => {
   return type.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|heic)(\?|$)/i.test(url);
 };
 
-function Field({ label, value, inverse = false, children }) {
+function Field({ label, value, inverse = false, fill = false, children }) {
   return (
     <Box
       sx={{
         minHeight: 64,
+        // fill: kartu mengisi tinggi baris grid agar satu baris kartu sama tinggi
+        ...(fill ? { height: "100%", boxSizing: "border-box" } : {}),
         p: 1.25,
         borderRadius: 1.75,
         bgcolor: inverse ? "rgba(255,255,255,.09)" : "secondary.lighter",
@@ -155,6 +164,164 @@ function Field({ label, value, inverse = false, children }) {
           {value ?? "—"}
         </Typography>
       )}
+    </Box>
+  );
+}
+
+// API detail mengirim kode PO per item sebagai faktur_no_po (dari faktur), bukan no_po.
+const itemPoNumber = (it) => it?.faktur_no_po || it?.no_po || null;
+
+/** Referensi PO unik dari item: header no_po hanya terisi untuk pembayaran satu faktur. */
+function paymentPoRefs(row) {
+  if (row?.no_po) return [{ no_po: row.no_po, reff: row.reff || null }];
+  const seen = new Map();
+  (row?.items || []).forEach((it) => {
+    const no = itemPoNumber(it);
+    if (no && !seen.has(no)) seen.set(no, { no_po: no, reff: it.faktur_reff_po || null });
+  });
+  return [...seen.values()];
+}
+
+function paymentFakturCodes(row) {
+  if (row?.faktur_kode) return [row.faktur_kode];
+  return [...new Set((row?.items || []).map((it) => it.faktur_kode).filter(Boolean))];
+}
+
+/** Pasangan faktur ↔ PO beserta nilai yang dibayar, untuk detail "Multi Faktur" di ringkasan. */
+function paymentFakturRefs(row) {
+  const refs = new Map();
+  (row?.items || []).forEach((it) => {
+    if (!it.trx_beli) return;
+    const key = String(it.trx_beli);
+    const ref = refs.get(key) || {
+      key,
+      faktur_kode: it.faktur_kode || `Faktur #${it.trx_beli}`,
+      no_po: itemPoNumber(it),
+      reff_po: it.faktur_reff_po || null,
+      amount: 0,
+    };
+    ref.amount += Number(it.subtotal) || 0;
+    refs.set(key, ref);
+  });
+  return [...refs.values()];
+}
+
+/** Nilai ringkas "Multi Faktur" + tombol tampil/sembunyi detail, tetap satu baris agar tinggi kartu sama. */
+function MultiFakturValue({ count, unit, open, onToggle }) {
+  return (
+    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+      <Typography variant="body2" fontWeight={700} color="inherit" noWrap sx={{ lineHeight: 1.45 }}>
+        Multi Faktur
+      </Typography>
+      <Typography variant="caption" color="inherit" noWrap sx={{ opacity: 0.75 }}>
+        ({count} {unit})
+      </Typography>
+      <Tooltip title={open ? "Sembunyikan detail" : "Lihat detail PO & faktur"} arrow>
+        <IconButton
+          size="small"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={open ? "Sembunyikan detail PO dan faktur" : "Lihat detail PO dan faktur"}
+          sx={{ color: "inherit", p: 0, width: 20, height: 20, ml: "auto !important" }}
+        >
+          <ExpandMoreRoundedIcon
+            sx={{ fontSize: 18, transition: "transform .2s", transform: open ? "rotate(180deg)" : "none" }}
+          />
+        </IconButton>
+      </Tooltip>
+    </Stack>
+  );
+}
+
+const qtyLabel = (line) => `${Number(line.qty || 0).toLocaleString("id-ID")}${line.satuan ? ` ${line.satuan}` : ""}`;
+
+/**
+ * Kolom "Descriptions" di print. Item tingkat faktur (multi-faktur) menampilkan faktur + PO + rincian
+ * barang/PPN-nya; item lain tetap faktur + barang, tanpa mengulang teks yang sama di baris kedua.
+ */
+function printItemDescription(it) {
+  const head = it.faktur_kode || it.description || '-';
+  const lines = it.faktur_lines || [];
+  if (lines.length) {
+    const po = itemPoNumber(it);
+    const detail = lines.map((line) => (line.is_tax
+      ? `- PPN Masukan: ${money(line.subtotal)}`
+      : `- ${line.barang_nama || line.description || '-'} (${qtyLabel(line)}): ${money(line.subtotal)}`));
+    return [po ? `${head} · PO ${po}` : head, ...detail].join('\n');
+  }
+  const second = it.barang_nama || it.description || '';
+  return second && second !== head ? `${head}\n${second}` : head;
+}
+
+/**
+ * Rincian isi faktur (barang + PPN) di bawah item pembayaran tingkat faktur, seperti rincian
+ * pada pembayaran satu faktur, agar terlihat apa saja yang membentuk nilai item.
+ */
+function FakturLines({ item }) {
+  const lines = item.faktur_lines || [];
+  if (!lines.length) return null;
+  const fakturTotal = Number(item.faktur_grandtotal) || lines.reduce((sum, line) => sum + (Number(line.subtotal) || 0), 0);
+  const paidHere = Number(item.subtotal) || 0;
+  const partial = Math.abs(fakturTotal - paidHere) >= 1;
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <Typography variant="caption" color="text.secondary" fontWeight={800} display="block" mb={0.75}>
+        Rincian faktur {item.faktur_kode || ""}
+      </Typography>
+      <TableContainer sx={{ overflowX: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}>
+        <Table size="small" sx={{ minWidth: 560 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Barang / deskripsi</TableCell>
+              <TableCell>Akun</TableCell>
+              <TableCell align="right">Qty</TableCell>
+              <TableCell align="right">Harga satuan</TableCell>
+              <TableCell align="right">Subtotal</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {lines.map((line) => (
+              <TableRow key={line.id}>
+                <TableCell>
+                  <Typography variant="body2" fontWeight={line.is_tax ? 600 : 700}>
+                    {line.is_tax ? "PPN Masukan" : line.barang_nama || line.description || "—"}
+                  </Typography>
+                  {!line.is_tax && line.barang_kode ? (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {line.barang_kode}{line.description && line.barang_nama ? ` · ${line.description}` : ""}
+                    </Typography>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  <Typography variant="caption" color="text.secondary">
+                    {[line.coa_kode, line.coa_name].filter(Boolean).join(" — ") || "—"}
+                  </Typography>
+                </TableCell>
+                <TableCell align="right">{qtyLabel(line)}</TableCell>
+                <TableCell align="right">Rp {money(line.harga_stn)}</TableCell>
+                <TableCell align="right">
+                  Rp {money(line.subtotal)}
+                  {line.potongan ? (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      potongan Rp {money(line.potongan)}
+                    </Typography>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+            <TableRow>
+              <TableCell colSpan={4} align="right" sx={{ fontWeight: 800 }}>Total faktur</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 800 }}>Rp {money(fakturTotal)}</TableCell>
+            </TableRow>
+            {partial ? (
+              <TableRow>
+                <TableCell colSpan={4} align="right" sx={{ fontWeight: 800, color: "primary.main" }}>Dibayar pada pembayaran ini</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 800, color: "primary.main" }}>Rp {money(paidHere)}</TableCell>
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </Box>
   );
 }
@@ -242,6 +409,7 @@ export default function OrderPaymentDetailPage() {
     Boolean(id),
   );
 
+  const [showFakturRefs, setShowFakturRefs] = useState(false);
   const [walletType, setWalletType] = useState("bank");
   const [walletId, setWalletId] = useState("");
   const [wallets, setWallets] = useState([]);
@@ -419,7 +587,11 @@ export default function OrderPaymentDetailPage() {
       doc.setFont('helvetica', 'normal');
       doc.text(row.kdbayar || '-', leftX, y + 17);
       doc.setFont('helvetica', 'bold');
-      doc.text(row.no_po ? `PO : ${row.no_po}` : `Pengajuan : ${row.no_pd || '-'}`, leftX, y + 22);
+      const printPoNumbers = paymentPoRefs(row).map((po) => po.no_po);
+      const printPoLabel = printPoNumbers.length > 2
+        ? `${printPoNumbers.slice(0, 2).join(', ')} +${printPoNumbers.length - 2}`
+        : printPoNumbers.join(', ');
+      doc.text(printPoLabel ? `PO : ${printPoLabel}` : `Pengajuan : ${row.no_pd || '-'}`, leftX, y + 22);
 
       // Middle: match the legacy business identity block (name, address, city, NPWP).
       const business = printData?.bisnis || { name: row.bisnis_nama };
@@ -459,7 +631,7 @@ export default function OrderPaymentDetailPage() {
       const body = items.map((it, i) => [
         String(i + 1),
         `${it.debit_kode || '-'}\n${it.debit_name || '-'}`,
-        `${it.faktur_kode || it.description || '-'}\n${it.barang_nama || it.description || '-'}`,
+        printItemDescription(it),
         `${row.pemasok_kode || '-'}\n${row.pemasok_nama || '-'}`,
         String(it.qty),
         money(it.harga_stn),
@@ -506,7 +678,7 @@ export default function OrderPaymentDetailPage() {
 
       // Signature table — compact autotable matching legacy layout
       const sig = printData?.signatures || {};
-      const isPD = Boolean(printData?.no_pd || row?.no_pd || row?.reff_pd || !row?.no_po);
+      const isPD = Boolean(printData?.no_pd || row?.no_pd || row?.reff_pd || !paymentPoRefs(row).length);
       const sigRows = [
         { label: 'Diajukan Oleh :\nPart Manager', ...sig.diajukan },
         { label: isPD ? 'Diketahui Oleh :\nOperational Manager' : 'Diketahui Oleh :\nKeuangan', ...sig.diketahui },
@@ -689,15 +861,26 @@ export default function OrderPaymentDetailPage() {
     );
   }
 
-  const sourceIsPo = Boolean(row.no_po || row.reff);
+  const poRefs = paymentPoRefs(row);
+  const fakturCodes = paymentFakturCodes(row);
+  const sourceIsPo = Boolean(row.no_po || row.reff || poRefs.length);
   const sourceLabel = sourceIsPo ? "Purchase Order" : "Pengajuan Dana";
   const sourceValue = sourceIsPo
-    ? row.no_po && row.reff
-      ? <ReferenceLink inverse href={`/purchasing-orders/${row.reff}`}>{row.no_po}</ReferenceLink>
-      : row.no_po || "—"
+    ? poRefs.length
+      ? (
+        <Stack direction="row" flexWrap="wrap" columnGap={1}>
+          {poRefs.map((po) => (po.reff
+            ? <ReferenceLink key={po.no_po} inverse href={`/purchasing-orders/${po.reff}`}>{po.no_po}</ReferenceLink>
+            : <span key={po.no_po}>{po.no_po}</span>))}
+        </Stack>
+      )
+      : "—"
     : row.no_pd && row.reff_pd
       ? <ReferenceLink inverse href={`/pengajuan-dana/${row.reff_pd}`}>{row.no_pd}</ReferenceLink>
       : row.no_pd || "—";
+  const fakturRefs = paymentFakturRefs(row);
+  const multiFaktur = fakturCodes.length > 1 || poRefs.length > 1;
+  const toggleFakturRefs = () => setShowFakturRefs((open) => !open);
   const rekeningTujuanValue = [row.nm_bank, row.no_rekening, row.an_rekening]
     .filter(Boolean)
     .join(" · ") || row.penerima || "—";
@@ -767,10 +950,52 @@ export default function OrderPaymentDetailPage() {
             </Box>
           </Stack>
           <Grid container spacing={2} sx={{ mt: 1.5 }}>
-            <Grid item xs={6} sm={6} md={3}><Field inverse label={sourceLabel} value={sourceValue} /></Grid>
-            <Grid item xs={6} sm={6} md={3}><Field inverse label="Faktur" value={row.faktur_kode || "—"} /></Grid>
-            <Grid item xs={12} sm={6} md={3}><Field inverse label="Tanggal transaksi" value={dateId(row.trx_date)} /></Grid>
-            <Grid item xs={6} sm={6} md={3}><Field inverse label="Cabang" value={`${row.cabang_kode || ""}${row.cabang_kode && row.cabang_nama ? " · " : ""}${row.cabang_nama || "—"}`} /></Grid>
+            <Grid item xs={6} sm={6} md={3}>
+              {multiFaktur ? (
+                <Field inverse fill label={sourceLabel}>
+                  <MultiFakturValue count={poRefs.length || fakturRefs.length} unit="PO" open={showFakturRefs} onToggle={toggleFakturRefs} />
+                </Field>
+              ) : <Field inverse fill label={sourceLabel} value={sourceValue} />}
+            </Grid>
+            <Grid item xs={6} sm={6} md={3}>
+              {multiFaktur ? (
+                <Field inverse fill label="Faktur">
+                  <MultiFakturValue count={fakturRefs.length || fakturCodes.length} unit="faktur" open={showFakturRefs} onToggle={toggleFakturRefs} />
+                </Field>
+              ) : <Field inverse fill label="Faktur" value={fakturCodes.join(", ") || "—"} />}
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}><Field inverse fill label="Tanggal transaksi" value={dateId(row.trx_date)} /></Grid>
+            <Grid item xs={6} sm={6} md={3}><Field inverse fill label="Cabang" value={`${row.cabang_kode || ""}${row.cabang_kode && row.cabang_nama ? " · " : ""}${row.cabang_nama || "—"}`} /></Grid>
+            {multiFaktur && showFakturRefs ? (
+              <Grid item xs={12}>
+                <Box
+                  sx={{
+                    p: 1.25,
+                    borderRadius: 1.75,
+                    bgcolor: "rgba(255,255,255,.09)",
+                    border: "1px solid",
+                    borderColor: "rgba(255,255,255,.12)",
+                  }}
+                >
+                  <Typography variant="caption" display="block" sx={{ mb: 0.75, opacity: 0.68, fontSize: 10, fontWeight: 800, letterSpacing: 0.7, textTransform: "uppercase" }}>
+                    Detail PO & Faktur ({fakturRefs.length})
+                  </Typography>
+                  <Stack divider={<Divider flexItem sx={{ borderColor: "rgba(255,255,255,.12)" }} />} spacing={0.75}>
+                    {fakturRefs.map((ref) => (
+                      <Stack key={ref.key} direction={{ xs: "column", sm: "row" }} spacing={{ xs: 0.25, sm: 2 }} alignItems={{ sm: "center" }}>
+                        <Typography variant="body2" fontWeight={800} sx={{ minWidth: { sm: 180 } }}>{ref.faktur_kode}</Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          {ref.no_po && ref.reff_po
+                            ? <ReferenceLink inverse href={`/purchasing-orders/${ref.reff_po}`}>{ref.no_po}</ReferenceLink>
+                            : <Typography variant="body2">{ref.no_po ? `PO ${ref.no_po}` : "—"}</Typography>}
+                        </Box>
+                        <Typography variant="body2" fontWeight={800}>Rp {money(ref.amount)}</Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                </Box>
+              </Grid>
+            ) : null}
             <Grid item xs={6} sm={6} md={4}><Field inverse label="Unit Bisnis" value={`${row.bisnis_nama || "—"}`} /></Grid>
             <Grid item xs={12} sm={6} md={4}><Field inverse label="Rekening tujuan" value={rekeningTujuanValue} /></Grid>
             <Grid item xs={12} sm={6} md={4}><Field inverse label="Akun kas / bank" value={row.coa_kode ? `${row.coa_kode} — ${row.coa_name || ""}` : "Belum dipilih"} /></Grid>
@@ -832,7 +1057,7 @@ export default function OrderPaymentDetailPage() {
                           </Stack>
                           <Typography variant="caption" color="text.secondary" noWrap display="block">
                             {it.barang_nama || it.description || it.barang_kode || "Alokasi pembayaran"}
-                            {it.no_po ? ` · PO: ${it.no_po}` : ""}
+                            {itemPoNumber(it) ? ` · PO: ${itemPoNumber(it)}` : ""}
                           </Typography>
                         </Box>
                       </Stack>
@@ -869,15 +1094,15 @@ export default function OrderPaymentDetailPage() {
                   </Box>
                   <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
                     <Grid container spacing={1.5}>
-                      <Grid item xs={12} sm={6} md={(it.no_po || it.po_narasi) ? 3 : 4}>
+                      <Grid item xs={12} sm={6} md={(itemPoNumber(it) || it.po_narasi) ? 3 : 4}>
                         <Field label="Barang / deskripsi" value={it.barang_nama || it.description || it.barang_kode || "—"} />
                       </Grid>
-                      {(it.no_po || it.po_narasi) ? (
+                      {(itemPoNumber(it) || it.po_narasi) ? (
                         <Grid item xs={12} sm={6} md={3}>
                           <Field label="PO & Keterangan">
                             <Stack spacing={0.25}>
                               <Typography variant="body2" fontWeight={800} color="text.primary">
-                                {it.no_po || "—"}
+                                {itemPoNumber(it) || "—"}
                               </Typography>
                               {it.po_narasi ? (
                                 <Typography
@@ -896,7 +1121,7 @@ export default function OrderPaymentDetailPage() {
                           </Field>
                         </Grid>
                       ) : null}
-                      <Grid item xs={12} sm={6} md={(it.no_po || it.po_narasi) ? 2 : 3}>
+                      <Grid item xs={12} sm={6} md={(itemPoNumber(it) || it.po_narasi) ? 2 : 3}>
                         <Field label="Akun debit">
                           {it.debit_kode ? (
                             <Stack spacing={0}>
@@ -913,9 +1138,10 @@ export default function OrderPaymentDetailPage() {
                         </Field>
                       </Grid>
                       <Grid item xs={6} sm={3} md={1}><Field label="Qty" value={it.qty} /></Grid>
-                      <Grid item xs={6} sm={3} md={(it.no_po || it.po_narasi) ? 1.5 : 2}><Field label="Harga satuan" value={`Rp ${money(it.harga_stn)}`} /></Grid>
-                      <Grid item xs={12} md={(it.no_po || it.po_narasi) ? 1.5 : 2}><Field label="Subtotal" value={`Rp ${money(it.subtotal)}`} /></Grid>
+                      <Grid item xs={6} sm={3} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field label="Harga satuan" value={`Rp ${money(it.harga_stn)}`} /></Grid>
+                      <Grid item xs={12} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field label="Subtotal" value={`Rp ${money(it.subtotal)}`} /></Grid>
                     </Grid>
+                    <FakturLines item={it} />
                   </CardContent>
                 </Card>
               ))}
@@ -1125,7 +1351,10 @@ export default function OrderPaymentDetailPage() {
                  <ListItemIcon sx={{ minWidth: 34, color: "error.main" }}>
                    <DeleteSweepOutlinedIcon fontSize="small" />
                  </ListItemIcon>
-                 <ListItemText primary="Data pembayaran dan alokasi faktur akan dihapus." />
+                 <ListItemText
+                   primary="Data pembayaran dan alokasi faktur akan dihapus."
+                   secondary="Faktur yang sudah tercatat di akuntansi tetap disimpan dan dipakai lagi saat PO diajukan ulang."
+                 />
                </ListItem>
                <ListItem disableGutters>
                  <ListItemIcon sx={{ minWidth: 34, color: "primary.main" }}>
