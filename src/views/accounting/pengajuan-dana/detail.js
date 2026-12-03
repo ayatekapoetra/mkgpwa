@@ -50,6 +50,15 @@ import {
   useShowPengajuanDana,
   verifyPengajuanDana
 } from 'api/pengajuan-dana';
+import { describePengajuanDanaError, PD_ERROR_TOAST_MS } from './error-message';
+
+const ACTION_FAILED_TITLE = {
+  approve: 'Gagal menyetujui pengajuan',
+  reject: 'Gagal menolak pengajuan',
+  return: 'Gagal mengembalikan pengajuan',
+  verify: 'Gagal memverifikasi pengajuan',
+  delete: 'Gagal menghapus pengajuan'
+};
 
 const formatCurrency = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
 
@@ -253,7 +262,14 @@ export default function PengajuanDanaDetailPage() {
       handleCloseDialog();
       await Promise.all([mutate(), mutatePermissions()]);
     } catch (error) {
-      openNotification({ open: true, title: 'error', message: error?.message || 'Gagal memproses aksi', alert: { color: 'error' } });
+      const failed = describePengajuanDanaError(error, ACTION_FAILED_TITLE[dialog] || 'Gagal memproses aksi');
+      openNotification({
+        open: true,
+        title: failed.title,
+        message: failed.message,
+        alert: { color: 'error' },
+        autoHideDuration: PD_ERROR_TOAST_MS
+      });
     } finally {
       setLoadingAction(false);
     }
