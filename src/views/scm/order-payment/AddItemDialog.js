@@ -76,7 +76,7 @@ export default function AddItemDialog({
   const subtotal = (Number(qty) || 0) * (Number(hargaStn) || 0);
   const isFormReady =
     itemType === 'expense'
-      ? Boolean(coa) && Number(qty) > 0 && Number(hargaStn) > 0
+      ? Boolean(coa) && coa.fee_ready !== false && Number(qty) > 0 && Number(hargaStn) > 0
       : Boolean(faktur) && Number(qty) > 0 && Number(hargaStn) > 0;
 
   const handleSubmit = async () => {
@@ -201,6 +201,7 @@ export default function AddItemDialog({
                   onClick={() => {
                     setItemType('expense');
                     setFaktur(null);
+                    if (coa && coa.fee_ready === false) setCoa(null);
                   }}
                   sx={{
                     p: 1.75,
@@ -307,6 +308,7 @@ export default function AddItemDialog({
                 options={coas}
                 value={coa}
                 onChange={(_, val) => setCoa(val)}
+                getOptionDisabled={(o) => itemType === 'expense' && o.fee_ready === false}
                 getOptionLabel={(o) => o.label || `${o.kode} - ${o.name}` || ''}
                 isOptionEqualToValue={(a, b) => a?.id === b?.id}
                 renderOption={(props, option) => {
@@ -327,6 +329,11 @@ export default function AddItemDialog({
                         <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11, lineHeight: 1.2 }}>
                           {option.bisnis_nama || `Bisnis #${option.bisnis_id}`}
                         </Typography>
+                        {itemType === 'expense' && option.fee_ready === false ? (
+                          <Typography variant="caption" color="warning.main" sx={{ fontSize: 11, lineHeight: 1.2 }}>
+                            Belum punya alias akun KEU — hubungi tim akunting
+                          </Typography>
+                        ) : null}
                       </Stack>
                     </Box>
                   );
