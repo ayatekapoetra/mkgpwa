@@ -53,6 +53,15 @@ const PANELS = [
     icon: Driver
   },
   {
+    slug: 'production-monitoring',
+    href: '/panel/production-monitoring',
+    title: 'Production Monitoring',
+    description: 'Produksi harian, MTD ore vs plan, ore & OB per jam, start/end loading (slideshow).',
+    category: 'Produksi',
+    color: 'warning',
+    icon: PresentionChart
+  },
+  {
     slug: 'produksi-pit-cycle-time-monitoring',
     href: '/panel/produksi-pit-cycle-time-monitoring',
     title: 'PIT Cycle Time',
