@@ -58,7 +58,9 @@ import { processIntegrationQueue, useIntegrationIssues } from 'api/integration-i
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
 import { APP_DEFAULT_PATH } from 'config';
+import { useStockReconciliation } from 'api/stock-reconciliation';
 import OutboxActionDialog from './OutboxActionDialog';
+import StockReconciliationPanel from './StockReconciliationPanel';
 import {
   COMPANY_OPTIONS,
   EMPTY_SUMMARY,
@@ -295,7 +297,7 @@ function OutboxMobileCard({ row, selected, selectable, onToggle, canAct, onActio
   );
 }
 
-export default function IntegrationIssuesScreen() {
+function OutboxScreen() {
   const theme = useTheme();
   const router = useRouter();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -344,8 +346,6 @@ export default function IntegrationIssuesScreen() {
 
   return (
     <Fragment>
-      <Breadcrumbs custom heading="Outbox Integrasi Akunting" links={breadcrumbLinks} />
-
       <Box
         sx={{
           mt: 1,
@@ -606,6 +606,56 @@ export default function IntegrationIssuesScreen() {
         onClose={() => { setDialog((current) => ({ ...current, open: false })); setSelected([]); }}
         onDone={() => refreshIssues()}
       />
+    </Fragment>
+  );
+}
+
+const PAGE_TABS = {
+  outbox: { label: 'Outbox Integrasi Akunting', crumb: 'Outbox Integrasi' },
+  stock: { label: 'Rekonsiliasi Stok', crumb: 'Rekonsiliasi Stok' }
+};
+
+// Page-level tabs; the active tab is kept in ?tab= so it can be linked directly.
+export default function IntegrationIssuesScreen() {
+  const [tab, setTab] = useState('outbox');
+  const { report } = useStockReconciliation();
+  const alerts = report?.totals_by_severity?.alert || 0;
+  const newAlerts = report?.new_alerts || 0;
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'stock') setTab('stock');
+  }, []);
+
+  const select = (value) => {
+    setTab(value);
+    const url = new URL(window.location.href);
+    if (value === 'stock') url.searchParams.set('tab', 'stock');
+    else url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url.toString());
+  };
+
+  return (
+    <Fragment>
+      <Breadcrumbs custom heading={PAGE_TABS[tab].label} links={[...breadcrumbLinks.slice(0, -1), { title: PAGE_TABS[tab].crumb }]} />
+      <Box sx={{ mb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+        <Tabs value={tab} onChange={(_, value) => select(value)} variant="scrollable" scrollButtons="auto">
+          <Tab value="outbox" label={PAGE_TABS.outbox.label} />
+          <Tab
+            value="stock"
+            label={
+              <Stack direction="row" spacing={1} alignItems="center">
+                <span>{PAGE_TABS.stock.label}</span>
+                {alerts > 0 && (
+                  <Tooltip title={newAlerts ? `${newAlerts} alert baru dalam 24 jam` : 'Alert rekonsiliasi stok'}>
+                    <Chip size="small" color="error" label={alerts.toLocaleString('id-ID')} sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                  </Tooltip>
+                )}
+              </Stack>
+            }
+          />
+        </Tabs>
+      </Box>
+      {tab === 'stock' ? <StockReconciliationPanel /> : <OutboxScreen />}
     </Fragment>
   );
 }

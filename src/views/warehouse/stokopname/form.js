@@ -159,7 +159,15 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                   barang_id: barang.id,
                   harga_id: '',
                   qty_aktual: '',
-                  barang_option: { id: barang.id, kode: barang.kode, nama: barang.nama, num_part: barang.num_part, manufacture_name: barang.manufacture_name, stn_pakai: barang.stn_pakai }
+                  barang_option: {
+                    id: barang.id,
+                    kode: barang.kode,
+                    nama: barang.nama,
+                    num_part: barang.num_part,
+                    manufacture_name: barang.manufacture_name,
+                    satuan: barang.satuan,
+                    stn_pakai: barang.stn_pakai
+                  }
                 }));
                 setFieldValue('items', items.length ? items : [createEmptyItem()]);
               } else {
@@ -224,6 +232,10 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                   const itemErrors = errors.items?.[index] || {};
                   const itemTouched = touched.items?.[index] || {};
                   const barang = item.barang_option || {};
+                  // Stock balances are kept in the order unit, so the count must use it too.
+                  const orderUom = barang.satuan || '';
+                  const usedUom = barang.stn_pakai && barang.stn_pakai !== barang.satuan ? barang.stn_pakai : '';
+                  const formatPrice = (option) => `Rp ${Number(option.harga_beli || 0).toLocaleString('id-ID')}${orderUom ? ` / ${orderUom}` : ''}`;
                   const selectedPrice = (priceOptions[index] || []).find((option) => String(option.id) === String(item.harga_id || '')) || null;
 
                   return (
@@ -266,8 +278,8 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                             <Typography variant="body1" fontWeight={800} sx={{ letterSpacing: 0.2 }}>
                               {barang.kode || '-'}
                             </Typography>
-                            {barang.stn_pakai ? (
-                              <Chip size="small" label={barang.stn_pakai} color="error" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
+                            {orderUom ? (
+                              <Chip size="small" label={orderUom} color="error" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
                             ) : null}
                           </Stack>
                           <Typography variant="body2" color="text.primary" sx={{ mt: 0.25 }}>
@@ -286,7 +298,7 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                           value={selectedPrice}
                           openOnFocus
                           loading={Boolean(loadingPrices[index])}
-                          getOptionLabel={(option) => option.label || `Rp ${Number(option.harga_pakai || 0).toLocaleString('id-ID')}`}
+                          getOptionLabel={(option) => `${formatPrice(option)} (${option.periode || '-'})`}
                           isOptionEqualToValue={(option, value) => String(option?.id) === String(value?.id)}
                           onOpen={() => {
                             if (item.barang_id && !(priceOptions[index] || []).length) fetchPrices(index, item.barang_id);
@@ -296,7 +308,7 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                             <Box component="li" {...props} key={option.id} sx={{ alignItems: 'flex-start !important', py: 1 }}>
                               <Stack spacing={0.25} sx={{ width: '100%' }}>
                                 <Typography variant="body2" fontWeight={700}>
-                                  Rp {Number(option.harga_pakai || 0).toLocaleString('id-ID')}
+                                  {formatPrice(option)}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
                                   {option.periode || '-'}
@@ -311,7 +323,7 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                       {/* Qty Aktual */}
                       <Box sx={{ flex: 1, minWidth: { md: 140 } }}>
                         <TextField
-                          label="Qty Aktual"
+                          label={orderUom ? `Qty Aktual (${orderUom})` : 'Qty Aktual'}
                           name={`items.${index}.qty_aktual`}
                           type="number"
                           size="small"
@@ -319,7 +331,10 @@ export default function StokopnameForm({ values, errors, touched, handleChange, 
                           value={item.qty_aktual}
                           onChange={handleChange}
                           error={Boolean(itemTouched.qty_aktual && itemErrors.qty_aktual)}
-                          helperText={itemTouched.qty_aktual && itemErrors.qty_aktual}
+                          helperText={
+                            (itemTouched.qty_aktual && itemErrors.qty_aktual) ||
+                            (usedUom ? `Isi dalam ${orderUom}, bukan ${usedUom}` : undefined)
+                          }
                         />
                       </Box>
 
