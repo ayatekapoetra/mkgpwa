@@ -83,8 +83,7 @@ const stickyCell = (extra = {}) => ({
 // Kolom per tab: { id, label, align, render(row), minWidth }
 const COLUMNS = {
   supplier: [
-    { id: 'kode', label: 'Kode', render: (r) => txt(r.kode), minWidth: 90 },
-    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={170} />, bold: true, minWidth: 120 },
+    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={220} />, bold: true, minWidth: 120 },
     {
       id: 'kontak',
       label: 'Kontak',

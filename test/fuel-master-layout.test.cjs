@@ -43,7 +43,7 @@ test('REV-1: tabel daftar Supplier tidak menampilkan kolom Elemen harga (hanya d
   assert.doesNotMatch(sup, /elemen/i);
   assert.doesNotMatch(tab, /priceChips/);
   const ids = [...sup.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['kode', 'nama', 'kontak', 'alamat', 'tempo']);
+  assert.deepEqual(ids, ['nama', 'kontak', 'alamat', 'tempo']);
   const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
   assert.match(dlg, /Elemen harga satuan/);
 });
@@ -55,4 +55,13 @@ test('REV-1: tabel daftar Tangki tidak menampilkan kolom Nama (hanya di dialog E
   assert.deepEqual(ids, ['kode', 'kapasitas', 'metode', 'tera']);
   const dlg = fs.readFileSync(path.join(dir, 'tank-dialog.js'), 'utf8');
   assert.match(dlg, /Nama tangki/);
+});
+
+test('REV-2: tabel daftar Supplier tanpa kolom Kode; Kode tetap read-only di dialog Edit; pencarian kode tetap', () => {
+  const tab = fs.readFileSync(path.join(dir, 'master-tab.js'), 'utf8');
+  const sup = tab.slice(tab.indexOf('supplier: ['), tab.indexOf('transportir: ['));
+  assert.doesNotMatch(sup, /id: 'kode'/);
+  assert.match(tab, /supplier: 'Cari kode \/ nama supplier/);
+  const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
+  assert.match(dlg, /label="Kode"[\s\S]{0,200}disabled/);
 });
