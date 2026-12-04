@@ -109,7 +109,6 @@ const COLUMNS = {
   ],
   tangki: [
     { id: 'kode', label: 'Kode', render: (r) => <b>{txt(r.kode)}</b>, minWidth: 80 },
-    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={180} />, minWidth: 110 },
     { id: 'kapasitas', label: 'Kapasitas (L)', align: 'right', render: (r) => formatNumber(r.kapasitas_liter, 2), minWidth: 120 },
     { id: 'metode', label: 'Metode', render: (r) => (r.metode === 'TABEL' ? 'Tabel' : 'Linear'), minWidth: 80 },
     {

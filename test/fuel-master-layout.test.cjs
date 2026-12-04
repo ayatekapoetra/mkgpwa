@@ -47,3 +47,12 @@ test('REV-1: tabel daftar Supplier tidak menampilkan kolom Elemen harga (hanya d
   const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
   assert.match(dlg, /Elemen harga satuan/);
 });
+
+test('REV-1: tabel daftar Tangki tidak menampilkan kolom Nama (hanya di dialog Edit)', () => {
+  const t = fs.readFileSync(path.join(dir, 'master-tab.js'), 'utf8');
+  const tk = t.slice(t.indexOf('tangki: ['), t.indexOf("'fuel-rate': ["));
+  const ids = [...tk.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['kode', 'kapasitas', 'metode', 'tera']);
+  const dlg = fs.readFileSync(path.join(dir, 'tank-dialog.js'), 'utf8');
+  assert.match(dlg, /Nama tangki/);
+});
