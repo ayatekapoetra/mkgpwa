@@ -125,3 +125,13 @@ test('penanda pemasok BBM: bbm / unmarked / other', async () => {
   assert.equal(u.pemasokDisabledReason({ coakeu: '' }), '');
   assert.equal(u.pemasokOptionLabel({ kode: 'SP001', nama: 'AKR' }), 'SP001 — AKR');
 });
+
+test('getRowId: supplier pakai pemasok_id, tab lain pakai id (regresi D-3)', async () => {
+  const { getRowId } = await load();
+  assert.equal(getRowId('supplier', { id: 1, pemasok_id: 77 }), 77);
+  assert.equal(getRowId('supplier', { pemasok_id: 5 }), 5);
+  assert.equal(getRowId('transportir', { id: 3, pemasok_id: 9 }), 3);
+  assert.equal(getRowId('tangki', { id: 4 }), 4);
+  assert.equal(getRowId('fuel-rate', { id: 6 }), 6);
+  assert.equal(getRowId('supplier', {}), undefined);
+});

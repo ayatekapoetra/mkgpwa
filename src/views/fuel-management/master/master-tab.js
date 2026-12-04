@@ -32,7 +32,7 @@ import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
 import { openNotification } from 'api/notification';
 import { errorMessage, setFuelStatus, useFuelCoverage, useFuelList } from 'api/fuel-management';
-import { TABS, formatNumber, isAktif, priceChips } from './utils';
+import { TABS, getRowId, formatNumber, isAktif, priceChips } from './utils';
 import SupplierDialog from './supplier-dialog';
 import TransportirDialog from './transportir-dialog';
 import TankDialog from './tank-dialog';
@@ -182,8 +182,8 @@ export default function MasterTab({ tab, access }) {
     if (tab !== 'tangki') return;
     if (!list.rows.length) {
       setSelected(null);
-    } else if (!selected || !list.rows.some((r) => r.id === selected)) {
-      setSelected(list.rows[0].id);
+    } else if (!selected || !list.rows.some((r) => getRowId(tab, r) === selected)) {
+      setSelected(getRowId(tab, list.rows[0]));
     }
   }, [tab, list.rows, selected]);
 
@@ -201,7 +201,7 @@ export default function MasterTab({ tab, access }) {
     if (!confirm) return;
     setBusy(true);
     try {
-      await setFuelStatus(tab, confirm.row.id, !isAktif(confirm.row));
+      await setFuelStatus(tab, getRowId(tab, confirm.row), !isAktif(confirm.row));
       notify('success', `${NAME_OF[tab](confirm.row)} ${isAktif(confirm.row) ? 'dinonaktifkan' : 'diaktifkan'}.`);
       setConfirm(null);
       refresh();
@@ -251,10 +251,10 @@ export default function MasterTab({ tab, access }) {
             )}
             {list.rows.map((row) => (
               <TableRow
-                key={row.id}
+                key={getRowId(tab, row)}
                 hover
-                selected={tab === 'tangki' && selected === row.id}
-                onClick={tab === 'tangki' ? () => setSelected(row.id) : undefined}
+                selected={tab === 'tangki' && selected === getRowId(tab, row)}
+                onClick={tab === 'tangki' ? () => setSelected(getRowId(tab, row)) : undefined}
                 sx={{ cursor: tab === 'tangki' ? 'pointer' : 'default', '& td': { verticalAlign: 'top' } }}
               >
                 {columns.map((c) => (
@@ -274,7 +274,7 @@ export default function MasterTab({ tab, access }) {
                           aria-label={`Edit ${NAME_OF[tab](row)}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setDialog({ open: true, id: row.id });
+                            setDialog({ open: true, id: getRowId(tab, row) });
                           }}
                         >
                           <Edit2 size={18} />

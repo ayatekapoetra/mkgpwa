@@ -7,6 +7,9 @@ export const TABS = [
   { key: 'fuel-rate', label: 'Fuel Rate', addLabel: '+ Tambah Fuel Rate' }
 ];
 
+// Id baris per tab: kontrak BE supplier memakai pemasok_id, tab lain memakai id.
+export const getRowId = (tab, row) => (tab === 'supplier' ? row?.pemasok_id : row?.id);
+
 export const resolveTab = (value) => (TABS.some((t) => t.key === value) ? value : TABS[0].key);
 
 // ---------- angka (format id-ID) ----------
