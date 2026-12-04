@@ -65,16 +65,16 @@ test('normalize: null/kosong aman', async () => {
   assert.equal(buildSlides(d).length, 2); // harian kosong + MTD kosong tetap 1 halaman
 });
 
-test('paging maks 20 batang, halaman berikutnya jadi sub-slide', async () => {
+test('paging maks 25 batang, halaman berikutnya jadi sub-slide', async () => {
   const { paginate, buildSlides, normalizeDriverProductivity } = await load();
-  const rows = Array.from({ length: 45 }, (_, i) => i);
+  const rows = Array.from({ length: 55 }, (_, i) => i);
   const pages = paginate(rows);
-  assert.deepEqual(pages.map((p) => p.length), [20, 20, 5]);
-  assert.deepEqual(paginate(rows.slice(0, 20)).map((p) => p.length), [20]);
+  assert.deepEqual(pages.map((p) => p.length), [25, 25, 5]);
+  assert.deepEqual(paginate(rows.slice(0, 25)).map((p) => p.length), [25]);
   assert.deepEqual(paginate([]), [[]]);
-  const many = { daily: { drivers: Array.from({ length: 41 }, (_, i) => drv(i + 1, { rit_total: 100 - i })) }, mtd: { drivers: [] } };
+  const many = { daily: { drivers: Array.from({ length: 51 }, (_, i) => drv(i + 1, { rit_total: 100 - i })) }, mtd: { drivers: [] } };
   const slides = buildSlides(normalizeDriverProductivity(many));
-  assert.deepEqual(slides.map((s) => `${s.kind}${s.page}/${s.pages}:${s.rows.length}`), ['daily1/3:20', 'daily2/3:20', 'daily3/3:1', 'mtd1/1:0']);
+  assert.deepEqual(slides.map((s) => `${s.kind}${s.page}/${s.pages}:${s.rows.length}`), ['daily1/3:25', 'daily2/3:25', 'daily3/3:1', 'mtd1/1:0']);
 });
 
 test('chart: null untuk driver tanpa ritase, garis per material, jam bertumpuk', async () => {

@@ -2,7 +2,7 @@
 // Kontrak: GET /operation/driver-productivity (PRD-DRVPROD-001 §6). Semua fungsi toleran terhadap field kosong.
 
 export const SLIDE_INTERVAL_SECONDS = 15;
-export const MAX_BARS_PER_PAGE = 20;
+export const MAX_BARS_PER_PAGE = 25;
 export const MATERIAL_COLORS = { limonite: '#38bdf8', saprolite: '#fb8c00', ob: '#a56cf0' };
 export const HOUR_COLORS = { ritase: '#22c55e', standby: '#facc15', unknown: '#7f93a8' };
 

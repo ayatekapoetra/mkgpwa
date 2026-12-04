@@ -21,6 +21,13 @@ export default function DriverChart({ model, ui }) {
   const n = Math.max(1, bars.length);
   const slot = innerW / n;
   const barW = Math.min(slot * 0.66, 40);
+  // REV-1: sampai 25 batang -> font label mengecil + nama dipotong "…" (nama lengkap tetap di tooltip).
+  const dense = n > 20;
+  const nameFs = dense ? 9.5 : n > 14 ? 10.5 : 11.5;
+  const subFs = dense ? 8.5 : 10;
+  const valFs = dense ? 9.5 : n > 14 ? 11 : 13;
+  const maxName = dense ? 15 : 20;
+  const clip = (t) => { const str = String(t ?? ''); return str.length > maxName ? `${str.slice(0, maxName - 1).trimEnd()}…` : str; };
 
   const left = niceScale(Math.max(0, ...bars.map((b) => b.total)) * 1.04, 4);
   const rightValues = lines.flatMap((l) => l.values.filter((v) => v !== null));
@@ -72,11 +79,11 @@ export default function DriverChart({ model, ui }) {
                 return <rect key={s.key} x={xC(i) - barW / 2} y={y1} width={barW} height={Math.max(0, h)} fill={s.color} />;
               })}
               {b.total > 0 && (
-                <text x={xC(i)} y={yL(b.total) - 5} textAnchor="middle" fontSize={n > 14 ? 11 : 13} fontWeight="800" fill={strong}>{fmtNum(b.total, 1)}</text>
+                <text x={xC(i)} y={yL(b.total) - 5} textAnchor="middle" fontSize={valFs} fontWeight="800" fill={strong}>{fmtNum(b.total, 1)}</text>
               )}
               <g transform={`translate(${xC(i) + 4} ${pad.t + innerH + 12}) rotate(55)`}>
-                <text fontSize="11.5" fontWeight="700" fill={strong}>{b.name}</text>
-                <text y="12" fontSize="10" fill={muted}>{b.sub}</text>
+                <text fontSize={nameFs} fontWeight="700" fill={strong}>{clip(b.name)}</text>
+                <text y={subFs + 2} fontSize={subFs} fill={muted}>{b.sub}</text>
               </g>
             </g>
           );

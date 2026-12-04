@@ -109,7 +109,7 @@ function SlideFooter({ ui, index, total, paused, countdown, onPrev, onNext, onTo
 }
 
 function slideHeading(slide, data) {
-  const pageNote = slide.pages > 1 ? ` · Halaman ${slide.page}/${slide.pages}` : '';
+  const pageNote = slide.pages > 1 ? ` · ${slide.kind === 'mtd' ? 'MTD' : 'Harian'} ${slide.page}/${slide.pages}` : '';
   if (slide.kind === 'mtd') {
     const from = data.mtd.dateFrom ? moment(data.mtd.dateFrom).format('DD') : '01';
     const to = data.mtd.dateTo ? moment(data.mtd.dateTo).format('DD MMM YYYY') : '';
