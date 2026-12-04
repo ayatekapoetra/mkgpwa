@@ -32,7 +32,7 @@ import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
 import { openNotification } from 'api/notification';
 import { errorMessage, setFuelStatus, useFuelCoverage, useFuelList } from 'api/fuel-management';
-import { TABS, getRowId, formatNumber, isAktif, priceChips } from './utils';
+import { TABS, getRowId, formatNumber, isAktif } from './utils';
 import SupplierDialog from './supplier-dialog';
 import TransportirDialog from './transportir-dialog';
 import TankDialog from './tank-dialog';
@@ -98,20 +98,8 @@ const COLUMNS = {
         </>
       )
     },
-    { id: 'alamat', label: 'Alamat', render: (r) => <Ellipsis value={r.alamat} maxWidth={180} />, minWidth: 120 },
-    { id: 'tempo', label: 'Tempo', align: 'right', render: (r) => (r.tempo_hari === null || r.tempo_hari === undefined ? '-' : `${formatNumber(r.tempo_hari, 0)} hari`), minWidth: 80 },
-    {
-      id: 'elemen',
-      label: 'Elemen harga',
-      minWidth: 160,
-      render: (r) => (
-        <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ maxWidth: 220 }}>
-          {priceChips(r).map((c) => (
-            <Chip key={c} size="small" variant="outlined" label={c} />
-          ))}
-        </Stack>
-      )
-    }
+    { id: 'alamat', label: 'Alamat', render: (r) => <Ellipsis value={r.alamat} maxWidth={300} />, minWidth: 160 },
+    { id: 'tempo', label: 'Tempo', align: 'right', render: (r) => (r.tempo_hari === null || r.tempo_hari === undefined ? '-' : `${formatNumber(r.tempo_hari, 0)} hari`), minWidth: 80 }
   ],
   transportir: [
     { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={240} />, bold: true, minWidth: 140 },

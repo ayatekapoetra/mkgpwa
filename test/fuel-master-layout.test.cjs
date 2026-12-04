@@ -36,3 +36,14 @@ test('FIX-4: dialog supplier memakai master Pemasok (radio, konfirmasi BBM) dan 
   assert.doesNotMatch(dlg, /getNextSupplierCode/);
   assert.match(tab, /tidak menghapus pemasok di master Pemasok/);
 });
+
+test('REV-1: tabel daftar Supplier tidak menampilkan kolom Elemen harga (hanya di dialog Edit)', () => {
+  const tab = fs.readFileSync(path.join(dir, 'master-tab.js'), 'utf8');
+  const sup = tab.slice(tab.indexOf('supplier: ['), tab.indexOf('transportir: ['));
+  assert.doesNotMatch(sup, /elemen/i);
+  assert.doesNotMatch(tab, /priceChips/);
+  const ids = [...sup.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['kode', 'nama', 'kontak', 'alamat', 'tempo']);
+  const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
+  assert.match(dlg, /Elemen harga satuan/);
+});
