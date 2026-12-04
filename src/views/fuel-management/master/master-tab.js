@@ -1,0 +1,358 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Grid from '@mui/material/Grid';
+import InputAdornment from '@mui/material/InputAdornment';
+import LinearProgress from '@mui/material/LinearProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { SearchNormal1 } from 'iconsax-react';
+
+import Paginate from 'components/Paginate';
+import useDebouncedValue from 'hooks/useDebouncedValue';
+import { openNotification } from 'api/notification';
+import { errorMessage, setFuelStatus, useFuelCoverage, useFuelList } from 'api/fuel-management';
+import { TABS, formatNumber, isAktif, priceChips } from './utils';
+import SupplierDialog from './supplier-dialog';
+import TransportirDialog from './transportir-dialog';
+import TankDialog from './tank-dialog';
+import FuelRateDialog from './fuel-rate-dialog';
+import TankCalibrationPanel from './tank-calibration-panel';
+
+const PER_PAGE = 25;
+const SEARCH_PLACEHOLDER = {
+  supplier: 'Cari kode / nama supplier…',
+  transportir: 'Cari nama transportir…',
+  tangki: 'Cari kode / nama tangki…',
+  'fuel-rate': 'Cari model / tipe…'
+};
+const STATUS_OPTIONS = [
+  { value: 'aktif', label: 'Status: Aktif' },
+  { value: 'nonaktif', label: 'Status: Nonaktif' },
+  { value: 'semua', label: 'Status: Semua' }
+];
+const DIALOGS = { supplier: SupplierDialog, transportir: TransportirDialog, tangki: TankDialog, 'fuel-rate': FuelRateDialog };
+const NAME_OF = { supplier: (r) => r.nama, transportir: (r) => r.nama, tangki: (r) => `${r.kode} — ${r.nama}`, 'fuel-rate': (r) => r.model };
+
+const txt = (v) => (v === null || v === undefined || v === '' ? '-' : v);
+
+// Kolom per tab: { id, label, align, render(row), minWidth }
+const COLUMNS = {
+  supplier: [
+    { id: 'kode', label: 'Kode', render: (r) => txt(r.kode), minWidth: 90 },
+    { id: 'nama', label: 'Nama', render: (r) => <b>{txt(r.nama)}</b>, minWidth: 180 },
+    {
+      id: 'kontak',
+      label: 'Kontak',
+      minWidth: 160,
+      render: (r) => (
+        <>
+          <div>{txt(r.namacp)}</div>
+          <Typography variant="caption" color="text.secondary">
+            {txt(r.phonecp || r.phone)}
+          </Typography>
+        </>
+      )
+    },
+    { id: 'alamat', label: 'Alamat', render: (r) => txt(r.alamat), minWidth: 200 },
+    { id: 'tempo', label: 'Tempo', align: 'right', render: (r) => (r.tempo_hari === null || r.tempo_hari === undefined ? '-' : `${formatNumber(r.tempo_hari, 0)} hari`), minWidth: 90 },
+    {
+      id: 'elemen',
+      label: 'Elemen harga',
+      minWidth: 260,
+      render: (r) => (
+        <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+          {priceChips(r).map((c) => (
+            <Chip key={c} size="small" variant="outlined" label={c} />
+          ))}
+        </Stack>
+      )
+    }
+  ],
+  transportir: [
+    { id: 'nama', label: 'Nama', render: (r) => <b>{txt(r.nama)}</b>, minWidth: 200 },
+    { id: 'alamat', label: 'Alamat', render: (r) => txt(r.alamat), minWidth: 240 },
+    { id: 'phone', label: 'Telepon', render: (r) => txt(r.phone), minWidth: 130 },
+    { id: 'nama_cp', label: 'Nama CP', render: (r) => txt(r.nama_cp), minWidth: 150 }
+  ],
+  tangki: [
+    { id: 'kode', label: 'Kode', render: (r) => <b>{txt(r.kode)}</b>, minWidth: 80 },
+    { id: 'nama', label: 'Nama', render: (r) => txt(r.nama), minWidth: 150 },
+    { id: 'kapasitas', label: 'Kapasitas (L)', align: 'right', render: (r) => formatNumber(r.kapasitas_liter, 2), minWidth: 120 },
+    { id: 'metode', label: 'Metode', render: (r) => (r.metode === 'TABEL' ? 'Tabel' : 'Linear'), minWidth: 80 },
+    {
+      id: 'tera',
+      label: 'Tera/cm',
+      align: 'right',
+      render: (r) => (r.metode === 'TABEL' ? `${formatNumber(r.jumlah_titik ?? r.calibration_count ?? 0, 0)} titik` : formatNumber(r.tera_per_cm, 4)),
+      minWidth: 100
+    }
+  ],
+  'fuel-rate': [
+    { id: 'model', label: 'Model', render: (r) => <b>{txt(r.model)}</b>, minWidth: 150 },
+    { id: 'tipe', label: 'Tipe equipment', render: (r) => txt(r.tipe), minWidth: 130 },
+    { id: 'kategori', label: 'Kategori', render: (r) => txt(r.kategori), minWidth: 80 },
+    { id: 'lpj', label: 'Liter/jam', align: 'right', render: (r) => (r.kategori === 'HE' ? formatNumber(r.liter_per_jam, 2) : '-'), minWidth: 90 },
+    { id: 'lpr', label: 'Liter/ritase', align: 'right', render: (r) => (r.kategori === 'DT' ? formatNumber(r.liter_per_ritase, 2) : '-'), minWidth: 100 },
+    { id: 'unit', label: 'Unit aktif', align: 'right', render: (r) => formatNumber(r.jumlah_unit, 0), minWidth: 90 }
+  ]
+};
+
+const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
+
+function TableSkeletonRows({ cols }) {
+  return (
+    <TableRow>
+      <TableCell colSpan={cols}>
+        <LinearProgress />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export default function MasterTab({ tab, access }) {
+  const meta = TABS.find((t) => t.key === tab);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('aktif');
+  const [page, setPage] = useState(1);
+  const debounced = useDebouncedValue(search, 350);
+  const [dialog, setDialog] = useState({ open: false, id: null });
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => setPage(1), [debounced, status]);
+
+  const params = useMemo(() => ({ q: debounced.trim(), status, page, perPage: PER_PAGE }), [debounced, status, page]);
+  const { list, listLoading, listError, listValidating, listMutate } = useFuelList(tab, params);
+  const { coverage, coverageMutate } = useFuelCoverage(tab === 'fuel-rate');
+
+  const columns = COLUMNS[tab];
+  const colSpan = columns.length + 2;
+  const FormComp = DIALOGS[tab];
+  const canInsert = !!access?.insert;
+  const canUpdate = !!access?.update;
+
+  // Tab Tangki: otomatis pilih baris pertama bila belum ada yang dipilih / terpilih hilang dari daftar.
+  useEffect(() => {
+    if (tab !== 'tangki') return;
+    if (!list.rows.length) {
+      setSelected(null);
+    } else if (!selected || !list.rows.some((r) => r.id === selected)) {
+      setSelected(list.rows[0].id);
+    }
+  }, [tab, list.rows, selected]);
+
+  const refresh = () => {
+    listMutate();
+    if (tab === 'fuel-rate') coverageMutate();
+  };
+
+  const onSaved = () => {
+    setDialog({ open: false, id: null });
+    refresh();
+  };
+
+  const doToggle = async () => {
+    if (!confirm) return;
+    setBusy(true);
+    try {
+      await setFuelStatus(tab, confirm.row.id, !isAktif(confirm.row));
+      notify('success', `${NAME_OF[tab](confirm.row)} ${isAktif(confirm.row) ? 'dinonaktifkan' : 'diaktifkan'}.`);
+      setConfirm(null);
+      refresh();
+    } catch (err) {
+      notify('error', errorMessage(err, 'Gagal mengubah status'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const table = (
+    <>
+      <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
+        <Table size="small" sx={{ minWidth: 640 }}>
+          <TableHead>
+            <TableRow>
+              {columns.map((c) => (
+                <TableCell key={c.id} align={c.align} sx={{ whiteSpace: 'nowrap', minWidth: c.minWidth }}>
+                  {c.label}
+                </TableCell>
+              ))}
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>Status</TableCell>
+              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                Aksi
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {listLoading && !list.rows.length && <TableSkeletonRows cols={colSpan} />}
+            {listError && !listLoading && (
+              <TableRow>
+                <TableCell colSpan={colSpan}>
+                  <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => listMutate()}>Coba lagi</Button>}>
+                    {errorMessage(listError, 'Gagal memuat data')}
+                  </Alert>
+                </TableCell>
+              </TableRow>
+            )}
+            {!listLoading && !listError && !list.rows.length && (
+              <TableRow>
+                <TableCell colSpan={colSpan} align="center" sx={{ py: 5 }}>
+                  <Typography color="text.secondary">
+                    Belum ada data{canInsert ? ` — klik ${meta.addLabel}` : ''}
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            )}
+            {list.rows.map((row) => (
+              <TableRow
+                key={row.id}
+                hover
+                selected={tab === 'tangki' && selected === row.id}
+                onClick={tab === 'tangki' ? () => setSelected(row.id) : undefined}
+                sx={{ cursor: tab === 'tangki' ? 'pointer' : 'default', '& td': { verticalAlign: 'top' } }}
+              >
+                {columns.map((c) => (
+                  <TableCell key={c.id} align={c.align}>
+                    {c.render(row)}
+                  </TableCell>
+                ))}
+                <TableCell>
+                  <Chip size="small" color={isAktif(row) ? 'success' : 'default'} label={isAktif(row) ? 'Aktif' : 'Nonaktif'} variant="light" />
+                </TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  {canUpdate && (
+                    <>
+                      <Button
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDialog({ open: true, id: row.id });
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="small"
+                        color={isAktif(row) ? 'error' : 'success'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirm({ row });
+                        }}
+                      >
+                        {isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'}
+                      </Button>
+                    </>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {listValidating && list.rows.length > 0 && <LinearProgress />}
+      </TableContainer>
+      <Box sx={{ mt: 1.5 }}>
+        <Paginate page={list.page} lastPage={list.lastPage} total={list.total} perPage={PER_PAGE} onPageChange={setPage} />
+      </Box>
+      {tab === 'tangki' && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+          Klik baris untuk lihat kalibrasi · Edit / Nonaktifkan lewat tombol aksi
+        </Typography>
+      )}
+    </>
+  );
+
+  return (
+    <Stack spacing={2}>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+        <TextField
+          size="small"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={SEARCH_PLACEHOLDER[tab]}
+          inputProps={{ 'aria-label': 'Cari' }}
+          sx={{ width: { xs: '100%', md: 320 } }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchNormal1 size={16} />
+              </InputAdornment>
+            )
+          }}
+        />
+        <TextField select size="small" value={status} onChange={(e) => setStatus(e.target.value)} inputProps={{ 'aria-label': 'Filter status' }} sx={{ minWidth: 170 }}>
+          {STATUS_OPTIONS.map((o) => (
+            <MenuItem key={o.value} value={o.value}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Box sx={{ flexGrow: 1 }} />
+        {canInsert && (
+          <Button variant="contained" onClick={() => setDialog({ open: true, id: null })} sx={{ whiteSpace: 'nowrap' }}>
+            {meta.addLabel}
+          </Button>
+        )}
+      </Stack>
+
+      {tab === 'fuel-rate' && coverage && (
+        <Alert severity={Number(coverage.tanpa_fuel_rate) > 0 ? 'warning' : 'success'}>
+          {Number(coverage.tanpa_fuel_rate) > 0
+            ? `${formatNumber(coverage.tanpa_fuel_rate, 0)} dari ${formatNumber(coverage.total_model_aktif, 0)} model aktif belum punya fuel rate.`
+            : `Semua ${formatNumber(coverage.total_model_aktif, 0)} model aktif sudah punya fuel rate.`}
+        </Alert>
+      )}
+
+      {tab === 'tangki' ? (
+        <Grid container spacing={2}>
+          <Grid item xs={12} lg={7}>
+            {table}
+          </Grid>
+          <Grid item xs={12} lg={5}>
+            <TankCalibrationPanel tankId={selected} />
+          </Grid>
+        </Grid>
+      ) : (
+        table
+      )}
+
+      {dialog.open && <FormComp open id={dialog.id} onClose={() => setDialog({ open: false, id: null })} onSaved={onSaved} />}
+
+      <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>{confirm && isAktif(confirm.row) ? 'Nonaktifkan data?' : 'Aktifkan data?'}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {confirm ? `${NAME_OF[tab](confirm.row)} akan ${isAktif(confirm.row) ? 'dinonaktifkan' : 'diaktifkan kembali'}. Data tidak dihapus.` : ''}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirm(null)} disabled={busy}>
+            Batal
+          </Button>
+          <Button variant="contained" onClick={doToggle} disabled={busy} autoFocus>
+            {busy ? 'Memproses…' : 'Ya, lanjutkan'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
+  );
+}

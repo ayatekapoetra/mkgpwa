@@ -65,7 +65,8 @@ import {
   TruckTick,
   Hospital,
   Lifebuoy,
-  Framer
+  Framer,
+  GasStation
 } from 'iconsax-react';
 
 const normalizeIconKey = (value) =>
@@ -158,6 +159,8 @@ const iconMap = {
   material: Layer,
   PresentionChart: PresentionChart,
   Framer: Framer,
+  GasStation: GasStation,
+  fuel: GasStation,
   'lokasi-kerja': Location,
   'kegiatan-kerja': Task,
   penyewa: Profile2User,
