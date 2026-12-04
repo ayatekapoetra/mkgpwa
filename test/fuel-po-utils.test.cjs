@@ -176,3 +176,13 @@ test('integrasi file: tab baru, API tambahan, route, PDF blob', () => {
   assert.match(tab, /position: 'sticky'/);
   assert.match(read('src/views/fuel-management/purchase-orders/index.js'), /FAB_SAFE_PX = 80/);
 });
+
+test('periode harga PO dibaca dari periode_mulai/periode_akhir (FIX-1 D-1)', async () => {
+  const u = await load();
+  assert.equal(u.poPeriodLabel({ periode_mulai: '2026-12-01', periode_akhir: '2026-12-15', price_period_id: 7 }), '01-12-2026 s/d 15-12-2026');
+  assert.equal(u.poPeriod({ periode_mulai: '2026-12-01', periode_akhir: '2026-12-15', price_period_id: 7 }).id, 7);
+  assert.equal(u.poPeriodLabel({ snapshot_periode: { tgl_mulai: '2026-11-01', tgl_akhir: '2026-11-30' } }), '01-11-2026 s/d 30-11-2026');
+  assert.equal(u.poPeriodLabel({}), '-');
+  assert.equal(u.poPeriodLabel(null), '-');
+  assert.deepEqual(u.priceOverridden({ harga_dasar: '1', oat: '0' }, u.poPeriod({ periode_mulai: '2026-12-01' })), { harga_dasar: false, oat: false });
+});

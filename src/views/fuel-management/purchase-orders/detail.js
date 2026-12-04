@@ -21,7 +21,7 @@ import Typography from '@mui/material/Typography';
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import { approvePo, downloadPoPdf, errorMessage, rejectPo, submitPo, usePoDetail } from 'api/fuel-management';
-import { compareVersions, detailActions, eventMeta, formatDate, formatDateTime, formatMoney2, formatNumber, formatRp, periodLabel, rincianRows, sortEvents, statusChip } from './utils';
+import { compareVersions, detailActions, eventMeta, formatDate, formatDateTime, formatMoney2, formatNumber, formatRp, poPeriodLabel, rincianRows, sortEvents, statusChip } from './utils';
 import { saveBlob } from './download';
 
 const FAB_SAFE_PX = 80;
@@ -172,7 +172,7 @@ export default function PurchaseOrderDetail() {
                   {withOld(formatDate(po.tanggal_kirim), diff.tanggal_kirim)}
                 </Row>
                 <Row label="Alamat kirim">{po.alamat_snapshot || po.alamat_kirim || '-'}</Row>
-                <Row label="Periode harga">{po.snapshot_periode ? periodLabel(po.snapshot_periode) : '-'}</Row>
+                <Row label="Periode harga">{poPeriodLabel(po)}</Row>
                 <Row label="Harga dasar" changed={!!diff.harga_dasar}>
                   {withOld(formatMoney2(po.harga_dasar), diff.harga_dasar)}
                 </Row>

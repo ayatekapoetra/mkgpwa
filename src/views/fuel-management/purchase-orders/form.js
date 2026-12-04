@@ -26,6 +26,7 @@ import {
   numToInput,
   parseDecimal,
   periodLabel,
+  poPeriod,
   poFromRow,
   priceOverridden,
   rincianRows,
@@ -139,7 +140,7 @@ export default function PurchaseOrderForm({ id }) {
       setPo(data);
       autoFill.current = false;
       setValues(poFromRow(data, suppliers, addresses));
-      setPeriod(data?.snapshot_periode || null);
+      setPeriod(poPeriod(data));
     } catch (err) {
       setLoadError(errorMessage(err, 'Gagal memuat PO'));
     } finally {

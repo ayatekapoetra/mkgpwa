@@ -71,6 +71,16 @@ export const monthOptions = (count = 12, now = new Date()) => {
 
 export const periodLabel = (p) => (p && (p.tgl_mulai || p.tgl_akhir) ? `${formatDate(p.tgl_mulai)} s/d ${formatDate(p.tgl_akhir)}` : '-');
 
+// Periode harga milik PO (BE: periode_mulai/periode_akhir; fallback snapshot_periode lama).
+export const poPeriod = (po) => {
+  if (!po) return null;
+  const mulai = po.periode_mulai || po.snapshot_periode?.tgl_mulai || null;
+  const akhir = po.periode_akhir || po.snapshot_periode?.tgl_akhir || null;
+  if (!mulai && !akhir) return null;
+  return { id: po.price_period_id ?? po.snapshot_periode?.id ?? null, tgl_mulai: mulai, tgl_akhir: akhir };
+};
+export const poPeriodLabel = (po) => periodLabel(poPeriod(po));
+
 // ---------- status -> chip ----------
 export const PO_STATUS = {
   DRAFT: { label: 'Draft', color: 'default' },
@@ -192,7 +202,7 @@ export const toPoPayload = (v, { revise = false } = {}) => {
 
 // Tanda "diubah dari harga periode": nilai form berbeda dari periode aktif.
 export const priceOverridden = (v, period) => {
-  if (!period) return { harga_dasar: false, oat: false };
+  if (!period || period.harga_dasar == null) return { harga_dasar: false, oat: false };
   const hd = parseDecimal(v.harga_dasar);
   const oat = String(v.oat ?? '').trim() === '' ? 0 : parseDecimal(v.oat);
   const same = (a, b) => Math.abs(Number(a) - Number(b)) < 0.00005;
