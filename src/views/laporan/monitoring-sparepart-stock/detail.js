@@ -50,6 +50,10 @@ const sourceTypes = {
   GOODS_ISSUE: { label: "Issue", color: "error" },
   ISSUE_VOID: { label: "Void", color: "info" },
   ISSUE_REVISE: { label: "Revise", color: "info" },
+  RECEIPT_VOID: { label: "Receipt Void", color: "info" },
+  STOCK_OPNAME: { label: "Stock Opname", color: "secondary" },
+  RACK_MOVE: { label: "Pindah Rack", color: "primary" },
+  RACK_MOVE_VOID: { label: "Void Pindah Rack", color: "info" },
   UNKNOWN: { label: "Unknown", color: "default" },
 };
 const errorMessage = (error) =>
