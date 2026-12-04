@@ -16,6 +16,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import LinearProgress from '@mui/material/LinearProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -24,7 +25,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { SearchNormal1 } from 'iconsax-react';
+import IconButton from '@mui/material/IconButton';
+import { Edit2, SearchNormal1, ToggleOff, ToggleOn } from 'iconsax-react';
 
 import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
@@ -54,32 +56,56 @@ const NAME_OF = { supplier: (r) => r.nama, transportir: (r) => r.nama, tangki: (
 
 const txt = (v) => (v === null || v === undefined || v === '' ? '-' : v);
 
+// Teks panjang: dibatasi lebar + ellipsis; nilai penuh lewat tooltip (fokus keyboard juga bisa).
+function Ellipsis({ value, maxWidth }) {
+  const text = txt(value);
+  if (text === '-') return <>-</>;
+  return (
+    <Tooltip title={String(text)} placement="top-start" enterTouchDelay={0}>
+      <Box component="span" tabIndex={0} sx={{ display: 'block', maxWidth, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {text}
+      </Box>
+    </Tooltip>
+  );
+}
+
+// Kolom aksi menempel di kanan supaya selalu terlihat walau tabel di-scroll horizontal.
+const stickyCell = (extra = {}) => ({
+  position: 'sticky',
+  right: 0,
+  zIndex: 1,
+  bgcolor: 'background.paper',
+  backgroundImage: 'none',
+  boxShadow: (theme) => `-1px 0 0 ${theme.palette.divider}`,
+  ...extra
+});
+
 // Kolom per tab: { id, label, align, render(row), minWidth }
 const COLUMNS = {
   supplier: [
     { id: 'kode', label: 'Kode', render: (r) => txt(r.kode), minWidth: 90 },
-    { id: 'nama', label: 'Nama', render: (r) => <b>{txt(r.nama)}</b>, minWidth: 180 },
+    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={170} />, bold: true, minWidth: 120 },
     {
       id: 'kontak',
       label: 'Kontak',
-      minWidth: 160,
+      minWidth: 120,
       render: (r) => (
         <>
-          <div>{txt(r.nama_cp ?? r.namacp)}</div>
+          <Ellipsis value={r.nama_cp ?? r.namacp} maxWidth={140} />
           <Typography variant="caption" color="text.secondary">
             {txt(r.phone_cp || r.phonecp || r.phone)}
           </Typography>
         </>
       )
     },
-    { id: 'alamat', label: 'Alamat', render: (r) => txt(r.alamat), minWidth: 200 },
-    { id: 'tempo', label: 'Tempo', align: 'right', render: (r) => (r.tempo_hari === null || r.tempo_hari === undefined ? '-' : `${formatNumber(r.tempo_hari, 0)} hari`), minWidth: 90 },
+    { id: 'alamat', label: 'Alamat', render: (r) => <Ellipsis value={r.alamat} maxWidth={180} />, minWidth: 120 },
+    { id: 'tempo', label: 'Tempo', align: 'right', render: (r) => (r.tempo_hari === null || r.tempo_hari === undefined ? '-' : `${formatNumber(r.tempo_hari, 0)} hari`), minWidth: 80 },
     {
       id: 'elemen',
       label: 'Elemen harga',
-      minWidth: 260,
+      minWidth: 160,
       render: (r) => (
-        <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+        <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ maxWidth: 220 }}>
           {priceChips(r).map((c) => (
             <Chip key={c} size="small" variant="outlined" label={c} />
           ))}
@@ -88,14 +114,14 @@ const COLUMNS = {
     }
   ],
   transportir: [
-    { id: 'nama', label: 'Nama', render: (r) => <b>{txt(r.nama)}</b>, minWidth: 200 },
-    { id: 'alamat', label: 'Alamat', render: (r) => txt(r.alamat), minWidth: 240 },
+    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={240} />, bold: true, minWidth: 140 },
+    { id: 'alamat', label: 'Alamat', render: (r) => <Ellipsis value={r.alamat} maxWidth={320} />, minWidth: 160 },
     { id: 'phone', label: 'Telepon', render: (r) => txt(r.phone), minWidth: 130 },
-    { id: 'nama_cp', label: 'Nama CP', render: (r) => txt(r.nama_cp), minWidth: 150 }
+    { id: 'nama_cp', label: 'Nama CP', render: (r) => <Ellipsis value={r.nama_cp} maxWidth={200} />, minWidth: 120 }
   ],
   tangki: [
     { id: 'kode', label: 'Kode', render: (r) => <b>{txt(r.kode)}</b>, minWidth: 80 },
-    { id: 'nama', label: 'Nama', render: (r) => txt(r.nama), minWidth: 150 },
+    { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={180} />, minWidth: 110 },
     { id: 'kapasitas', label: 'Kapasitas (L)', align: 'right', render: (r) => formatNumber(r.kapasitas_liter, 2), minWidth: 120 },
     { id: 'metode', label: 'Metode', render: (r) => (r.metode === 'TABEL' ? 'Tabel' : 'Linear'), minWidth: 80 },
     {
@@ -189,7 +215,7 @@ export default function MasterTab({ tab, access }) {
   const table = (
     <>
       <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
-        <Table size="small" sx={{ minWidth: 640 }}>
+        <Table size="small" sx={{ minWidth: 480 }}>
           <TableHead>
             <TableRow>
               {columns.map((c) => (
@@ -198,7 +224,7 @@ export default function MasterTab({ tab, access }) {
                 </TableCell>
               ))}
               <TableCell sx={{ whiteSpace: 'nowrap' }}>Status</TableCell>
-              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+              <TableCell align="right" sx={stickyCell({ whiteSpace: 'nowrap', width: 96, zIndex: 2 })}>
                 Aksi
               </TableCell>
             </TableRow>
@@ -232,35 +258,41 @@ export default function MasterTab({ tab, access }) {
                 sx={{ cursor: tab === 'tangki' ? 'pointer' : 'default', '& td': { verticalAlign: 'top' } }}
               >
                 {columns.map((c) => (
-                  <TableCell key={c.id} align={c.align}>
+                  <TableCell key={c.id} align={c.align} sx={c.bold ? { fontWeight: 700 } : undefined}>
                     {c.render(row)}
                   </TableCell>
                 ))}
                 <TableCell>
                   <Chip size="small" color={isAktif(row) ? 'success' : 'default'} label={isAktif(row) ? 'Aktif' : 'Nonaktif'} variant="light" />
                 </TableCell>
-                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                <TableCell align="right" sx={stickyCell({ whiteSpace: 'nowrap', width: 96 })}>
                   {canUpdate && (
                     <>
-                      <Button
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDialog({ open: true, id: row.id });
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="small"
-                        color={isAktif(row) ? 'error' : 'success'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirm({ row });
-                        }}
-                      >
-                        {isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'}
-                      </Button>
+                      <Tooltip title="Edit">
+                        <IconButton
+                          size="small"
+                          aria-label={`Edit ${NAME_OF[tab](row)}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDialog({ open: true, id: row.id });
+                          }}
+                        >
+                          <Edit2 size={18} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'}>
+                        <IconButton
+                          size="small"
+                          color={isAktif(row) ? 'error' : 'success'}
+                          aria-label={`${isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'} ${NAME_OF[tab](row)}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirm({ row });
+                          }}
+                        >
+                          {isAktif(row) ? <ToggleOff size={20} /> : <ToggleOn size={20} />}
+                        </IconButton>
+                      </Tooltip>
                     </>
                   )}
                 </TableCell>
@@ -275,7 +307,7 @@ export default function MasterTab({ tab, access }) {
       </Box>
       {tab === 'tangki' && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          Klik baris untuk lihat kalibrasi · Edit / Nonaktifkan lewat tombol aksi
+          Klik baris untuk lihat kalibrasi · Edit / Nonaktifkan lewat ikon aksi di kolom kanan
         </Typography>
       )}
     </>
@@ -324,10 +356,10 @@ export default function MasterTab({ tab, access }) {
 
       {tab === 'tangki' ? (
         <Grid container spacing={2}>
-          <Grid item xs={12} lg={7}>
+          <Grid item xs={12} xl={7}>
             {table}
           </Grid>
-          <Grid item xs={12} lg={5}>
+          <Grid item xs={12} xl={5}>
             <TankCalibrationPanel tankId={selected} />
           </Grid>
         </Grid>

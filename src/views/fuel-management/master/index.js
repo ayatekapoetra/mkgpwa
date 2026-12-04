@@ -14,6 +14,9 @@ import { useFuelAccess } from 'api/fuel-management';
 import { TABS, resolveTab } from './utils';
 import MasterTab from './master-tab';
 
+// Ruang kanan agar tombol FAB tema tidak menimpa tepi tabel (pola PRESENTATION_FAB_SAFE_PX di production-monitoring).
+const FAB_SAFE_PX = 80;
+
 function FuelMasterContent() {
   const router = useRouter();
   const pathname = usePathname();
@@ -42,7 +45,7 @@ function FuelMasterContent() {
           ))}
         </Tabs>
       </Box>
-      <Box sx={{ p: { xs: 2, md: 3 } }} role="tabpanel" id={`fuel-panel-${tab}`} aria-labelledby={`fuel-tab-${tab}`}>
+      <Box sx={{ p: { xs: 2, md: 3 }, pr: { xs: 2, md: `${FAB_SAFE_PX}px` } }} role="tabpanel" id={`fuel-panel-${tab}`} aria-labelledby={`fuel-tab-${tab}`}>
         {accessError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             Gagal memuat hak akses. Muat ulang halaman atau hubungi admin.
