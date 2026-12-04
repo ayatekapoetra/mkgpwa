@@ -272,3 +272,18 @@ export const validatePartner = (form) => {
 };
 
 export const hasErrors = (errors) => Object.keys(errors || {}).length > 0;
+
+// ---- Supplier = master Pemasok bertanda BBM (coakeu 21003) — FUEL-001 FIX-4 ----
+export const BBM_COAKEU = '21003';
+const coa = (o) => String(o?.coakeu ?? '').trim();
+
+// 'bbm' (sudah BBM), 'unmarked' (kosong → perlu konfirmasi), 'other' (penanda akun lain → ditolak).
+export const pemasokMarkStatus = (o) => {
+  const c = coa(o);
+  if (!c) return 'unmarked';
+  return c === BBM_COAKEU ? 'bbm' : 'other';
+};
+
+export const pemasokOptionLabel = (o) => (o ? `${o.kode ? `${o.kode} — ` : ''}${o.nama || ''}` : '');
+
+export const pemasokDisabledReason = (o) => (pemasokMarkStatus(o) === 'other' ? `Sudah bertanda akun ${coa(o)} (bukan BBM) — tidak bisa dipilih` : '');

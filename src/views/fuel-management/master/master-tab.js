@@ -280,7 +280,7 @@ export default function MasterTab({ tab, access }) {
                           <Edit2 size={18} />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title={isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'}>
+                      <Tooltip title={tab === 'supplier' ? (isAktif(row) ? 'Nonaktifkan profil BBM — tidak menghapus pemasok di master Pemasok' : 'Aktifkan profil BBM') : isAktif(row) ? 'Nonaktifkan' : 'Aktifkan'}>
                         <IconButton
                           size="small"
                           color={isAktif(row) ? 'error' : 'success'}
@@ -373,7 +373,7 @@ export default function MasterTab({ tab, access }) {
         <DialogTitle>{confirm && isAktif(confirm.row) ? 'Nonaktifkan data?' : 'Aktifkan data?'}</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            {confirm ? `${NAME_OF[tab](confirm.row)} akan ${isAktif(confirm.row) ? 'dinonaktifkan' : 'diaktifkan kembali'}. Data tidak dihapus.` : ''}
+            {confirm ? `${NAME_OF[tab](confirm.row)} akan ${isAktif(confirm.row) ? 'dinonaktifkan' : 'diaktifkan kembali'}. Data tidak dihapus.${tab === 'supplier' ? ' Hanya profil BBM yang diubah; pemasok di master Pemasok tidak dihapus.' : ''}` : ''}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

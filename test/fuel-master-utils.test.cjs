@@ -113,3 +113,15 @@ test('validasi tangki & rekanan', async () => {
   assert.equal(u.resolveTab('tangki'), 'tangki');
   assert.equal(u.resolveTab('x'), 'supplier');
 });
+
+test('penanda pemasok BBM: bbm / unmarked / other', async () => {
+  const u = await load();
+  assert.equal(u.pemasokMarkStatus({ coakeu: '21003' }), 'bbm');
+  assert.equal(u.pemasokMarkStatus({ coakeu: ' 21003 ' }), 'bbm');
+  assert.equal(u.pemasokMarkStatus({ coakeu: '' }), 'unmarked');
+  assert.equal(u.pemasokMarkStatus({ coakeu: null }), 'unmarked');
+  assert.equal(u.pemasokMarkStatus({ coakeu: '11001' }), 'other');
+  assert.match(u.pemasokDisabledReason({ coakeu: '11001' }), /11001/);
+  assert.equal(u.pemasokDisabledReason({ coakeu: '' }), '');
+  assert.equal(u.pemasokOptionLabel({ kode: 'SP001', nama: 'AKR' }), 'SP001 — AKR');
+});

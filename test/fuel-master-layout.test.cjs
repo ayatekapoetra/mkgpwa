@@ -25,3 +25,14 @@ test('panel kalibrasi tangki bersebelahan hanya di xl; kontainer menyisakan ruan
   assert.match(index, /FAB_SAFE_PX = 80/);
   assert.match(index, /pr: \{ xs: 2, md: `\$\{FAB_SAFE_PX\}px` \}/);
 });
+
+test('FIX-4: dialog supplier memakai master Pemasok (radio, konfirmasi BBM) dan tooltip nonaktif', () => {
+  const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
+  assert.match(dlg, /Pilih pemasok yang sudah ada/);
+  assert.match(dlg, /confirm_mark_bbm = true/);
+  assert.match(dlg, /Pemasok ini akan ditandai sebagai supplier BBM/);
+  assert.match(dlg, /SP… \(otomatis\)/);
+  assert.match(dlg, /getOptionDisabled/);
+  assert.doesNotMatch(dlg, /getNextSupplierCode/);
+  assert.match(tab, /tidak menghapus pemasok di master Pemasok/);
+});
