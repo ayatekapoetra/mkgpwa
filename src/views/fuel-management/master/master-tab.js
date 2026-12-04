@@ -65,9 +65,9 @@ const COLUMNS = {
       minWidth: 160,
       render: (r) => (
         <>
-          <div>{txt(r.namacp)}</div>
+          <div>{txt(r.nama_cp ?? r.namacp)}</div>
           <Typography variant="caption" color="text.secondary">
-            {txt(r.phonecp || r.phone)}
+            {txt(r.phone_cp || r.phonecp || r.phone)}
           </Typography>
         </>
       )

@@ -93,7 +93,10 @@ export const saveFuelItem = async (tab, id, values) => {
 export const setFuelStatus = async (tab, id, aktif) =>
   unwrap(await axiosServices({ url: `${FUEL_BASE}/${entityPath(tab)}/${id}/status`, method: 'PATCH', data: { aktif: aktif ? 1 : 0 }, ...json }));
 
-export const searchPemasokOptions = async (q = '') => unwrap(await axiosServices.get(`${FUEL_BASE}/suppliers/pemasok-options${toQuery({ q })}`)).rows || [];
+export const getNextSupplierCode = async () => {
+  const rows = unwrap(await axiosServices.get(`${FUEL_BASE}/suppliers/next-code`)).rows;
+  return typeof rows === 'string' ? rows : rows?.kode || rows?.code || rows?.next_code || '';
+};
 
 export const searchModelOptions = async (q = '') => unwrap(await axiosServices.get(`${FUEL_BASE}/fuel-rates/model-options${toQuery({ q })}`)).rows || [];
 

@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 
 import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
@@ -20,7 +19,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import useDebouncedValue from 'hooks/useDebouncedValue';
-import { errorMessage, searchPemasokOptions, simulatePrice } from 'api/fuel-management';
+import { errorMessage, getNextSupplierCode, simulatePrice } from 'api/fuel-management';
 import FormDialog from './form-dialog';
 import useItemForm from './use-item-form';
 import {
@@ -36,25 +35,23 @@ import {
   validatePriceConfig
 } from './utils';
 
-const EMPTY = { mode: 'baru', pemasok: null, nama: '', alamat: '', phone: '', email: '', namacp: '', phonecp: '', tempo_hari: '', ...defaultPriceConfig() };
+const EMPTY = { kode: '', nama: '', alamat: '', phone: '', email: '', namacp: '', phonecp: '', tempo_hari: '', ...defaultPriceConfig() };
 const fromRow = (r) => ({
   ...EMPTY,
-  mode: 'existing-edit',
-  pemasok_id: r?.pemasok_id,
+  kode: r?.kode || '',
   nama: r?.nama || '',
   alamat: r?.alamat || '',
   phone: r?.phone || '',
   email: r?.email || '',
-  namacp: r?.namacp || '',
-  phonecp: r?.phonecp || '',
+  namacp: r?.nama_cp ?? r?.namacp ?? '',
+  phonecp: r?.phone_cp ?? r?.phonecp ?? '',
   tempo_hari: r?.tempo_hari === null || r?.tempo_hari === undefined ? '' : String(r.tempo_hari),
   ...priceConfigFromRow(r)
 });
 
-const validateSupplier = (v, isEdit) => {
+const validateSupplier = (v) => {
   const errors = {};
-  if (!isEdit && v.mode === 'existing' && !v.pemasok) errors.pemasok = 'Pilih pemasok';
-  if ((isEdit || v.mode === 'baru') && !String(v.nama || '').trim()) errors.nama = 'Nama wajib diisi';
+  if (!String(v.nama || '').trim()) errors.nama = 'Nama wajib diisi';
   if (v.tempo_hari !== '') {
     const t = parseDecimal(v.tempo_hari);
     if (Number.isNaN(t) || t < 0 || !Number.isInteger(t)) errors.tempo_hari = 'Tempo harus bilangan bulat ≥ 0';
@@ -150,30 +147,22 @@ export default function SupplierDialog({ open, id, onClose, onSaved }) {
     initial: EMPTY,
     fromRow,
     onSaved,
-    successLabel: (v, edit) => `Supplier ${v.mode === 'existing' && v.pemasok ? v.pemasok.nama : v.nama} ${edit ? 'diperbarui' : 'ditambahkan'}.`
+    successLabel: (v, edit) => `Supplier ${v.nama} ${edit ? 'diperbarui' : 'ditambahkan'}.`
   });
   const { values, errors } = f;
 
-  const [input, setInput] = useState('');
-  const debounced = useDebouncedValue(input, 300);
-  const [options, setOptions] = useState([]);
-  const [optLoading, setOptLoading] = useState(false);
-  const [optError, setOptError] = useState('');
-  const showNew = isEdit || values.mode === 'baru';
-
+  const [codeState, setCodeState] = useState({ loading: false, value: '' });
   useEffect(() => {
-    if (isEdit || values.mode !== 'existing') return undefined;
+    if (isEdit) return undefined;
     let cancelled = false;
-    setOptLoading(true);
-    setOptError('');
-    searchPemasokOptions(debounced)
-      .then((rows) => !cancelled && setOptions(Array.isArray(rows) ? rows : []))
-      .catch(() => !cancelled && setOptError('Gagal memuat daftar pemasok'))
-      .finally(() => !cancelled && setOptLoading(false));
+    setCodeState({ loading: true, value: '' });
+    getNextSupplierCode()
+      .then((c) => !cancelled && setCodeState({ loading: false, value: c || '' }))
+      .catch(() => !cancelled && setCodeState({ loading: false, value: '' }));
     return () => {
       cancelled = true;
     };
-  }, [debounced, isEdit, values.mode]);
+  }, [isEdit]);
 
   const text = (name, label, extra = {}) => (
     <TextField fullWidth size="small" label={label} value={values[name]} onChange={(e) => f.set(name, e.target.value)} error={!!errors[name]} helperText={errors[name] || ' '} {...extra} />
@@ -181,20 +170,17 @@ export default function SupplierDialog({ open, id, onClose, onSaved }) {
 
   const submit = () =>
     f.submit(
-      (v) => validateSupplier(v, isEdit),
-      (v) => {
-        const base = { tempo_hari: v.tempo_hari === '' ? null : parseDecimal(v.tempo_hari), ...priceConfigToPayload(v) };
-        if (!isEdit && v.mode === 'existing') return { ...base, pemasok_id: v.pemasok.id };
-        return {
-          ...base,
-          nama: v.nama.trim(),
-          alamat: v.alamat,
-          phone: v.phone,
-          email: v.email,
-          namacp: v.namacp,
-          phonecp: v.phonecp
-        };
-      }
+      (v) => validateSupplier(v),
+      (v) => ({
+        tempo_hari: v.tempo_hari === '' ? null : parseDecimal(v.tempo_hari),
+        ...priceConfigToPayload(v),
+        nama: v.nama.trim(),
+        alamat: v.alamat,
+        phone: v.phone,
+        email: v.email,
+        nama_cp: v.namacp,
+        phone_cp: v.phonecp
+      })
     );
 
   return (
@@ -212,47 +198,26 @@ export default function SupplierDialog({ open, id, onClose, onSaved }) {
     >
       {f.similar && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Nama mirip dengan data yang sudah ada: {f.similar.map((s) => s.nama || s.name || String(s)).join(', ')}. Gunakan “Pilih pemasok yang sudah ada” untuk menghindari data ganda.
+          Nama mirip dengan data yang sudah ada: {f.similar.map((s) => s.nama || s.name || String(s)).join(', ')}. Pastikan bukan data ganda.
         </Alert>
       )}
       <Grid container spacing={3}>
         <Grid item xs={12} md={6}>
           <Stack spacing={0.5}>
-            {!isEdit && (
-              <FormControl>
-                <FormLabel id="fuel-supplier-mode">Pemasok</FormLabel>
-                <RadioGroup row aria-labelledby="fuel-supplier-mode" value={values.mode} onChange={(e) => f.set('mode', e.target.value)}>
-                  <FormControlLabel value="existing" control={<Radio size="small" />} label="Pilih pemasok yang sudah ada" />
-                  <FormControlLabel value="baru" control={<Radio size="small" />} label="Pemasok baru" />
-                </RadioGroup>
-              </FormControl>
-            )}
-            {!isEdit && values.mode === 'existing' && (
-              <Autocomplete
-                options={options}
-                loading={optLoading}
-                value={values.pemasok}
-                onChange={(_, opt) => f.set('pemasok', opt)}
-                inputValue={input}
-                onInputChange={(_, v, reason) => reason !== 'reset' && setInput(v)}
-                getOptionLabel={(o) => (o ? `${o.kode ? `${o.kode} — ` : ''}${o.nama || ''}` : '')}
-                isOptionEqualToValue={(a, b) => a.id === b.id}
-                filterOptions={(x) => x}
-                noOptionsText={optError || 'Tidak ada pemasok aktif yang belum punya profil'}
-                loadingText="Memuat…"
-                renderInput={(p) => <TextField {...p} size="small" label="Cari pemasok *" error={!!errors.pemasok} helperText={errors.pemasok || 'Pemasok aktif yang belum punya profil solar'} />}
-                sx={{ mt: 1 }}
-              />
-            )}
-            {!isEdit && values.mode === 'existing' && values.pemasok && (
-              <Typography variant="caption" color="text.secondary">
-                {[values.pemasok.alamat, values.pemasok.phone].filter(Boolean).join(' · ') || 'Identitas pemasok memakai data master pemasok yang ada.'}
-              </Typography>
-            )}
-            {showNew && (
-              <Grid container spacing={1} sx={{ pt: 1 }}>
+            <Grid container spacing={1} sx={{ pt: 1 }}>
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Kode"
+                    value={isEdit ? values.kode : codeState.value || (codeState.loading ? 'Memuat…' : 'Otomatis saat disimpan')}
+                    disabled
+                    helperText="Kode dibuat otomatis"
+                    inputProps={{ readOnly: true }}
+                  />
+                </Grid>
                 <Grid item xs={12}>
-                  {text('nama', 'Nama pemasok *', { autoFocus: true })}
+                  {text('nama', 'Nama supplier *', { autoFocus: true })}
                 </Grid>
                 <Grid item xs={12}>
                   {text('alamat', 'Alamat', { multiline: true, minRows: 2 })}
@@ -269,8 +234,7 @@ export default function SupplierDialog({ open, id, onClose, onSaved }) {
                 <Grid item xs={12} sm={6}>
                   {text('phonecp', 'No. CP')}
                 </Grid>
-              </Grid>
-            )}
+            </Grid>
             <Box sx={{ maxWidth: 220, pt: 1 }}>{text('tempo_hari', 'Tempo pembayaran', { inputProps: { inputMode: 'numeric' }, InputProps: { endAdornment: <InputAdornment position="end">hari</InputAdornment> } })}</Box>
           </Stack>
         </Grid>
