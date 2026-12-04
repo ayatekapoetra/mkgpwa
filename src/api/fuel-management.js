@@ -36,7 +36,14 @@ export const normalizeList = (payload, perPage = 25) => {
   return { rows: list, total, lastPage, page, extra: payload?.extra || null };
 };
 
-const ENTITY_PATH = { supplier: 'suppliers', transportir: 'transportirs', tangki: 'tanks', 'fuel-rate': 'fuel-rates' };
+const ENTITY_PATH = {
+  supplier: 'suppliers',
+  transportir: 'transportirs',
+  tangki: 'tanks',
+  'fuel-rate': 'fuel-rates',
+  'harga-periode': 'price-periods', // FUEL-002
+  'alamat-kirim': 'delivery-addresses' // FUEL-002
+};
 export const entityPath = (tab) => ENTITY_PATH[tab];
 
 export const useFuelAccess = () => {
@@ -101,3 +108,85 @@ export const searchModelOptions = async (q = '') => unwrap(await axiosServices.g
 export const simulatePrice = async (payload) => unwrap(await axiosServices({ url: `${FUEL_BASE}/suppliers/price-simulation`, method: 'POST', data: payload, ...json }));
 
 export const calcTankPreview = async (payload) => unwrap(await axiosServices({ url: `${FUEL_BASE}/tanks/calc-preview`, method: 'POST', data: payload, ...json }));
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-002 — Purchase Order Solar (kontrak: BE FUEL-002 T1). Prefix /fuel-management.
+// ---------------------------------------------------------------------------------------------
+export const PO_BASE = '/fuel-management/purchase-orders';
+
+// Supplier BBM aktif untuk pilihan di form PO / dialog Harga Periode.
+export const fetchSupplierOptions = async (q = '') =>
+  normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/suppliers${toQuery({ q, status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
+
+export const fetchAddressOptions = async () =>
+  normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/delivery-addresses${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
+
+export const fetchCabangOptions = async () => {
+  const rows = unwrap(await axiosServices.get(`${FUEL_BASE}/cabangs-options`)).rows;
+  return Array.isArray(rows) ? rows : Array.isArray(rows?.data) ? rows.data : [];
+};
+
+export const usePoAccess = () => {
+  const { data, isLoading, error } = useSWR(`${PO_BASE}/access`, fetcher, swrOptions);
+  return useMemo(() => {
+    const r = data?.rows || null;
+    return {
+      poAccess: r && { read: r.can_read !== false && r.can_read !== 0, insert: !!r.can_insert, update: !!r.can_update, approve: !!r.can_approve },
+      poAccessLoading: isLoading,
+      poAccessError: error
+    };
+  }, [data, isLoading, error]);
+};
+
+export const usePoList = (params) => {
+  const query = toQuery(params);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(`${PO_BASE}${query}`, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(
+    () => ({
+      poList: normalizeList(data, Number(params?.perPage) || 25),
+      poSummary: data?.rows?.summary || null,
+      poLoading: isLoading,
+      poError: error,
+      poValidating: isValidating,
+      poMutate: mutate
+    }),
+    [data, error, isLoading, isValidating, mutate, params?.perPage]
+  );
+};
+
+export const usePoDetail = (id) => {
+  const { data, isLoading, error, mutate } = useSWR(id ? `${PO_BASE}/${id}` : null, fetcher, swrOptions);
+  return { detail: data?.rows || null, detailLoading: isLoading, detailError: error, detailMutate: mutate };
+};
+
+export const getPo = async (id) => unwrap(await axiosServices.get(`${PO_BASE}/${id}`)).rows;
+
+export const getActivePricePeriod = async (pemasokId, tanggal) =>
+  unwrap(await axiosServices.get(`${FUEL_BASE}/price-periods/active${toQuery({ pemasok_id: pemasokId, tanggal })}`)).rows || null;
+
+export const previewPoPrice = async (payload) => unwrap(await axiosServices({ url: `${PO_BASE}/price-preview`, method: 'POST', data: payload, ...json })).rows;
+
+export const savePo = async (id, values) => unwrap(await axiosServices({ url: `${PO_BASE}${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', data: values, ...json }));
+
+const poAction = async (id, action, data = {}) => unwrap(await axiosServices({ url: `${PO_BASE}/${id}/${action}`, method: 'POST', data, ...json }));
+export const submitPo = (id) => poAction(id, 'submit');
+export const approvePo = (id) => poAction(id, 'approve');
+export const rejectPo = (id, alasan) => poAction(id, 'reject', { alasan });
+export const revisePo = (id, payload) => poAction(id, 'revise', payload);
+
+// PDF lewat blob (Authorization dipasang interceptor axios). Mengembalikan { blob, filename = <nomor>.pdf }.
+export const downloadPoPdf = async (id, nomor) => {
+  try {
+    const res = await axiosServices.get(`${PO_BASE}/${id}/pdf`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename: `${String(nomor || `PO-${id}`).replace(/[^A-Za-z0-9._-]+/g, '_')}.pdf` };
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+      } catch {
+        /* pakai pesan bawaan */
+      }
+    }
+    throw err;
+  }
+};

@@ -65,3 +65,14 @@ test('REV-2: tabel daftar Supplier tanpa kolom Kode; Kode tetap read-only di dia
   const dlg = fs.readFileSync(path.join(dir, 'supplier-dialog.js'), 'utf8');
   assert.match(dlg, /label="Kode"[\s\S]{0,200}disabled/);
 });
+
+test('REV-1 (FUEL-002): tabel daftar Harga Periode tanpa kolom OAT, "Total/L" jadi "Harga per Liter"; OAT tetap di dialog', () => {
+  const t = fs.readFileSync(path.join(dir, 'master-tab.js'), 'utf8');
+  const hp = t.slice(t.indexOf("'harga-periode': ["), t.indexOf("'alamat-kirim': ["));
+  const ids = [...hp.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['supplier', 'periode', 'harga_dasar', 'total_l', 'berlaku']);
+  assert.match(hp, /label: 'Harga per Liter'[^\n]*total_per_liter_simulasi/);
+  assert.doesNotMatch(hp, /Total\/L|'OAT'/);
+  const dlg = fs.readFileSync(path.join(dir, 'price-period-dialog.js'), 'utf8');
+  assert.match(dlg, /OAT/);
+});

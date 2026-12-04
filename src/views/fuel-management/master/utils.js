@@ -4,7 +4,10 @@ export const TABS = [
   { key: 'supplier', label: 'Supplier', addLabel: '+ Tambah Supplier' },
   { key: 'transportir', label: 'Transportir', addLabel: '+ Tambah Transportir' },
   { key: 'tangki', label: 'Tangki', addLabel: '+ Tambah Tangki' },
-  { key: 'fuel-rate', label: 'Fuel Rate', addLabel: '+ Tambah Fuel Rate' }
+  { key: 'fuel-rate', label: 'Fuel Rate', addLabel: '+ Tambah Fuel Rate' },
+  // FUEL-002: tab untuk Purchase Order Solar
+  { key: 'harga-periode', label: 'Harga Periode', addLabel: '+ Tambah Harga Periode' },
+  { key: 'alamat-kirim', label: 'Alamat Kirim', addLabel: '+ Tambah Alamat Kirim' }
 ];
 
 // Id baris per tab: kontrak BE supplier memakai pemasok_id, tab lain memakai id.

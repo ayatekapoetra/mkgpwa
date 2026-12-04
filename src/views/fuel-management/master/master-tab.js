@@ -38,21 +38,40 @@ import TransportirDialog from './transportir-dialog';
 import TankDialog from './tank-dialog';
 import FuelRateDialog from './fuel-rate-dialog';
 import TankCalibrationPanel from './tank-calibration-panel';
+import PricePeriodDialog from './price-period-dialog';
+import DeliveryAddressDialog from './address-dialog';
+import { formatDate, formatMoney2, periodLabel, periodStatus } from '../purchase-orders/utils';
 
 const PER_PAGE = 25;
 const SEARCH_PLACEHOLDER = {
   supplier: 'Cari kode / nama supplier…',
   transportir: 'Cari nama transportir…',
   tangki: 'Cari kode / nama tangki…',
-  'fuel-rate': 'Cari model / tipe…'
+  'fuel-rate': 'Cari model / tipe…',
+  'harga-periode': 'Cari supplier…',
+  'alamat-kirim': 'Cari nama lokasi / alamat…'
 };
 const STATUS_OPTIONS = [
   { value: 'aktif', label: 'Status: Aktif' },
   { value: 'nonaktif', label: 'Status: Nonaktif' },
   { value: 'semua', label: 'Status: Semua' }
 ];
-const DIALOGS = { supplier: SupplierDialog, transportir: TransportirDialog, tangki: TankDialog, 'fuel-rate': FuelRateDialog };
-const NAME_OF = { supplier: (r) => r.nama, transportir: (r) => r.nama, tangki: (r) => `${r.kode} — ${r.nama}`, 'fuel-rate': (r) => r.model };
+const DIALOGS = {
+  supplier: SupplierDialog,
+  transportir: TransportirDialog,
+  tangki: TankDialog,
+  'fuel-rate': FuelRateDialog,
+  'harga-periode': PricePeriodDialog,
+  'alamat-kirim': DeliveryAddressDialog
+};
+const NAME_OF = {
+  supplier: (r) => r.nama,
+  transportir: (r) => r.nama,
+  tangki: (r) => `${r.kode} — ${r.nama}`,
+  'fuel-rate': (r) => r.model,
+  'harga-periode': (r) => `${r.pemasok_nama || 'Supplier'} ${periodLabel(r)}`,
+  'alamat-kirim': (r) => r.nama_lokasi
+};
 
 const txt = (v) => (v === null || v === undefined || v === '' ? '-' : v);
 
@@ -125,6 +144,40 @@ const COLUMNS = {
     { id: 'lpj', label: 'Liter/jam', align: 'right', render: (r) => (r.kategori === 'HE' ? formatNumber(r.liter_per_jam, 2) : '-'), minWidth: 90 },
     { id: 'lpr', label: 'Liter/ritase', align: 'right', render: (r) => (r.kategori === 'DT' ? formatNumber(r.liter_per_ritase, 2) : '-'), minWidth: 100 },
     { id: 'unit', label: 'Unit aktif', align: 'right', render: (r) => formatNumber(r.jumlah_unit, 0), minWidth: 90 }
+  ],
+  // FUEL-002 — kolom Status (Berlaku/Lewat) ada di kolom sendiri; sel "Status" umum menampilkan Aktif/Nonaktif.
+  'harga-periode': [
+    { id: 'supplier', label: 'Supplier', render: (r) => <Ellipsis value={r.pemasok_nama} maxWidth={220} />, bold: true, minWidth: 140 },
+    { id: 'periode', label: 'Periode', render: (r) => `${formatDate(r.tgl_mulai)} s/d ${formatDate(r.tgl_akhir)}`, minWidth: 190 },
+    { id: 'harga_dasar', label: 'Harga dasar', align: 'right', render: (r) => formatMoney2(r.harga_dasar), minWidth: 110 },
+    { id: 'total_l', label: 'Harga per Liter', align: 'right', render: (r) => formatMoney2(r.total_per_liter_simulasi), minWidth: 130 },
+    {
+      id: 'berlaku',
+      label: 'Status periode',
+      render: (r) => {
+        const s = periodStatus(r);
+        return <Chip size="small" color={s.color} label={s.label} variant="light" />;
+      },
+      minWidth: 100
+    }
+  ],
+  'alamat-kirim': [
+    { id: 'nama_lokasi', label: 'Nama lokasi', render: (r) => <Ellipsis value={r.nama_lokasi} maxWidth={240} />, bold: true, minWidth: 150 },
+    { id: 'alamat', label: 'Alamat', render: (r) => <Ellipsis value={[r.alamat, r.kabupaten].filter(Boolean).join(', ')} maxWidth={320} />, minWidth: 180 },
+    { id: 'cabang', label: 'Cabang', render: (r) => txt(r.cabang_nama), minWidth: 110 },
+    {
+      id: 'pic',
+      label: 'PIC',
+      minWidth: 120,
+      render: (r) => (
+        <>
+          <Ellipsis value={r.nama_pic} maxWidth={160} />
+          <Typography variant="caption" color="text.secondary">
+            {txt(r.phone_pic)}
+          </Typography>
+        </>
+      )
+    }
   ]
 };
 
