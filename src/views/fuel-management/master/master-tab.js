@@ -150,8 +150,7 @@ const COLUMNS = {
     { id: 'supplier', label: 'Supplier', render: (r) => <Ellipsis value={r.pemasok_nama} maxWidth={220} />, bold: true, minWidth: 140 },
     { id: 'periode', label: 'Periode', render: (r) => `${formatDate(r.tgl_mulai)} s/d ${formatDate(r.tgl_akhir)}`, minWidth: 190 },
     { id: 'harga_dasar', label: 'Harga dasar', align: 'right', render: (r) => formatMoney2(r.harga_dasar), minWidth: 110 },
-    { id: 'oat', label: 'OAT', align: 'right', render: (r) => formatMoney2(r.oat), minWidth: 90 },
-    { id: 'total_l', label: 'Total/L', align: 'right', render: (r) => formatMoney2(r.total_per_liter_simulasi), minWidth: 110 },
+    { id: 'total_l', label: 'Harga per Liter', align: 'right', render: (r) => formatMoney2(r.total_per_liter_simulasi), minWidth: 130 },
     {
       id: 'berlaku',
       label: 'Status periode',
