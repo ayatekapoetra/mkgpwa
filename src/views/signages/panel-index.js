@@ -62,6 +62,15 @@ const PANELS = [
     icon: PresentionChart
   },
   {
+    slug: 'driver-productivity',
+    href: '/panel/driver-productivity',
+    title: 'Produktivitas Driver',
+    description: 'Jam timesheet vs ritase per driver dump truck: harian dan month to date (slideshow).',
+    category: 'Produksi',
+    color: 'success',
+    icon: Driver
+  },
+  {
     slug: 'produksi-pit-cycle-time-monitoring',
     href: '/panel/produksi-pit-cycle-time-monitoring',
     title: 'PIT Cycle Time',
