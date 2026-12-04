@@ -25,7 +25,8 @@ const statusOptions = [
   { value: 'draft', label: 'Draft' },
   { value: 'open', label: 'Open' },
   { value: 'approval', label: 'Approval' },
-  { value: 'close', label: 'Close' }
+  { value: 'close', label: 'Close' },
+  { value: 'cancel', label: 'Dibatalkan' }
 ];
 
 export default function FilterStokopname({ count, data, setData, onReset, open, onClose }) {

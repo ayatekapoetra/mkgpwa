@@ -9,6 +9,10 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -17,6 +21,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import MainCard from 'components/MainCard';
@@ -30,7 +35,8 @@ import {
   useGetStokopnameAudit,
   requestApprovalStokopname,
   approveStokopname,
-  closeStokopname
+  closeStokopname,
+  cancelStokopname
 } from 'api/stokopname';
 
 moment.locale('id');
@@ -39,7 +45,8 @@ const statusConfig = {
   draft: { color: 'default', label: 'Draft' },
   open: { color: 'info', label: 'Open' },
   approval: { color: 'warning', label: 'Approval' },
-  close: { color: 'success', label: 'Close' }
+  close: { color: 'success', label: 'Close' },
+  cancel: { color: 'error', label: 'Dibatalkan' }
 };
 
 const formatQty = (value) => {
@@ -57,13 +64,34 @@ const auditEventLabels = {
   UPDATE: 'Draft Diperbarui',
   REQUEST_APPROVAL: 'Diajukan Approval',
   APPROVE: 'Dokumen Disetujui',
-  CLOSE: 'Dokumen Ditutup'
+  CLOSE: 'Dokumen Ditutup',
+  CANCEL: 'Dokumen Dibatalkan'
 };
 
 export default function StokopnameShowScreen({ id }) {
   const { data, dataLoading, dataError, mutate } = useShowStokopname(id);
   const { data: audits, dataLoading: auditLoading } = useGetStokopnameAudit(id);
   const [acting, setActing] = useState('');
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState('');
+
+  const handleCancel = async () => {
+    setActing('cancel');
+    setCancelError('');
+    try {
+      const result = await cancelStokopname(id, cancelReason.trim());
+      if (result && result.success === false) throw new Error(result.message || 'Gagal membatalkan dokumen');
+      openNotification({ title: 'success', message: result?.message || 'Dokumen berhasil dibatalkan', alert: { color: 'success' } });
+      setCancelOpen(false);
+      setCancelReason('');
+      mutate();
+    } catch (error) {
+      setCancelError(error?.response?.data?.message || error?.message || 'Gagal membatalkan dokumen');
+    } finally {
+      setActing('');
+    }
+  };
 
   const header = data?.header || null;
   const items = data?.items || [];
@@ -155,7 +183,15 @@ export default function StokopnameShowScreen({ id }) {
                 {acting === 'close' ? 'Memproses...' : 'Close'}
               </Button>
             ) : null}
+            {permissions?.can_cancel ? (
+              <Button variant="outlined" color="error" size="small" disabled={Boolean(acting)} onClick={() => setCancelOpen(true)}>
+                Batalkan
+              </Button>
+            ) : null}
           </Stack>
+          {header.status === 'cancel' ? (
+            <Alert severity="error">Dokumen ini dibatalkan — tidak ada penyesuaian stok. Alasan tercatat di riwayat audit.</Alert>
+          ) : null}
 
           <Grid container spacing={2}>
             <Grid item xs={12} md={6}>
@@ -248,6 +284,11 @@ export default function StokopnameShowScreen({ id }) {
                     <Typography variant="caption" color="text.secondary">
                       {audit.created_by_name || '-'}
                     </Typography>
+                    {audit.reason ? (
+                      <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                        — {audit.reason}
+                      </Typography>
+                    ) : null}
                   </Stack>
                 ))}
               </Stack>
@@ -255,6 +296,36 @@ export default function StokopnameShowScreen({ id }) {
           </Box>
         </Stack>
       </MainCard>
+
+      <Dialog open={cancelOpen} onClose={() => acting !== 'cancel' && setCancelOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Batalkan Stockopname {header.kode}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            Dokumen akan berstatus Dibatalkan dan tidak dapat dilanjutkan. Stok tidak berubah (penyesuaian stok hanya terjadi saat Approve),
+            dan rack di dokumen ini tidak lagi dianggap sedang opname.
+          </Typography>
+          <TextField
+            autoFocus
+            fullWidth
+            multiline
+            minRows={2}
+            label="Alasan pembatalan"
+            value={cancelReason}
+            inputProps={{ maxLength: 1000 }}
+            onChange={(event) => setCancelReason(event.target.value)}
+            helperText="Minimal 5 karakter, mis. hitungan sudah tidak berlaku"
+          />
+          {cancelError ? <Alert severity="error" sx={{ mt: 2 }}>{cancelError}</Alert> : null}
+        </DialogContent>
+        <DialogActions>
+          <Button color="secondary" onClick={() => setCancelOpen(false)} disabled={acting === 'cancel'}>
+            Kembali
+          </Button>
+          <Button color="error" variant="contained" onClick={handleCancel} disabled={acting === 'cancel' || cancelReason.trim().length < 5}>
+            {acting === 'cancel' ? <CircularProgress size={18} color="inherit" /> : 'Batalkan Dokumen'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Fragment>
   );
 }

@@ -155,6 +155,12 @@ export async function closeStokopname(id) {
   return response.data;
 }
 
+/** Batalkan dokumen draft/open (stok tidak berubah, alasan wajib). */
+export async function cancelStokopname(id, reason) {
+  const response = await axiosServices.post(`${endpoints.key}/${id}/cancel`, { reason }, { skipOfflineQueue: true });
+  return response.data;
+}
+
 export async function downloadStokopnameTemplate(params) {
   const query = new URLSearchParams();
   Object.entries(params || {}).forEach(([key, value]) => {
