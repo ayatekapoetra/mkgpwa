@@ -17,7 +17,7 @@ import Typography from '@mui/material/Typography';
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import { closePo, errorMessage } from 'api/fuel-management';
-import { RECEIPT_LIST_PATH, fmtL, formatDate, receiptStatusChip, terimaChip } from './utils';
+import { RECEIPT_LIST_PATH, fmtL, formatDate, formatDateTime, receiptStatusChip, terimaChip } from './utils';
 
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 const STATUS_COLOR = { MENUNGGU: 'warning.main', TERVERIFIKASI: 'success.main', DITOLAK: 'error.main', DRAFT: 'text.secondary' };
@@ -78,6 +78,7 @@ export default function PoReceiptCard({ summary, canClose, onChanged, currentId,
       {summary.status_terima === 'DITUTUP' && summary.alasan_tutup && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
           Ditutup: {summary.alasan_tutup}
+          {summary.ditutup_at ? ` · ${formatDateTime(summary.ditutup_at)}` : ''}
         </Typography>
       )}
 

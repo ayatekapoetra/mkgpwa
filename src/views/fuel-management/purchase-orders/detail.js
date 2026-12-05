@@ -22,7 +22,7 @@ import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import { approvePo, downloadPoPdf, errorMessage, fetchPoAttachmentBlob, rejectPo, submitPo, useReceiptAccess, usePoAttachments, usePoDetail, usePoReceipts } from 'api/fuel-management';
 import PoReceiptCard from '../receipts/PoReceiptCard';
-import { canClosePo, normalizePoSummary, normalizeReceiptRows } from '../receipts/utils';
+import { canClosePo, normalizePoDetailSummary, normalizeReceiptRows } from '../receipts/utils';
 import { AttachmentCard } from './PoAttachments';
 import { normalizeAttachmentList } from './attachments';
 import { compareVersions, detailActions, eventMeta, formatDate, formatDateTime, formatMoney2, formatNumber, formatRp, poPeriodLabel, rincianRows, sortEvents, statusChip } from './utils';
@@ -66,7 +66,7 @@ export default function PurchaseOrderDetail() {
   // FUEL-004: kartu Penerimaan (hanya PO yang sudah disetujui).
   const { receiptAccess } = useReceiptAccess();
   const { poReceiptsRaw, poReceiptsMutate } = usePoReceipts(po && String(po.status).toUpperCase() === 'DISETUJUI' ? id : null);
-  const recvSummary = po && poReceiptsRaw ? normalizePoSummary({ ...po, id: po.id ?? id }, normalizeReceiptRows(poReceiptsRaw?.rows)) : null;
+  const recvSummary = po && poReceiptsRaw ? normalizePoDetailSummary({ ...po, id: po.id ?? id }, detail?.penerimaan, normalizeReceiptRows(poReceiptsRaw?.rows)) : null;
   const approved = detail?.approved_version || null;
   const pending = po && String(po.status).toUpperCase() === 'MENUNGGU' && Number(po.revisi_ke) > 0;
   const diff = pending && approved ? compareVersions(po, approved.snapshot || {}) : {};

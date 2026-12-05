@@ -236,3 +236,46 @@ test('form memakai ulang komponen lampiran FUEL-003 dan tombol sesuai mockup', (
   // N-1 (pelajaran FUEL-003): ulang Simpan/Ajukan setelah gagal sebagian memperbarui draft yang sama.
   assert.match(f, /postSave\?\.id \|\| id/);
 });
+
+// D-1 FIX-1: bentuk ASLI BE GET /purchase-orders/:id (FuelPoService.show + FuelReceiptService.poSummary):
+// rows.po TANPA status_terima/alasan_tutup; ringkasan di rows.penerimaan { status_terima, qty_liter, terverifikasi, menunggu, sisa, alasan_tutup, ditutup_at, kedatangan[] }.
+const bePoDetail = (pen) => ({ diagnostic: { ok: true }, rows: { po: { id: 15, nomor: '5142-260187', status: 'DISETUJUI', qty_liter: '13000.00', pemasok_nama: 'PT. Bunkerindo Jaya Makmur' }, permissions: {}, penerimaan: pen } });
+const KED = [{ id: 7, nomor: 'TR-2612-0007', tanggal_terima: '2026-12-05', status: 'TERVERIFIKASI', total_masuk: 10035.16 }];
+const penBase = { qty_liter: 13000, terverifikasi: 10035.16, menunggu: 0, sisa: 2964.84, alasan_tutup: null, ditutup_at: null, kedatangan: KED };
+
+for (const [status, extra] of [
+  ['BELUM', { terverifikasi: 0, sisa: 13000, kedatangan: [] }],
+  ['SEBAGIAN', {}],
+  ['PENUH', { terverifikasi: 13002.5, sisa: -2.5 }],
+  ['DITUTUP', { alasan_tutup: 'Supplier tidak mengirim sisa', ditutup_at: '2026-12-05 18:30:00' }]
+]) {
+  test(`normalizePoDetailSummary: payload BE asli ${status}`, async () => {
+    const u = await load();
+    const body = bePoDetail({ ...penBase, ...extra, status_terima: status });
+    const s = u.normalizePoDetailSummary({ ...body.rows.po, id: 15 }, body.rows.penerimaan, []);
+    assert.equal(s.status_terima, status);
+    assert.equal(s.qty_liter, 13000);
+    assert.equal(s.terverifikasi, extra.terverifikasi ?? 10035.16);
+    assert.equal(s.sisa, extra.sisa ?? 2964.84);
+    assert.equal(s.arrivals.length, (extra.kedatangan || KED).length);
+    assert.equal(s.alasan_tutup, extra.alasan_tutup || '');
+    // Tombol Tutup PO: tersembunyi hanya saat DITUTUP.
+    assert.equal(u.canClosePo(s, null, { approve: true }), status !== 'DITUTUP');
+    if (status === 'DITUTUP') assert.equal(s.ditutup_at, '2026-12-05 18:30:00');
+  });
+}
+
+test('normalizePoDetailSummary: tanpa rows.penerimaan memakai po.* lalu daftar receipts', async () => {
+  const u = await load();
+  const s = u.normalizePoDetailSummary({ id: 1, qty_liter: '100', status_terima: 'SEBAGIAN' }, null, [{ ...RECEIPT_ROW, status: 'TERVERIFIKASI', total_masuk: '40' }]);
+  assert.equal(s.status_terima, 'SEBAGIAN');
+  assert.equal(s.terverifikasi, 40);
+  assert.equal(s.sisa, 60);
+});
+
+test('detail.js memakai normalizePoDetailSummary(detail.penerimaan); kartu menampilkan alasan + waktu tutup', () => {
+  const d = fs.readFileSync(path.join(root, 'src/views/fuel-management/purchase-orders/detail.js'), 'utf8');
+  assert.match(d, /normalizePoDetailSummary\(\{ \.\.\.po, id: po\.id \?\? id \}, detail\?\.penerimaan/);
+  const c = fs.readFileSync(path.join(root, R, 'PoReceiptCard.js'), 'utf8');
+  assert.match(c, /formatDateTime\(summary\.ditutup_at\)/);
+});

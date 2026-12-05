@@ -148,8 +148,23 @@ export const normalizePoSummary = (po = {}, arrivals = []) => {
     sisa,
     status_terima: String(po.status_terima || 'BELUM').toUpperCase(),
     alasan_tutup: po.alasan_tutup || '',
+    ditutup_at: po.ditutup_at || null,
+    ditutup_by_nama: po.ditutup_by_nama || '',
     arrivals: list
   };
+};
+
+// Detail PO: BE GET /purchase-orders/:id -> rows { po, ..., penerimaan: { status_terima, qty_liter, terverifikasi, menunggu, sisa,
+// alasan_tutup, ditutup_at, kedatangan[] } }. Nilai penerimaan diutamakan, po.* sebagai cadangan, daftar kedatangan dari penerimaan
+// lalu dari fallbackArrivals (GET /receipts?po_id=).
+export const normalizePoDetailSummary = (po, penerimaan, fallbackArrivals = []) => {
+  const pen = penerimaan && typeof penerimaan === 'object' ? penerimaan : {};
+  const merged = { ...(po || {}) };
+  Object.keys(pen).forEach((k) => {
+    if (k !== 'kedatangan' && pen[k] !== undefined && pen[k] !== null) merged[k] = pen[k];
+  });
+  const own = asList(pen.kedatangan);
+  return normalizePoSummary(merged, own.length ? own : fallbackArrivals);
 };
 
 // GET /receipts/:id -> { receipt, po, arrivals, events, permissions }. Bentuk BE: { diagnostic, rows: { receipt|penerimaan, po, arrivals|kedatangan, events, permissions } }.
