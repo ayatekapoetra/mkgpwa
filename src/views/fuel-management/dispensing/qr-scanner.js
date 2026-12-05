@@ -11,6 +11,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
 
+import { decodeQrImageData, frameToImageData, loadJsQr } from './qr-decode';
 import { resolveScan } from './utils';
 
 const SCAN_INTERVAL_MS = 250;
@@ -29,11 +30,11 @@ export const scannerSupport = () => {
   if (typeof window === 'undefined') return { ok: false, reason: '' };
   if (!window.isSecureContext) return { ok: false, reason: `Kamera memerlukan HTTPS. ${MANUAL_HINT}` };
   if (!navigator?.mediaDevices?.getUserMedia) return { ok: false, reason: `Browser ini tidak mendukung kamera. ${MANUAL_HINT}` };
-  if (typeof window.BarcodeDetector === 'undefined') return { ok: false, reason: `Browser ini belum mendukung pemindai QR bawaan (mis. iPhone Safari) — gunakan pencarian manual.` };
-  return { ok: true, reason: '' };
+  // Tanpa BarcodeDetector (iPhone Safari) dipakai jsQR dari frame kamera.
+  return { ok: true, reason: '', native: typeof window.BarcodeDetector !== 'undefined' };
 };
 
-// Dialog pemindai QR Unit: kamera belakang + BarcodeDetector (tanpa dependensi baru).
+// Dialog pemindai QR Unit: kamera belakang + BarcodeDetector, atau jsQR (src/vendor/jsqr) bila tidak ada.
 // onResult(code) dipanggil dengan teks "MKG-EQ:<id>:<kode>" yang valid; selain itu pesan error ditampilkan dan pemindaian lanjut.
 export default function QrScannerDialog({ open, onClose, onResult }) {
   const videoRef = useRef(null);
@@ -77,12 +78,21 @@ export default function QrScannerDialog({ open, onClose, onResult }) {
           video.srcObject = stream;
           await video.play().catch(() => {});
         }
-        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        const detector = support.native ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+        if (!detector) loadJsQr().catch(() => {}); // muat di awal; gagal dimuat = frame tidak terbaca
+        const canvas = document.createElement('canvas');
+        let busy = false;
         timerRef.current = setInterval(async () => {
-          if (doneRef.current || !videoRef.current || videoRef.current.readyState < 2) return;
+          if (busy || doneRef.current || !videoRef.current || videoRef.current.readyState < 2) return;
+          busy = true;
           try {
-            const found = await detector.detect(videoRef.current);
-            const text = found?.[0]?.rawValue;
+            let text;
+            if (detector) {
+              const found = await detector.detect(videoRef.current);
+              text = found?.[0]?.rawValue;
+            } else {
+              text = await decodeQrImageData(frameToImageData(videoRef.current, canvas));
+            }
             if (!text || doneRef.current) return;
             const res = resolveScan(text);
             if (res.error) {
@@ -94,6 +104,8 @@ export default function QrScannerDialog({ open, onClose, onResult }) {
             onResult(res.code);
           } catch {
             /* frame gagal dibaca — coba lagi */
+          } finally {
+            busy = false;
           }
         }, SCAN_INTERVAL_MS);
       } catch (err) {
