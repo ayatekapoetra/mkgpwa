@@ -15,12 +15,15 @@ import moment from 'moment';
 import 'moment/locale/id';
 
 import { useDriverProductivity, driverProductivityErrorMessage, DRIVER_PRODUCTIVITY_REFRESH_MS } from 'api/driver-productivity';
+import { useOperatorProductivity, operatorProductivityErrorMessage, OPERATOR_PRODUCTIVITY_REFRESH_MS } from 'api/operator-productivity';
 import { useGetSiteMonitoringFilterOptions } from 'api/site-monitoring';
 import { localDate } from 'views/operational/mining/fleet-assignment/shared';
 
 import { PRESENTATION_FAB_SAFE_PX } from '../production-monitoring';
 import { SLIDE_INTERVAL_SECONDS, buildSlides, normalizeDriverProductivity } from './driverProdTransform';
 import Slide from './components/Slide';
+import OperatorSlide from './components/OperatorSlide';
+import { buildOperatorErrorSlide, buildOperatorSlides, normalizeOperatorProductivity } from './operatorProdTransform';
 
 moment.locale('id');
 
@@ -108,7 +111,17 @@ function SlideFooter({ ui, index, total, paused, countdown, onPrev, onNext, onTo
   );
 }
 
-function slideHeading(slide, data) {
+function slideHeading(slide, data, opData) {
+  if (slide.group === 'operator') {
+    const opNote = slide.kind === 'op-error' ? '' : ` · ${slide.kind === 'op-mtd' ? 'Operator MTD' : 'Operator Harian'} ${slide.page}/${slide.pages}`;
+    if (slide.kind === 'op-mtd') {
+      const from = opData?.mtd.dateFrom ? moment(opData.mtd.dateFrom).format('DD') : '01';
+      const to = opData?.mtd.dateTo ? moment(opData.mtd.dateTo).format('DD MMM YYYY') : '';
+      return { title: 'Produktivitas Operator — Month to Date', subtitle: `Periode ${from}–${to} · Alat berat (timesheet × ritase)${opNote}` };
+    }
+    const opDay = opData?.daily.dateOps ? moment(opData.daily.dateOps).locale('id').format('dddd, DD MMM YYYY') : '';
+    return { title: 'Produktivitas Operator', subtitle: `${opDay ? `${opDay} · ` : ''}Alat berat (timesheet × ritase) · WITA${opNote}` };
+  }
   const pageNote = slide.pages > 1 ? ` · ${slide.kind === 'mtd' ? 'MTD' : 'Harian'} ${slide.page}/${slide.pages}` : '';
   if (slide.kind === 'mtd') {
     const from = data.mtd.dateFrom ? moment(data.mtd.dateFrom).format('DD') : '01';
@@ -136,7 +149,17 @@ export default function DriverProductivityScreen() {
   );
   const result = useDriverProductivity(params, Boolean(filters.date_ops), DRIVER_PRODUCTIVITY_REFRESH_MS);
   const data = useMemo(() => normalizeDriverProductivity(result.raw), [result.raw]);
-  const slides = useMemo(() => buildSlides(data), [data]);
+  // OPRPROD-001: endpoint operator terpisah; error/loading-nya tidak menyentuh slide driver.
+  const opResult = useOperatorProductivity(params, Boolean(filters.date_ops), OPERATOR_PRODUCTIVITY_REFRESH_MS);
+  const opData = useMemo(() => normalizeOperatorProductivity(opResult.raw), [opResult.raw]);
+  const opError = opResult.error ? operatorProductivityErrorMessage(opResult.error) : null;
+  const slides = useMemo(() => {
+    const driverSlides = buildSlides(data);
+    if (!driverSlides.length) return driverSlides;
+    if (opData) return [...driverSlides, ...buildOperatorSlides(opData)];
+    if (opError) return [...driverSlides, buildOperatorErrorSlide(opError)];
+    return driverSlides;
+  }, [data, opData, opError]);
 
   const TOTAL = Math.max(1, slides.length);
   const safeIndex = Math.min(slideIndex, TOTAL - 1);
@@ -192,6 +215,10 @@ export default function DriverProductivityScreen() {
   const setFilter = (key) => (event) => setFilters((c) => ({ ...c, [key]: event.target.value }));
 
   const renderSlide = (slide, fit) => {
+    if (slide.group === 'operator') {
+      const opSummary = slide.kind === 'op-mtd' ? opData?.mtd.summary : opData?.daily.summary;
+      return <OperatorSlide slide={slide} summary={opSummary} ui={ui} fit={fit} />;
+    }
     const summary = slide.kind === 'mtd' ? data.mtd.summary : data.daily.summary;
     return <Slide slide={slide} summary={summary} ui={ui} fit={fit} />;
   };
@@ -231,7 +258,7 @@ export default function DriverProductivityScreen() {
             </Box>
             <Box>
               <Typography color="primary.main" sx={{ fontSize: 8, fontWeight: 800, letterSpacing: 1.8 }}>INTEGRATED CONTROL ROOM</Typography>
-              <Typography component="h1" sx={{ fontSize: { xs: 15, sm: 18 }, fontWeight: 800, letterSpacing: 0.45, lineHeight: 1.25 }}>PRODUKTIVITAS DRIVER</Typography>
+              <Typography component="h1" sx={{ fontSize: { xs: 15, sm: 18 }, fontWeight: 800, letterSpacing: 0.45, lineHeight: 1.25 }}>PRODUKTIVITAS DRIVER &amp; OPERATOR</Typography>
             </Box>
           </Stack>
 
@@ -310,7 +337,7 @@ export default function DriverProductivityScreen() {
           )
         ) : isPresentation ? (
           <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <SlideTitle {...slideHeading(slides[safeIndex], data)} />
+            <SlideTitle {...slideHeading(slides[safeIndex], data, opData)} />
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{renderSlide(slides[safeIndex], true)}</Box>
             <SlideFooter ui={ui} index={safeIndex} total={TOTAL} paused={paused} countdown={countdown} onPrev={() => go(-1)} onNext={() => go(1)} onToggle={() => setPaused((p) => !p)} onJump={jump} />
           </Box>
@@ -318,7 +345,7 @@ export default function DriverProductivityScreen() {
           <Stack spacing={2.5}>
             {slides.map((slide) => (
               <Box key={`${slide.kind}-${slide.page}`} component="section" sx={{ maxWidth: 1920 }}>
-                <SlideTitle {...slideHeading(slide, data)} />
+                <SlideTitle {...slideHeading(slide, data, opData)} />
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>{renderSlide(slide, false)}</Box>
               </Box>
             ))}

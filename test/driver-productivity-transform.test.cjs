@@ -137,5 +137,5 @@ test('tooltip lengkap harian & MTD; hhmm', async () => {
 test('panel terdaftar di panel-index kategori Produksi', () => {
   const src = fs.readFileSync(path.resolve(__dirname, '../src/views/signages/panel-index.js'), 'utf8');
   assert.match(src, /href: '\/panel\/driver-productivity'/);
-  assert.match(src, /title: 'Produktivitas Driver',[\s\S]{0,200}category: 'Produksi'/);
+  assert.match(src, /title: 'Produktivitas Driver & Operator',[\s\S]{0,200}category: 'Produksi'/);
 });
