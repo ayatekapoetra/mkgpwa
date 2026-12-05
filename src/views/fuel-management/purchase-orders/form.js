@@ -311,13 +311,16 @@ export default function PurchaseOrderForm({ id }) {
     try {
       let savedId = id;
       if (isRevise) {
-        await revisePo(id, toPoPayload(values, { revise: true }));
-        for (const it of atts.filter((x) => x.removed && x.source === 'saved')) {
-          try {
-            await deletePoAttachment(id, it.id);
-            setAtts((a) => a.filter((x) => x.key !== it.key));
-          } catch (err) {
-            notify('warning', `Lampiran ${it.name} gagal dihapus: ${errorMessage(err, 'Gagal menghapus lampiran')}`);
+        // N-1: bila revisi sudah tersimpan (postSave), jangan revisi/hapus ulang — cukup coba unggah lagi.
+        if (!postSave) {
+          await revisePo(id, toPoPayload(values, { revise: true }));
+          for (const it of atts.filter((x) => x.removed && x.source === 'saved')) {
+            try {
+              await deletePoAttachment(id, it.id);
+              setAtts((a) => a.filter((x) => x.key !== it.key));
+            } catch (err) {
+              notify('warning', `Lampiran ${it.name} gagal dihapus: ${errorMessage(err, 'Gagal menghapus lampiran')}`);
+            }
           }
         }
         const list = uploadable(atts);
@@ -330,15 +333,17 @@ export default function PurchaseOrderForm({ id }) {
           }
         }
       } else {
-        const res = await savePo(id, toPoPayload(values));
-        savedId = id || res?.rows?.id || res?.rows?.po?.id || res?.id;
+        // N-1: bila draft sudah tersimpan (postSave), perbarui draft yang sama — tidak membuat PO ganda.
+        const existingId = postSave?.id || id;
+        const res = await savePo(existingId, toPoPayload(values));
+        savedId = existingId || res?.rows?.id || res?.rows?.po?.id || res?.id;
         // Lampiran diunggah SETELAH PO tersimpan dan SEBELUM diajukan (setelah diajukan lampiran read-only).
         const list = uploadable(atts);
         if (savedId && list.length) {
           const r = await uploadItems(savedId, list);
           if (r.failed) {
             setPostSave({ id: savedId });
-            notify('warning', `Draft tersimpan, tetapi ${r.failed} lampiran gagal diunggah. Klik "Coba lagi" pada lampiran merah${submit ? ', lalu ajukan dari halaman detail' : ''}.`);
+            notify('warning', `Draft tersimpan, tetapi ${r.failed} lampiran gagal diunggah. Hapus atau "Coba lagi" lampiran merah, lalu klik tombol simpan/ajukan lagi.`);
             return;
           }
         }
@@ -515,7 +520,7 @@ export default function PurchaseOrderForm({ id }) {
                       </Button>
                     }
                   >
-                    PO sudah tersimpan. Ada lampiran yang gagal diunggah — coba lagi, atau buka detail PO.
+                    PO sudah tersimpan. Ada lampiran yang gagal diunggah — hapus atau coba lagi lampiran merah, lalu klik Simpan/Ajukan lagi (tidak membuat PO baru), atau buka detail PO.
                   </Alert>
                 )}
                 <AttachmentChips items={atts} readOnly={attReadOnly} onOpen={onOpenAtt} onRemove={onRemoveAtt} onRetry={onRetryAtt} />
@@ -527,11 +532,11 @@ export default function PurchaseOrderForm({ id }) {
                     Batal
                   </Button>
                   {!isRevise && (
-                    <Button variant="outlined" color="secondary" onClick={() => save(false)} disabled={saving || !!postSave}>
+                    <Button variant="outlined" color="secondary" onClick={() => save(false)} disabled={saving}>
                       {saving ? 'Menyimpan…' : 'Simpan Draft'}
                     </Button>
                   )}
-                  <Button variant="contained" onClick={() => save(true)} disabled={saving || !!postSave}>
+                  <Button variant="contained" onClick={() => save(true)} disabled={saving}>
                     {saving ? 'Memproses…' : isRevise ? 'Ajukan Revisi' : 'Ajukan'}
                   </Button>
                 </Stack>

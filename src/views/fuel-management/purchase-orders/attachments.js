@@ -98,7 +98,8 @@ export const normalizeAttachment = (a = {}) => ({
 export const normalizeAttachmentList = (payload) => {
   const rows = payload?.rows ?? payload ?? {};
   const raw = (v) => (Array.isArray(v) ? v : []);
-  const active = Array.isArray(rows) ? rows : raw(rows.aktif ?? rows.active ?? rows.attachments ?? rows.items);
+  // Bentuk BE asli: { diagnostic, rows: { rows: [aktif], riwayat: [], can_manage } }; bentuk lain tetap ditoleransi.
+  const active = Array.isArray(rows) ? rows : raw(rows.rows ?? rows.aktif ?? rows.active ?? rows.attachments ?? rows.items);
   const history = raw(rows.riwayat ?? rows.history);
   const canManage = rows.can_manage ?? payload?.can_manage ?? payload?.extra?.can_manage;
   return {

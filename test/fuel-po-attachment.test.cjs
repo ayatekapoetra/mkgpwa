@@ -138,3 +138,58 @@ test('detail: kartu Lampiran di atas tombol Setujui/Tolak; riwayat lipat', () =>
   assert.match(comp, /Lihat/);
   assert.match(comp, /Unduh/);
 });
+
+// Payload BE ASLI GET /fuel-management/purchase-orders/:id/attachments (FIX-1 D-1).
+const BE_PAYLOAD = {
+  diagnostic: { status: 'OK', total: 2 },
+  rows: {
+    rows: [
+      { id: 11, po_id: 5, nama_file: 'nota.pdf', mime: 'application/pdf', ukuran_byte: 20480, revisi_ke: 0, aktif: 'Y', diunggah_at: '2026-12-05 15:40:00' },
+      { id: 12, po_id: 5, nama_file: 'foto.jpg', mime: 'image/jpeg', ukuran_byte: 1024, revisi_ke: 0, aktif: 'Y', diunggah_at: '2026-12-05 15:41:00' }
+    ],
+    riwayat: [{ id: 9, po_id: 5, nama_file: 'lama.png', mime: 'image/png', ukuran_byte: 10, revisi_ke: 0, aktif: 'N', dihapus_at: '2026-12-05 15:42:00' }],
+    can_manage: true
+  }
+};
+
+test('D-1: payload BE asli rows.rows terbaca (Detail & Edit/Revisi)', async () => {
+  const u = await load();
+  const n = u.normalizeAttachmentList(BE_PAYLOAD);
+  assert.equal(n.active.length, 2);
+  assert.equal(n.active[0].name, 'nota.pdf');
+  assert.equal(n.active[0].kind, 'PDF');
+  assert.equal(n.active[1].kind, 'IMG');
+  assert.equal(n.history.length, 1);
+  assert.equal(n.canManage, true);
+  const chips = n.active.map(u.savedToItem);
+  assert.equal(chips[0].source, 'saved');
+  assert.equal(chips[0].id, 11);
+  // bentuk lain tetap toleran
+  assert.equal(u.normalizeAttachmentList({ rows: BE_PAYLOAD.rows.rows }).active.length, 2);
+  assert.equal(u.normalizeAttachmentList({ rows: { aktif: BE_PAYLOAD.rows.rows } }).active.length, 2);
+  // form & detail memakai normalizer ini
+  assert.match(src(`${PO}/form.js`), /normalizeAttachmentList\(res\)/);
+  assert.match(src(`${PO}/detail.js`), /normalizeAttachmentList\(attData\)/);
+});
+
+test('N-1: setelah gagal sebagian tombol Ajukan/Simpan tetap aktif dan memakai PO yang sama (tanpa PO ganda)', () => {
+  const form = src(`${PO}/form.js`);
+  assert.doesNotMatch(form, /disabled=\{saving \|\| !!postSave\}/);
+  assert.match(form, /const existingId = postSave\?\.id \|\| id;/);
+  assert.match(form, /savePo\(existingId, /);
+  assert.match(form, /if \(!postSave\) \{\s*await revisePo\(/);
+});
+
+test('N-1: unggah ulang hanya item gagal; chip gagal bisa dihapus lalu lanjut', async () => {
+  const u = await load();
+  let items = u.addPickedFiles([], [file('a.pdf', 10), file('b.pdf', 10)]);
+  const upd = (k, p) => { items = items.map((i) => (i.key === k ? { ...i, ...p } : i)); };
+  const r1 = await u.runUploadQueue(u.uploadable(items), async (it) => { if (it.name === 'b.pdf') throw new Error('ditolak'); return { rows: { id: 1 } }; }, upd);
+  assert.deepEqual(r1, { ok: 1, failed: 1 });
+  // hapus chip gagal -> tak ada yang perlu diunggah, Ajukan bisa lanjut
+  items = items.filter((i) => i.name !== 'b.pdf');
+  assert.equal(u.uploadable(items).length, 0);
+  // coba lagi item gagal berhasil
+  let again = u.addPickedFiles([], [file('c.pdf', 10)]);
+  assert.equal(u.uploadable(again).length, 1);
+});
