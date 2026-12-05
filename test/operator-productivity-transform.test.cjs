@@ -124,3 +124,18 @@ test('respons kosong / tidak valid -> null / tanpa slide; slide error terpisah',
   assert.deepEqual(t.buildOperatorSlides(null), []);
   assert.equal(t.buildOperatorErrorSlide('x').kind, 'op-error');
 });
+
+test('FIX-1 D-1: driver kosong + operator ada -> 1 slide driver kosong + n operator; driver ada -> tetap sama', async () => {
+  const t = await load();
+  const d = t.normalizeOperatorProductivity(raw([rit(1, 5)], [rit(1, 9)]));
+  const opN = t.buildOperatorSlides(d).length;
+  const empty = t.composeSlides([], true, d, null);
+  assert.equal(empty.length, 1 + opN);
+  assert.deepEqual(empty[0], { kind: 'daily', page: 1, pages: 1, rows: [], offset: 0 });
+  assert.ok(empty.slice(1).every((s) => s.group === 'operator'));
+  const drv = [{ kind: 'daily', page: 1, pages: 1, rows: [{}], offset: 0 }];
+  assert.deepEqual(t.composeSlides(drv, true, d, null), [...drv, ...t.buildOperatorSlides(d)]);
+  assert.equal(t.composeSlides([], true, null, 'err')[1].kind, 'op-error');
+  assert.deepEqual(t.composeSlides(drv, true, null, null), drv);
+  assert.deepEqual(t.composeSlides([], false, d, null), []);
+});

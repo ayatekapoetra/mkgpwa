@@ -23,7 +23,7 @@ import { PRESENTATION_FAB_SAFE_PX } from '../production-monitoring';
 import { SLIDE_INTERVAL_SECONDS, buildSlides, normalizeDriverProductivity } from './driverProdTransform';
 import Slide from './components/Slide';
 import OperatorSlide from './components/OperatorSlide';
-import { buildOperatorErrorSlide, buildOperatorSlides, normalizeOperatorProductivity } from './operatorProdTransform';
+import { composeSlides, normalizeOperatorProductivity } from './operatorProdTransform';
 
 moment.locale('id');
 
@@ -154,11 +154,7 @@ export default function DriverProductivityScreen() {
   const opData = useMemo(() => normalizeOperatorProductivity(opResult.raw), [opResult.raw]);
   const opError = opResult.error ? operatorProductivityErrorMessage(opResult.error) : null;
   const slides = useMemo(() => {
-    const driverSlides = buildSlides(data);
-    if (!driverSlides.length) return driverSlides;
-    if (opData) return [...driverSlides, ...buildOperatorSlides(opData)];
-    if (opError) return [...driverSlides, buildOperatorErrorSlide(opError)];
-    return driverSlides;
+    return composeSlides(buildSlides(data), Boolean(data), opData, opError);
   }, [data, opData, opError]);
 
   const TOTAL = Math.max(1, slides.length);

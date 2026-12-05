@@ -156,6 +156,19 @@ export function buildOperatorErrorSlide(message) {
   return { kind: 'op-error', group: 'operator', page: 1, pages: 1, rows: [], offset: 0, message };
 }
 
+/**
+ * Susunan slide panel: slide driver, lalu slide operator (atau slide error operator).
+ * FIX-1 (D-1): bila data driver sudah termuat tetapi kosong, tetap sisakan SATU slide driver kosong
+ * (kartu 0) agar slide operator tidak hilang. Bila data driver belum ada (loading/error) -> [].
+ */
+export function composeSlides(driverSlides, driverLoaded, opData, opError) {
+  if (!driverLoaded) return [];
+  const base = driverSlides.length ? driverSlides : [{ kind: 'daily', page: 1, pages: 1, rows: [], offset: 0 }];
+  if (opData) return [...base, ...buildOperatorSlides(opData)];
+  if (opError) return [...base, buildOperatorErrorSlide(opError)];
+  return driverSlides;
+}
+
 /** Label sumbu X: nama (>15 huruf -> "…") + "unit · Shift n" (harian) / "unit · n hari" (MTD). */
 export function operatorBarLabel(row) {
   const extra = row.kind === 'mtd' ? (row.days ? `${fmtNum(row.days)} hari` : '') : row.shift;

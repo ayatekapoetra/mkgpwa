@@ -59,7 +59,7 @@ export default function OperatorChart({ model, ui }) {
           <text key={g.label} x={pad.l + slot * g.start + 4} y={pad.t - 8} fontSize="10.5" fontWeight="800" fill={muted}>{g.label}</text>
         ))}
         {breakIndex > 0 && (
-          <line data-testid="group-break" x1={pad.l + slot * breakIndex} x2={pad.l + slot * breakIndex} y1={pad.t - 20} y2={H - 6} stroke={ui.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)'} strokeWidth="1.2" />
+          <line data-testid="group-break" x1={pad.l + slot * breakIndex} x2={pad.l + slot * breakIndex} y1={pad.t - 20} y2={pad.t + innerH} stroke={ui.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)'} strokeWidth="1.2" />
         )}
 
         {bars.map((b, i) => {
