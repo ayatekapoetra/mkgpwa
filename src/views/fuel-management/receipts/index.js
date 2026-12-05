@@ -68,7 +68,7 @@ export default function ReceiptListScreen() {
   const { receiptList, receiptLoading, receiptError, receiptValidating, receiptMutate } = useReceiptList(params);
   const rows = useMemo(() => normalizeReceiptRows(receiptList.rows), [receiptList.rows]);
   const canInsert = !!receiptAccess?.insert;
-  const colSpan = 7;
+  const colSpan = 8;
 
   if (!receiptAccessLoading && receiptAccess && !receiptAccess.read) {
     return (
@@ -143,6 +143,9 @@ export default function ReceiptListScreen() {
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       Jumlah order (L)
                     </TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }} title="Belum tiba / dalam perjalanan">
+                      Sisa (L)
+                    </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       Total masuk (L)
                     </TableCell>
@@ -187,6 +190,7 @@ export default function ReceiptListScreen() {
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.po_nomor || '-'}</TableCell>
                         <TableCell>{row.pemasok_nama || '-'}</TableCell>
                         <TableCell align="right">{formatNumber(row.po_qty_liter, 2, 2)}</TableCell>
+                        <TableCell align="right">{formatNumber(row.sisa_berjalan, 2, 2)}</TableCell>
                         <TableCell align="right">{formatNumber(row.total_masuk, 2, 2)}</TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: selisihColor(row.selisih_liter, row.selisih_pct), fontWeight: 600 }}>
                           {formatSelisih(row.selisih_liter, row.selisih_pct)}

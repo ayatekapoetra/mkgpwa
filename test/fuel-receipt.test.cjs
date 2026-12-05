@@ -75,7 +75,21 @@ test('daftar Penerimaan: Jumlah order (L) dari po_qty_liter, 2 desimal; kosong -
   const src = fs.readFileSync(path.join(root, R, 'index.js'), 'utf8');
   for (const h of ['>Nomor<', '>Tanggal<', 'Transportir / Plat', '>Tangki<']) assert.ok(!src.includes(h), h);
   assert.ok(src.indexOf('Jumlah order (L)') < src.indexOf('Total masuk (L)'));
-  assert.match(src, /colSpan = 7;/);
+  assert.match(src, /colSpan = 8;/);
+});
+
+test('daftar Penerimaan: Sisa (L) setelah Jumlah order, sebelum Total masuk; sisa_berjalan 2 desimal, negatif minus, kosong "-"', async () => {
+  const u = await load();
+  const f = (v) => u.formatNumber(u.normalizeReceipt({ ...RECEIPT_ROW, sisa_berjalan: v }).sisa_berjalan, 2, 2);
+  assert.equal(f('1500.5'), '1.500,50');
+  assert.equal(f(-250), '-250,00');
+  assert.equal(f(0), '0,00');
+  assert.equal(f(null), '-');
+  assert.equal(f(undefined), '-');
+  const src = fs.readFileSync(path.join(root, R, 'index.js'), 'utf8');
+  const i = (t) => src.indexOf(t);
+  assert.ok(i('Jumlah order (L)') < i('Sisa (L)') && i('Sisa (L)') < i('Total masuk (L)'));
+  assert.ok(i('row.po_qty_liter') < i('row.sisa_berjalan') && i('row.sisa_berjalan') < i('row.total_masuk') && i('row.total_masuk') < i('row.selisih_liter'));
 });
 
 test('normalizeReceiptRows: rows array maupun paginator rows.data', async () => {

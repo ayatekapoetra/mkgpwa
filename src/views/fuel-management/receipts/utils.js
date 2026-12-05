@@ -115,6 +115,7 @@ export const normalizeReceipt = (r = {}) => {
     penambahan_liter: num(r.penambahan_liter) ?? 0,
     penambahan_keterangan: r.penambahan_keterangan || '',
     total_masuk: num(r.total_masuk),
+    sisa_berjalan: num(r.sisa_berjalan),
     selisih_liter: num(r.selisih_liter),
     selisih_pct: num(r.selisih_pct ?? (num(r.selisih_liter) !== null && num(r.qty_surat_jalan) ? (num(r.selisih_liter) / num(r.qty_surat_jalan)) * 100 : null)),
     status: String(r.status || '').toUpperCase(),
