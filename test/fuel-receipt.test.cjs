@@ -67,6 +67,17 @@ test('normalizeReceipt: kolom string desimal MySQL jadi angka, selisih % dihitun
   assert.equal(r.po_nomor, '5142-260183');
 });
 
+test('daftar Penerimaan: Jumlah order (L) dari po_qty_liter, 2 desimal; kosong -> "-"; kolom lama dihapus dari index.js', async () => {
+  const u = await load();
+  const r = u.normalizeReceipt({ ...RECEIPT_ROW, po_qty_liter: '10000.5' });
+  assert.equal(u.formatNumber(r.po_qty_liter, 2, 2), '10.000,50');
+  assert.equal(u.formatNumber(u.normalizeReceipt(RECEIPT_ROW).po_qty_liter, 2, 2), '-');
+  const src = fs.readFileSync(path.join(root, R, 'index.js'), 'utf8');
+  for (const h of ['>Nomor<', '>Tanggal<', 'Transportir / Plat', '>Tangki<']) assert.ok(!src.includes(h), h);
+  assert.ok(src.indexOf('Jumlah order (L)') < src.indexOf('Total masuk (L)'));
+  assert.match(src, /colSpan = 7;/);
+});
+
 test('normalizeReceiptRows: rows array maupun paginator rows.data', async () => {
   const u = await load();
   assert.equal(u.normalizeReceiptRows(ok([RECEIPT_ROW]).rows).length, 1);

@@ -26,7 +26,7 @@ import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
 import { errorMessage, fetchTankOptions, useReceiptAccess, useReceiptList } from 'api/fuel-management';
 import { currentMonthWita, monthOptions } from '../purchase-orders/utils';
-import { STATUS_FILTER_OPTIONS, formatDate, formatNumber, formatSelisih, listRowActions, normalizeReceiptRows, receiptStatusChip, selisihColor, RECEIPT_LIST_PATH } from './utils';
+import { STATUS_FILTER_OPTIONS, formatNumber, formatSelisih, listRowActions, normalizeReceiptRows, receiptStatusChip, selisihColor, RECEIPT_LIST_PATH } from './utils';
 
 const FAB_SAFE_PX = 80;
 const PER_PAGE = 25;
@@ -68,7 +68,7 @@ export default function ReceiptListScreen() {
   const { receiptList, receiptLoading, receiptError, receiptValidating, receiptMutate } = useReceiptList(params);
   const rows = useMemo(() => normalizeReceiptRows(receiptList.rows), [receiptList.rows]);
   const canInsert = !!receiptAccess?.insert;
-  const colSpan = 10;
+  const colSpan = 7;
 
   if (!receiptAccessLoading && receiptAccess && !receiptAccess.read) {
     return (
@@ -138,12 +138,11 @@ export default function ReceiptListScreen() {
               <Table size="small" sx={{ minWidth: 1000 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>Nomor</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>Tanggal</TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>PO</TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap', minWidth: 160 }}>Supplier</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap', minWidth: 160 }}>Transportir / Plat</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>Tangki</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      Jumlah order (L)
+                    </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       Total masuk (L)
                     </TableCell>
@@ -185,15 +184,9 @@ export default function ReceiptListScreen() {
                     const actions = listRowActions(row);
                     return (
                       <TableRow key={row.id} hover>
-                        <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{row.nomor || '-'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(row.tanggal_terima)}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.po_nomor || '-'}</TableCell>
                         <TableCell>{row.pemasok_nama || '-'}</TableCell>
-                        <TableCell>
-                          {row.transportir_nama || '-'}
-                          {row.no_plat ? ` · ${row.no_plat}` : ''}
-                        </TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.tank_kode || '-'}</TableCell>
+                        <TableCell align="right">{formatNumber(row.po_qty_liter, 2, 2)}</TableCell>
                         <TableCell align="right">{formatNumber(row.total_masuk, 2, 2)}</TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: selisihColor(row.selisih_liter, row.selisih_pct), fontWeight: 600 }}>
                           {formatSelisih(row.selisih_liter, row.selisih_pct)}
