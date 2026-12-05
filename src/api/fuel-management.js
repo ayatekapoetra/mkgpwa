@@ -190,3 +190,48 @@ export const downloadPoPdf = async (id, nomor) => {
     throw err;
   }
 };
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-003 — Lampiran PO (kontrak PRD §5). Unggah per file (1 request/file).
+// ---------------------------------------------------------------------------------------------
+export const listPoAttachments = async (poId) => unwrap(await axiosServices.get(`${PO_BASE}/${poId}/attachments`));
+
+export const usePoAttachments = (poId) => {
+  const { data, isLoading, error, mutate } = useSWR(poId ? `${PO_BASE}/${poId}/attachments` : null, fetcher, swrOptions);
+  return { attData: data || null, attLoading: isLoading, attError: error, attMutate: mutate };
+};
+
+export const uploadPoAttachment = async (poId, file, onProgress) => {
+  const data = new FormData();
+  data.append('file', file, file.name);
+  const res = await axiosServices({
+    url: `${PO_BASE}/${poId}/attachments`,
+    method: 'POST',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+    skipOfflineQueue: true,
+    skipRetry: true,
+    onUploadProgress: (e) => onProgress && e?.total && onProgress(Math.round((e.loaded * 100) / e.total))
+  });
+  return unwrap(res);
+};
+
+export const deletePoAttachment = async (poId, attId) => unwrap(await axiosServices({ url: `${PO_BASE}/${poId}/attachments/${attId}`, method: 'DELETE', skipOfflineQueue: true }));
+
+// Ambil file ber-token sebagai Blob (GET .../file). Dipakai untuk Lihat (tab baru) dan Unduh.
+export const fetchPoAttachmentBlob = async (poId, attId, { download = false } = {}) => {
+  try {
+    const res = await axiosServices.get(`${PO_BASE}/${poId}/attachments/${attId}/file${download ? '?download=1' : ''}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return res.data;
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+      } catch {
+        /* pakai pesan bawaan */
+      }
+    }
+    throw err;
+  }
+};

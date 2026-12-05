@@ -20,7 +20,9 @@ import Typography from '@mui/material/Typography';
 
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
-import { approvePo, downloadPoPdf, errorMessage, rejectPo, submitPo, usePoDetail } from 'api/fuel-management';
+import { approvePo, downloadPoPdf, errorMessage, fetchPoAttachmentBlob, rejectPo, submitPo, usePoAttachments, usePoDetail } from 'api/fuel-management';
+import { AttachmentCard } from './PoAttachments';
+import { normalizeAttachmentList } from './attachments';
 import { compareVersions, detailActions, eventMeta, formatDate, formatDateTime, formatMoney2, formatNumber, formatRp, poPeriodLabel, rincianRows, sortEvents, statusChip } from './utils';
 import { saveBlob } from './download';
 
@@ -54,6 +56,9 @@ export default function PurchaseOrderDetail() {
   const [alasan, setAlasan] = useState('');
   const [alasanError, setAlasanError] = useState('');
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const { attData, attLoading, attError } = usePoAttachments(id);
+  const [attBusy, setAttBusy] = useState(null);
+  const att = normalizeAttachmentList(attData);
 
   const po = detail?.po;
   const approved = detail?.approved_version || null;
@@ -92,6 +97,28 @@ export default function PurchaseOrderDetail() {
     }
   };
 
+  const openAtt = async (a, download) => {
+    setAttBusy(a.id);
+    const win = download ? null : window.open('', '_blank'); // tab dibuka sinkron agar tidak diblokir popup-blocker
+    try {
+      const blob = await fetchPoAttachmentBlob(id, a.id, { download });
+      const typed = blob.type ? blob : new Blob([blob], { type: a.kind === 'PDF' ? 'application/pdf' : undefined });
+      if (download) {
+        saveBlob(typed, a.name);
+      } else {
+        const url = URL.createObjectURL(typed);
+        if (win) win.location.href = url;
+        else window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+      }
+    } catch (err) {
+      if (win) win.close();
+      notify('error', err?.diagnostic?.message || errorMessage(err, 'Gagal membuka lampiran'));
+    } finally {
+      setAttBusy(null);
+    }
+  };
+
   const onReject = async () => {
     if (!alasan.trim()) {
       setAlasanError('Alasan penolakan wajib diisi');
@@ -126,7 +153,20 @@ export default function PurchaseOrderDetail() {
               PO {po.nomor || '(draft, belum bernomor)'}
             </Typography>
             <Chip color={chip.color} label={chip.label} variant="light" />
-            <Box sx={{ flexGrow: 1 }} />
+          </Stack>
+
+          {/* FUEL-003: kartu lampiran tampil di atas tombol aksi (Setujui/Tolak), juga untuk penyetuju */}
+          <AttachmentCard
+            active={att.active}
+            history={att.history}
+            loading={attLoading}
+            error={attError ? errorMessage(attError, 'Gagal memuat lampiran') : ''}
+            busyId={attBusy}
+            onView={(a) => openAtt(a, false)}
+            onDownload={(a) => openAtt(a, true)}
+          />
+
+          <Stack direction="row" justifyContent="flex-end">
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
               <Button onClick={() => router.push(LIST_PATH)}>Kembali</Button>
               {(acts.edit || acts.revise) && (
