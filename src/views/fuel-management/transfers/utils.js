@@ -118,8 +118,8 @@ export const toTransferPayload = (v, { alasan } = {}) => {
     jumlah: parseDecimal(v.jumlah),
     catatan: String(v.catatan || '').trim() || null
   };
-  if (t?.needFrom) out.from_tank_id = v.from.id;
-  if (t?.needTo) out.to_tank_id = v.to.id;
+  if (t?.needFrom) out.tank_dari_id = v.from.id;
+  if (t?.needTo) out.tank_ke_id = v.to.id;
   if (t?.needPartner) out.mitra_id = v.partner.id;
   if (alasan !== undefined) out.alasan = String(alasan).trim();
   return out;
@@ -144,13 +144,13 @@ export const normalizeTransfer = (r = {}) => {
     jenis,
     tanggal: r.tanggal || r.date_ops || '',
     jam: r.jam ? String(r.jam).slice(0, 5) : '',
-    from_tank_id: pick(r, 'from_tank_id', 'fuelbin_ori'),
-    from_tank_kode: pick(r, 'from_tank_kode', 'tank_asal_kode') || '',
-    to_tank_id: pick(r, 'to_tank_id', 'fuelbin_tgt'),
-    to_tank_kode: pick(r, 'to_tank_kode', 'tank_tujuan_kode') || '',
-    mitra_id: r.mitra_id ?? null,
-    mitra_kode: pick(r, 'mitra_kode', 'partner_kode') || '',
-    mitra_nama: pick(r, 'mitra_nama', 'partner_nama') || '',
+    from_tank_id: pick(r, 'tank_dari_id', 'from_tank_id', 'fuelbin_ori') ?? r.tank_dari?.id ?? null,
+    from_tank_kode: pick(r.tank_dari || {}, 'kode') || pick(r, 'from_tank_kode', 'tank_asal_kode') || '',
+    to_tank_id: pick(r, 'tank_ke_id', 'to_tank_id', 'fuelbin_tgt') ?? r.tank_ke?.id ?? null,
+    to_tank_kode: pick(r.tank_ke || {}, 'kode') || pick(r, 'to_tank_kode', 'tank_tujuan_kode') || '',
+    mitra_id: r.mitra_id ?? r.mitra?.id ?? null,
+    mitra_kode: pick(r.mitra || {}, 'kode') || pick(r, 'mitra_kode', 'partner_kode') || '',
+    mitra_nama: pick(r.mitra || {}, 'nama') || pick(r, 'mitra_nama', 'partner_nama') || '',
     jumlah: num(r.jumlah),
     catatan: r.catatan || '',
     status_utang: r.status_utang || transferType(jenis)?.status || null,
@@ -179,7 +179,7 @@ export const statusLabel = (r) => (r.jenis === 'PINJAM_KE' ? 'Piutang' : r.jenis
 // GET /transfers/partner-summary -> rows [{ mitra_id, kode, nama, utang, piutang, saldo }]. Bisa pula { partners, total }.
 export const normalizePartnerSummary = (payload) => {
   const rows = payload?.rows ?? payload;
-  const list = asList(Array.isArray(rows) ? rows : rows?.partners ?? rows);
+  const list = asList(Array.isArray(rows) ? rows : rows?.mitra ?? rows?.partners ?? rows);
   const items = list.map((p) => {
     const utang = num(pick(p, 'utang', 'total_utang', 'pinjam_dari')) ?? 0;
     const piutang = num(pick(p, 'piutang', 'total_piutang', 'pinjam_ke')) ?? 0;
@@ -194,8 +194,8 @@ export const normalizePartnerSummary = (payload) => {
   });
   return {
     items,
-    totalUtang: Math.round(items.reduce((s, i) => s + i.utang, 0) * 100) / 100,
-    totalPiutang: Math.round(items.reduce((s, i) => s + i.piutang, 0) * 100) / 100
+    totalUtang: num(rows?.total_utang) ?? Math.round(items.reduce((s, i) => s + i.utang, 0) * 100) / 100,
+    totalPiutang: num(rows?.total_piutang) ?? Math.round(items.reduce((s, i) => s + i.piutang, 0) * 100) / 100
   };
 };
 

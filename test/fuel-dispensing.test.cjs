@@ -85,7 +85,7 @@ const FORM = () => ({
 test('validateDispensingForm: form lengkap valid, payload sesuai kontrak', async () => {
   const u = await load();
   assert.deepEqual(u.validateDispensingForm(FORM()), {});
-  assert.deepEqual(u.toDispensingPayload(FORM()), { tanggal: '2026-12-03', jam: '17:00', equipment_id: 34, tank_id: 5, hm: 9908.1, jumlah: 336, pekerjaan: 'Mining', catatan: null });
+  assert.deepEqual(u.toDispensingPayload(FORM()), { tanggal: '2026-12-03', jam: '17:00', equipment_id: 34, tank_id: 5, hm_km: 9908.1, jumlah: 336, pekerjaan: 'Mining', catatan: null });
   assert.equal(u.toDispensingPayload(FORM(), { alasan: ' salah ketik ' }).alasan, 'salah ketik');
 });
 

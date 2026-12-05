@@ -90,14 +90,14 @@ test('validateTransferForm: antar tangki asal ≠ tujuan, pinjam wajib mitra', a
 test('toTransferPayload hanya memuat field relevan per jenis', async () => {
   const u = await load();
   const b = u.EMPTY_TRANSFER_FORM('2026-12-03', '10:00');
-  assert.deepEqual(u.toTransferPayload({ ...b, from: FT1, to: T1, jumlah: '1.250,5' }), { jenis: 'ANTAR_TANGKI', tanggal: '2026-12-03', jam: '10:00', jumlah: 1250.5, catatan: null, from_tank_id: 3, to_tank_id: 1 });
+  assert.deepEqual(u.toTransferPayload({ ...b, from: FT1, to: T1, jumlah: '1.250,5' }), { jenis: 'ANTAR_TANGKI', tanggal: '2026-12-03', jam: '10:00', jumlah: 1250.5, catatan: null, tank_dari_id: 3, tank_ke_id: 1 });
   const k = u.toTransferPayload({ ...b, jenis: 'PINJAM_KE', from: T1, to: FT1, partner: MPR, jumlah: '10', catatan: ' x ' });
-  assert.equal(k.to_tank_id, undefined);
+  assert.equal(k.tank_ke_id, undefined);
   assert.equal(k.mitra_id, 9);
   assert.equal(k.catatan, 'x');
   const d = u.toTransferPayload({ ...b, jenis: 'PINJAM_DARI', from: FT1, to: T1, partner: MPR, jumlah: '10' }, { alasan: 'koreksi' });
-  assert.equal(d.from_tank_id, undefined);
-  assert.equal(d.to_tank_id, 1);
+  assert.equal(d.tank_dari_id, undefined);
+  assert.equal(d.tank_ke_id, 1);
   assert.equal(d.alasan, 'koreksi');
 });
 

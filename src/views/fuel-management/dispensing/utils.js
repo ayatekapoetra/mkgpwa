@@ -59,9 +59,9 @@ export const normalizeEquipment = (r = {}) => {
     tipe: pick(r, 'tipe', 'type') || '',
     cabang_nama: pick(r, 'cabang_nama', 'cabang', 'branch_name') || '',
     uom: pick(r, 'uom') || '',
-    hm_terakhir: num(pick(r, 'hm_terakhir', 'hmkm_terakhir', 'last_hm') ?? last.hm),
-    isi_terakhir_at: pick(r, 'isi_terakhir_at', 'isi_terakhir_waktu', 'last_fill_at') ?? last.waktu ?? null,
-    isi_terakhir_liter: num(pick(r, 'isi_terakhir_liter', 'isi_terakhir', 'last_fill_liter') ?? last.liter)
+    hm_terakhir: num(pick(r, 'hm_km_terakhir', 'hm_terakhir', 'hmkm_terakhir', 'last_hm') ?? last.hm_km ?? last.hm),
+    isi_terakhir_at: pick(r, 'isi_terakhir_at', 'isi_terakhir_waktu', 'last_fill_at') ?? last.waktu ?? (last.tanggal ? `${last.tanggal} ${last.jam || '00:00'}` : null),
+    isi_terakhir_liter: num(pick(r, 'isi_terakhir_liter', 'isi_terakhir', 'last_fill_liter') ?? last.jumlah ?? last.liter)
   };
   eq.uom = uomFor(eq);
   return eq;
@@ -139,7 +139,7 @@ export const toDispensingPayload = (v, { alasan } = {}) => {
     jam: v.jam,
     equipment_id: v.equipment.id,
     tank_id: v.tank.id,
-    hm: parseDecimal(v.hm),
+    hm_km: parseDecimal(v.hm),
     jumlah: parseDecimal(v.jumlah),
     pekerjaan: v.pekerjaan,
     catatan: String(v.catatan || '').trim() || null
@@ -189,20 +189,20 @@ export const normalizeDispensing = (r = {}) => ({
   nomor: r.nomor || '',
   tanggal: r.tanggal || r.date_ops || '',
   jam: r.jam ? String(r.jam).slice(0, 5) : '',
-  equipment_id: pick(r, 'equipment_id', 'equipment_tgt'),
-  unit_kode: pick(r, 'unit_kode', 'equipment_kode', 'kode_unit') || '',
-  unit_nama: pick(r, 'unit_nama', 'equipment_nama') || '',
-  unit_kategori: pick(r, 'unit_kategori', 'kategori') || '',
-  tank_id: pick(r, 'tank_id', 'fuelbin_ori'),
-  tank_kode: pick(r, 'tank_kode', 'tangki_kode') || '',
-  hm: num(pick(r, 'hm', 'smufinish')),
-  hm_selisih: num(pick(r, 'hm_selisih', 'smudiff')),
+  equipment_id: pick(r, 'equipment_id', 'equipment_tgt') ?? r.unit?.id ?? null,
+  unit_kode: pick(r.unit || {}, 'kode') || pick(r, 'unit_kode', 'equipment_kode', 'kode_unit') || '',
+  unit_nama: pick(r.unit || {}, 'nama') || pick(r, 'unit_nama', 'equipment_nama') || '',
+  unit_kategori: pick(r.unit || {}, 'kategori') || pick(r, 'unit_kategori', 'kategori') || '',
+  tank_id: pick(r, 'tank_id', 'fuelbin_ori') ?? r.tank?.id ?? null,
+  tank_kode: pick(r.tank || {}, 'kode') || pick(r, 'tank_kode', 'tangki_kode') || '',
+  hm: num(pick(r, 'hm_km', 'hm', 'smufinish')),
+  hm_selisih: num(pick(r, 'selisih_hm', 'hm_selisih', 'smudiff')),
   uom: pick(r, 'uom') || 'HM',
   jumlah: num(r.jumlah),
   pekerjaan: r.pekerjaan || '',
   catatan: r.catatan || '',
   alasan_ubah: r.alasan_ubah || '',
-  createdby_nama: pick(r, 'createdby_nama', 'created_by_nama') || '',
+  createdby_nama: pick(r, 'createdby_nama', 'created_by_nama', 'dibuat_oleh_nama') || (r.dibuat_oleh ? `User #${r.dibuat_oleh}` : ''),
   aktif: r.aktif === undefined ? 'Y' : r.aktif
 });
 

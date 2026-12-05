@@ -456,7 +456,7 @@ export default function StockScreen() {
         </Typography>
         <BalanceCards balances={balances} loading={loading} error={error} selectedId={tankId} onSelect={selectTank} />
         <MainCard content={false}>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ px: { xs: 0.5, md: 2 }, maxWidth: '100%', borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minWidth: 0, px: { xs: 1.5, md: 2 } } }}>
             <Tab value="card" label="Kartu Stok" />
             <Tab value="opening" label="Saldo Awal" />
             <Tab value="labels" label="Label QR Unit" />
