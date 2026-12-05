@@ -28,8 +28,7 @@ const LEGEND = [
   { label: 'Jam: rit pertama–terakhir', color: HOUR_COLORS.ritase, type: 'box' },
   { label: 'Jam: standby', color: HOUR_COLORS.standby, type: 'box' },
   { label: 'Jam: unknown', color: HOUR_COLORS.unknown, type: 'box' },
-  { label: 'Ritase Limonite (sumbu kanan)', color: MATERIAL_COLORS.limonite, type: 'line' },
-  { label: 'Ritase Saprolite (sumbu kanan)', color: MATERIAL_COLORS.saprolite, type: 'line' },
+  { label: 'Ritase Ore (sumbu kanan)', color: MATERIAL_COLORS.ore, type: 'line' },
   { label: 'Ritase OB (sumbu kanan)', color: MATERIAL_COLORS.ob, type: 'line' }
 ];
 

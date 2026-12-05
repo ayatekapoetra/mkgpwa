@@ -83,8 +83,11 @@ test('chart: null untuk driver tanpa ritase, garis per material, jam bertumpuk',
   const m = buildChartModel(d.daily.drivers);
   const byKey = Object.fromEntries(m.lines.map((l) => [l.key, l.values]));
   assert.deepEqual(byKey.ob, [32, 12, null]);
-  assert.deepEqual(byKey.limonite, [0, 1, null]);
-  assert.deepEqual(byKey.saprolite, [0, 2, null]);
+  assert.deepEqual(byKey.ore, [0, 3, null]);
+  assert.deepEqual(m.lines.map((l) => l.key), ['ore', 'ob']);
+  assert.equal(m.lines[0].color, '#fb8c00');
+  assert.equal(byKey.limonite, undefined);
+  assert.equal(byKey.saprolite, undefined);
   assert.equal(m.bars.length, 3);
   assert.equal(m.bars[2].total, 15);
   assert.deepEqual(m.bars[2].stacks.map((s) => s.value), [0, 0, 15]);
