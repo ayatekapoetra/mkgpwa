@@ -235,3 +235,121 @@ export const fetchPoAttachmentBlob = async (poId, attId, { download = false } = 
     throw err;
   }
 };
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-004 — Penerimaan Solar (kontrak PRD-FUEL-004 §5). Prefix /fuel-management/receipts.
+// Respons BE: { diagnostic, rows }. Normalisasi bentuk ada di views/fuel-management/receipts/utils.js.
+// ---------------------------------------------------------------------------------------------
+export const RECEIPT_BASE = '/fuel-management/receipts';
+
+// Izin menu Penerimaan. Bila endpoint access belum ada, jatuh ke izin penuh (server tetap memeriksa tiap aksi).
+export const useReceiptAccess = () => {
+  const { data, isLoading, error } = useSWR(`${RECEIPT_BASE}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => {
+    const r = data?.rows || null;
+    const fallback = !!error && !isLoading;
+    return {
+      receiptAccess: r
+        ? { read: r.can_read !== false && r.can_read !== 0, insert: !!r.can_insert, update: !!r.can_update, approve: !!r.can_approve }
+        : fallback
+          ? { read: true, insert: true, update: true, approve: true }
+          : null,
+      receiptAccessLoading: isLoading
+    };
+  }, [data, isLoading, error]);
+};
+
+export const useReceiptList = (params) => {
+  const query = toQuery(params);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(`${RECEIPT_BASE}${query}`, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(
+    () => ({ receiptList: normalizeList(data, Number(params?.perPage) || 25), receiptLoading: isLoading, receiptError: error, receiptValidating: isValidating, receiptMutate: mutate }),
+    [data, error, isLoading, isValidating, mutate, params?.perPage]
+  );
+};
+
+export const useReceiptDetail = (id) => {
+  const { data, isLoading, error, mutate } = useSWR(id ? `${RECEIPT_BASE}/${id}` : null, fetcher, swrOptions);
+  return { receiptRaw: data || null, receiptLoading: isLoading, receiptError: error, receiptMutate: mutate };
+};
+
+export const getReceipt = async (id) => unwrap(await axiosServices.get(`${RECEIPT_BASE}/${id}`));
+
+export const saveReceipt = async (id, values) => unwrap(await axiosServices({ url: `${RECEIPT_BASE}${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', data: values, ...json }));
+
+export const previewReceipt = async (payload) => unwrap(await axiosServices({ url: `${RECEIPT_BASE}/preview`, method: 'POST', data: payload, ...json }));
+
+const receiptAction = async (id, action, data = {}) => unwrap(await axiosServices({ url: `${RECEIPT_BASE}/${id}/${action}`, method: 'POST', data, ...json }));
+export const submitReceipt = (id) => receiptAction(id, 'submit');
+export const verifyReceipt = (id, payload = {}) => receiptAction(id, 'verify', payload);
+export const rejectReceipt = (id, alasan) => receiptAction(id, 'reject', { alasan });
+
+export const fetchReceivablePos = async () => unwrap(await axiosServices.get(`${PO_BASE}/receivable`));
+export const closePo = async (id, alasan) => unwrap(await axiosServices({ url: `${PO_BASE}/${id}/close`, method: 'POST', data: { alasan }, ...json }));
+
+export const fetchTankOptions = async () => normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/tanks${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
+export const fetchTransportirOptions = async () => normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/transportirs${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
+
+// Daftar kedatangan milik satu PO (kartu "Penerimaan" di Detail PO).
+export const usePoReceipts = (poId) => {
+  const { data, isLoading, error, mutate } = useSWR(poId ? `${RECEIPT_BASE}${toQuery({ po_id: poId, perPage: 100, page: 1 })}` : null, fetcher, swrOptions);
+  return { poReceiptsRaw: data || null, poReceiptsLoading: isLoading, poReceiptsError: error, poReceiptsMutate: mutate };
+};
+
+export const downloadBastPdf = async (id, dasar) => {
+  try {
+    const res = await axiosServices.get(`${RECEIPT_BASE}/${id}/bast.pdf${toQuery({ dasar })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return res.data;
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+      } catch {
+        /* pakai pesan bawaan */
+      }
+    }
+    throw err;
+  }
+};
+
+// Lampiran kedatangan: pola sama dengan lampiran PO (FUEL-003), endpoint receipts.
+export const listReceiptAttachments = async (id) => unwrap(await axiosServices.get(`${RECEIPT_BASE}/${id}/attachments`));
+
+export const useReceiptAttachments = (id) => {
+  const { data, isLoading, error, mutate } = useSWR(id ? `${RECEIPT_BASE}/${id}/attachments` : null, fetcher, swrOptions);
+  return { attData: data || null, attLoading: isLoading, attError: error, attMutate: mutate };
+};
+
+export const uploadReceiptAttachment = async (id, file, onProgress) => {
+  const data = new FormData();
+  data.append('file', file, file.name);
+  const res = await axiosServices({
+    url: `${RECEIPT_BASE}/${id}/attachments`,
+    method: 'POST',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+    skipOfflineQueue: true,
+    skipRetry: true,
+    onUploadProgress: (e) => onProgress && e?.total && onProgress(Math.round((e.loaded * 100) / e.total))
+  });
+  return unwrap(res);
+};
+
+export const deleteReceiptAttachment = async (id, attId) => unwrap(await axiosServices({ url: `${RECEIPT_BASE}/${id}/attachments/${attId}`, method: 'DELETE', skipOfflineQueue: true }));
+
+export const fetchReceiptAttachmentBlob = async (id, attId, { download = false } = {}) => {
+  try {
+    const res = await axiosServices.get(`${RECEIPT_BASE}/${id}/attachments/${attId}/file${download ? '?download=1' : ''}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return res.data;
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+      } catch {
+        /* pakai pesan bawaan */
+      }
+    }
+    throw err;
+  }
+};
