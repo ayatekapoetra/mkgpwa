@@ -40,6 +40,7 @@ import FuelRateDialog from './fuel-rate-dialog';
 import TankCalibrationPanel from './tank-calibration-panel';
 import PricePeriodDialog from './price-period-dialog';
 import DeliveryAddressDialog from './address-dialog';
+import TransferPartnerDialog from './partner-dialog';
 import { formatDate, formatMoney2, periodLabel, periodStatus } from '../purchase-orders/utils';
 
 const PER_PAGE = 25;
@@ -49,7 +50,8 @@ const SEARCH_PLACEHOLDER = {
   tangki: 'Cari kode / nama tangki…',
   'fuel-rate': 'Cari model / tipe…',
   'harga-periode': 'Cari supplier…',
-  'alamat-kirim': 'Cari nama lokasi / alamat…'
+  'alamat-kirim': 'Cari nama lokasi / alamat…',
+  'mitra-transfer': 'Cari kode / nama mitra…'
 };
 const STATUS_OPTIONS = [
   { value: 'aktif', label: 'Status: Aktif' },
@@ -62,7 +64,8 @@ const DIALOGS = {
   tangki: TankDialog,
   'fuel-rate': FuelRateDialog,
   'harga-periode': PricePeriodDialog,
-  'alamat-kirim': DeliveryAddressDialog
+  'alamat-kirim': DeliveryAddressDialog,
+  'mitra-transfer': TransferPartnerDialog
 };
 const NAME_OF = {
   supplier: (r) => r.nama,
@@ -70,7 +73,8 @@ const NAME_OF = {
   tangki: (r) => `${r.kode} — ${r.nama}`,
   'fuel-rate': (r) => r.model,
   'harga-periode': (r) => `${r.pemasok_nama || 'Supplier'} ${periodLabel(r)}`,
-  'alamat-kirim': (r) => r.nama_lokasi
+  'alamat-kirim': (r) => r.nama_lokasi,
+  'mitra-transfer': (r) => `${r.kode} — ${r.nama}`
 };
 
 const txt = (v) => (v === null || v === undefined || v === '' ? '-' : v);
@@ -180,6 +184,11 @@ const COLUMNS = {
     }
   ]
 };
+
+COLUMNS['mitra-transfer'] = [
+  { id: 'kode', label: 'Kode', render: (r) => <b>{txt(r.kode)}</b>, minWidth: 90 },
+  { id: 'nama', label: 'Nama', render: (r) => <Ellipsis value={r.nama} maxWidth={320} />, minWidth: 180 }
+];
 
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 
