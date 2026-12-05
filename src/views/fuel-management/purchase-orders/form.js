@@ -17,7 +17,25 @@ import Typography from '@mui/material/Typography';
 import MainCard from 'components/MainCard';
 import useDebouncedValue from 'hooks/useDebouncedValue';
 import { openNotification } from 'api/notification';
-import { errorMessage, fetchAddressOptions, fetchSupplierOptions, fieldErrors, getActivePricePeriod, getPo, previewPoPrice, revisePo, savePo, submitPo, usePoAccess } from 'api/fuel-management';
+import {
+  deletePoAttachment,
+  errorMessage,
+  fetchAddressOptions,
+  fetchPoAttachmentBlob,
+  fetchSupplierOptions,
+  fieldErrors,
+  getActivePricePeriod,
+  getPo,
+  listPoAttachments,
+  previewPoPrice,
+  revisePo,
+  savePo,
+  submitPo,
+  uploadPoAttachment,
+  usePoAccess
+} from 'api/fuel-management';
+import { AttachButton, AttachmentChips, openAttachment } from './PoAttachments';
+import { addPickedFiles, normalizeAttachmentList, runUploadQueue, savedToItem, uploadable } from './attachments';
 import {
   EMPTY_PO_FORM,
   formatMoney2,
@@ -101,9 +119,18 @@ export default function PurchaseOrderForm({ id }) {
   const [previewError, setPreviewError] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [atts, setAtts] = useState([]); // FUEL-003: lampiran (lokal belum terunggah + tersimpan)
+  const [serverCanManage, setServerCanManage] = useState(true);
+  const [attError, setAttError] = useState('');
+  const [postSave, setPostSave] = useState(null); // { id } bila PO sudah tersimpan tetapi ada lampiran gagal unggah
   const autoFill = useRef(true); // isi harga dari periode hanya saat supplier/tanggal berubah (bukan saat memuat PO)
 
   const isRevise = !!id && String(po?.status || '').toUpperCase() === 'DISETUJUI';
+  // Buat PO & Revisi: unggah/hapus ditunda sampai PO/revisi tersimpan (server baru mengizinkan setelah itu).
+  const deferred = !id || isRevise;
+  const attReadOnly = !!id && !isRevise && !serverCanManage;
+  const attPoId = postSave?.id || id;
+  const updateAtt = useCallback((key, patch) => setAtts((a) => a.map((it) => (it.key === key ? { ...it, ...patch } : it))), []);
   const set = (name, value) => {
     setValues((v) => ({ ...v, [name]: value }));
     setErrors((e) => {
@@ -152,6 +179,60 @@ export default function PurchaseOrderForm({ id }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Lampiran tersimpan (Edit/Revisi).
+  useEffect(() => {
+    if (!id) return undefined;
+    let cancelled = false;
+    listPoAttachments(id)
+      .then((res) => {
+        if (cancelled) return;
+        const n = normalizeAttachmentList(res);
+        setAtts((cur) => [...n.active.map(savedToItem), ...cur.filter((it) => it.source === 'local')]);
+        setServerCanManage(n.canManage);
+        setAttError('');
+      })
+      .catch((err) => !cancelled && setAttError(errorMessage(err, 'Gagal memuat lampiran')));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const uploadItems = useCallback(
+    (poId, list) => runUploadQueue(list, (it) => uploadPoAttachment(poId, it.file, (p) => updateAtt(it.key, { progress: p })), updateAtt, (e) => errorMessage(e, 'Gagal mengunggah')),
+    [updateAtt]
+  );
+
+  const onPickFiles = async (files) => {
+    const next = addPickedFiles(atts, files);
+    setAtts(next);
+    if (deferred || !id) return;
+    await uploadItems(id, uploadable(next.slice(atts.length)));
+  };
+
+  const onRemoveAtt = async (item) => {
+    if (item.source === 'local') {
+      setAtts((a) => a.filter((x) => x.key !== item.key));
+      return;
+    }
+    if (deferred) {
+      updateAtt(item.key, { removed: true }); // dihapus di server saat revisi diajukan
+      return;
+    }
+    try {
+      await deletePoAttachment(id, item.id);
+      setAtts((a) => a.filter((x) => x.key !== item.key));
+    } catch (err) {
+      notify('error', errorMessage(err, 'Gagal menghapus lampiran'));
+    }
+  };
+
+  const onRetryAtt = async (item) => {
+    if (!attPoId) return;
+    await uploadItems(attPoId, [item]);
+  };
+
+  const onOpenAtt = (item) => openAttachment(item, attPoId, fetchPoAttachmentBlob, (m) => notify('error', m));
 
   const pemasokId = values.pemasok?.pemasok_id ?? values.pemasok?.id;
 
@@ -230,10 +311,42 @@ export default function PurchaseOrderForm({ id }) {
     try {
       let savedId = id;
       if (isRevise) {
-        await revisePo(id, toPoPayload(values, { revise: true }));
+        // N-1: bila revisi sudah tersimpan (postSave), jangan revisi/hapus ulang — cukup coba unggah lagi.
+        if (!postSave) {
+          await revisePo(id, toPoPayload(values, { revise: true }));
+          for (const it of atts.filter((x) => x.removed && x.source === 'saved')) {
+            try {
+              await deletePoAttachment(id, it.id);
+              setAtts((a) => a.filter((x) => x.key !== it.key));
+            } catch (err) {
+              notify('warning', `Lampiran ${it.name} gagal dihapus: ${errorMessage(err, 'Gagal menghapus lampiran')}`);
+            }
+          }
+        }
+        const list = uploadable(atts);
+        if (list.length) {
+          const r = await uploadItems(id, list);
+          if (r.failed) {
+            setPostSave({ id });
+            notify('warning', 'Revisi diajukan, tetapi ada lampiran yang gagal diunggah. Klik "Coba lagi" pada lampiran merah.');
+            return;
+          }
+        }
       } else {
-        const res = await savePo(id, toPoPayload(values));
-        savedId = id || res?.rows?.id || res?.rows?.po?.id || res?.id;
+        // N-1: bila draft sudah tersimpan (postSave), perbarui draft yang sama — tidak membuat PO ganda.
+        const existingId = postSave?.id || id;
+        const res = await savePo(existingId, toPoPayload(values));
+        savedId = existingId || res?.rows?.id || res?.rows?.po?.id || res?.id;
+        // Lampiran diunggah SETELAH PO tersimpan dan SEBELUM diajukan (setelah diajukan lampiran read-only).
+        const list = uploadable(atts);
+        if (savedId && list.length) {
+          const r = await uploadItems(savedId, list);
+          if (r.failed) {
+            setPostSave({ id: savedId });
+            notify('warning', `Draft tersimpan, tetapi ${r.failed} lampiran gagal diunggah. Hapus atau "Coba lagi" lampiran merah, lalu klik tombol simpan/ajukan lagi.`);
+            return;
+          }
+        }
         if (submit) {
           try {
             await submitPo(savedId);
@@ -392,8 +505,30 @@ export default function PurchaseOrderForm({ id }) {
                   )}
                 </Grid>
 
-                <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 2 }}>
-                  <Button onClick={() => router.push(id ? `${LIST_PATH}/${id}` : LIST_PATH)} disabled={saving}>
+                {attError && (
+                  <Alert severity="warning" sx={{ mt: 2 }}>
+                    {attError}
+                  </Alert>
+                )}
+                {postSave && (
+                  <Alert
+                    severity="warning"
+                    sx={{ mt: 2 }}
+                    action={
+                      <Button color="inherit" size="small" onClick={() => router.push(`${LIST_PATH}/${postSave.id}`)}>
+                        Buka detail PO
+                      </Button>
+                    }
+                  >
+                    PO sudah tersimpan. Ada lampiran yang gagal diunggah — hapus atau coba lagi lampiran merah, lalu klik Simpan/Ajukan lagi (tidak membuat PO baru), atau buka detail PO.
+                  </Alert>
+                )}
+                <AttachmentChips items={atts} readOnly={attReadOnly} onOpen={onOpenAtt} onRemove={onRemoveAtt} onRetry={onRetryAtt} />
+
+                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 2 }}>
+                  {!attReadOnly && <AttachButton disabled={saving} onPick={onPickFiles} />}
+                  <Box sx={{ flexGrow: 1 }} />
+                  <Button onClick={() => router.push(attPoId ? `${LIST_PATH}/${attPoId}` : LIST_PATH)} disabled={saving}>
                     Batal
                   </Button>
                   {!isRevise && (
