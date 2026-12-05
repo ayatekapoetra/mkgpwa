@@ -104,8 +104,11 @@ export function AttachmentChips({ items, readOnly, onOpen, onRemove, onRetry }) 
   );
 }
 
-export function AttachButton({ disabled, onPick }) {
+// camera=true (FUEL-005 AC-11): tambah tombol "Kamera" (input accept=image/* capture=environment) di samping pilih file; hanya HP yang membuka kamera.
+export function AttachButton({ disabled, onPick, camera = false, fullWidthXs = false }) {
   const ref = useRef(null);
+  const camRef = useRef(null);
+  const btnSx = fullWidthXs ? { width: { xs: 1, sm: 'auto' }, minHeight: { xs: 44, md: 'auto' } } : undefined;
   return (
     <>
       <input
@@ -121,9 +124,29 @@ export function AttachButton({ disabled, onPick }) {
           if (files.length) onPick(files);
         }}
       />
-      <Button variant="outlined" disabled={disabled} onClick={() => ref.current?.click()}>
+      {camera && (
+        <input
+          ref={camRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          data-testid="po-att-camera"
+          onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = '';
+            if (files.length) onPick(files);
+          }}
+        />
+      )}
+      <Button variant="outlined" disabled={disabled} onClick={() => ref.current?.click()} sx={btnSx}>
         + Lampiran
       </Button>
+      {camera && (
+        <Button variant="outlined" disabled={disabled} onClick={() => camRef.current?.click()} sx={btnSx} aria-label="Ambil foto dengan kamera">
+          Kamera
+        </Button>
+      )}
     </>
   );
 }

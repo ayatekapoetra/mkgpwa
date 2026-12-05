@@ -66,7 +66,7 @@ const DOT = { grey: 'grey.500', info: 'info.main', success: 'success.main', erro
 function Row({ label, children, color }) {
   return (
     <Stack direction="row" spacing={2} sx={{ py: 0.6 }}>
-      <Typography variant="body2" color="text.secondary" sx={{ width: 170, flexShrink: 0 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ width: { xs: 120, sm: 170 }, flexShrink: 0 }}>
         {label}
       </Typography>
       <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere', color }}>
@@ -195,7 +195,7 @@ export default function ReceiptDetail() {
       )}
       {r && (
         <Stack spacing={2}>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} sx={{ '& .MuiButton-root': { minHeight: { xs: 44, md: 'auto' } } }}>
             <Typography variant="h4" component="h1">
               Penerimaan Solar {r.nomor}
             </Typography>
@@ -303,7 +303,7 @@ export default function ReceiptDetail() {
                         {acts.reason}
                       </Alert>
                     )}
-                    <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 1.5 }}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end" sx={{ mt: 1.5, '& .MuiButton-root': { minHeight: { xs: 44, sm: 'auto' } } }}>
                       {acts.reject && (
                         <Button variant="outlined" color="error" disabled={!!busy} onClick={() => setRejectOpen(true)}>
                           Tolak
