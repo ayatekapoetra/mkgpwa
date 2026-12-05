@@ -418,5 +418,52 @@ export const fetchEquipmentByQr = async (code) => unwrap(await axiosServices.get
 // Saldo terkini per tangki (kartu saldo lengkap = T2b; di sini hanya info saldo di form). Gagal = tanpa info saldo.
 export const fetchStockBalances = async () => unwrap(await axiosServices.get('/fuel-management/stock'));
 
+// ---------------------------------------------------------------------------------------------
+// FUEL-005 T2b — Stok Solar (kontrak: BE FuelStockController T1a). Respons { diagnostic, rows }.
+// ---------------------------------------------------------------------------------------------
+export const STOCK_BASE = '/fuel-management/stock';
+export const useStockAccess = () => useAccessOf(STOCK_BASE);
+export const useStockBalances = () => useListOf(STOCK_BASE, {});
+export const useStockOpenings = () => useListOf(`${STOCK_BASE}/opening`, {});
+export const useStockCard = (params) => {
+  const enabled = !!params?.tank_id;
+  const query = toQuery(params);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(enabled ? `${STOCK_BASE}/card${query}` : null, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+export const saveStockOpening = async (exists, values) =>
+  unwrap(await axiosServices({ url: `${STOCK_BASE}/opening`, method: exists ? 'PUT' : 'POST', data: values, ...json }));
+
+const blobError = async (err) => {
+  if (err?.response?.data instanceof Blob) {
+    try {
+      err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+    } catch {
+      /* pakai pesan bawaan */
+    }
+  }
+  return err;
+};
+
+// Unduh Excel kartu stok dari BE (format=xlsx). Kembalian { blob, filename }.
+export const downloadStockCardXlsx = async ({ tank_id, dari, sampai }, filename) => {
+  try {
+    const res = await axiosServices.get(`${STOCK_BASE}/card${toQuery({ tank_id, dari, sampai, format: 'xlsx' })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
+
+// Label QR unit (PDF, 8 label per A4) dari BE.
+export const downloadEquipmentLabelsPdf = async (ids, filename) => {
+  try {
+    const res = await axiosServices.get(`${EQUIPMENT_BASE}/qr-labels.pdf${toQuery({ ids })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
+
 // Mitra Transfer aktif untuk pilihan di form Transfer.
 export const fetchPartnerOptions = async () => normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/transfer-partners${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
