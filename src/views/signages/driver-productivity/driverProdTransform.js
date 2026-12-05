@@ -3,7 +3,7 @@
 
 export const SLIDE_INTERVAL_SECONDS = 15;
 export const MAX_BARS_PER_PAGE = 25;
-export const MATERIAL_COLORS = { limonite: '#38bdf8', saprolite: '#fb8c00', ob: '#a56cf0' };
+export const MATERIAL_COLORS = { limonite: '#38bdf8', saprolite: '#fb8c00', ore: '#fb8c00', ob: '#a56cf0' };
 export const HOUR_COLORS = { ritase: '#22c55e', standby: '#facc15', unknown: '#7f93a8' };
 
 const num = (v) => {
@@ -66,10 +66,12 @@ function normalizeDaily(d) {
     hoursUnknown: num(d.hours_unknown),
     limonite: num(d.rit_limonite),
     saprolite: num(d.rit_saprolite),
+    ore: 0,
     ob: num(d.rit_ob),
     ritTotal: 0,
     days: null
   };
+  row.ore = row.limonite + row.saprolite;
   row.ritTotal = d.rit_total !== undefined && d.rit_total !== null ? num(d.rit_total) : row.limonite + row.saprolite + row.ob;
   return row;
 }
@@ -92,10 +94,12 @@ function normalizeMtd(d) {
     hoursUnknown: num(d.hours_unknown),
     limonite: num(d.rit_limonite),
     saprolite: num(d.rit_saprolite),
+    ore: 0,
     ob: num(d.rit_ob),
     ritTotal: 0,
     days: num(d.hari_kerja)
   };
+  row.ore = row.limonite + row.saprolite;
   row.ritTotal = d.rit_total !== undefined && d.rit_total !== null ? num(d.rit_total) : row.limonite + row.saprolite + row.ob;
   return row;
 }
@@ -200,8 +204,7 @@ export function buildChartModel(rows) {
   return {
     bars,
     lines: [
-      { key: 'limonite', name: 'Ritase Limonite (sumbu kanan)', color: MATERIAL_COLORS.limonite, values: series('limonite') },
-      { key: 'saprolite', name: 'Ritase Saprolite (sumbu kanan)', color: MATERIAL_COLORS.saprolite, values: series('saprolite') },
+      { key: 'ore', name: 'Ritase Ore (sumbu kanan)', color: MATERIAL_COLORS.ore, values: series('ore') },
       { key: 'ob', name: 'Ritase OB (sumbu kanan)', color: MATERIAL_COLORS.ob, values: series('ob') }
     ]
   };
@@ -222,7 +225,7 @@ export function tooltipLines(row) {
   lines.push(['Jam ritase', `${fmtNum(row.hoursRitase, 1)} j`]);
   lines.push(['Jam standby', `${fmtNum(row.hoursStandby, 1)} j`]);
   lines.push(['Jam unknown', `${fmtNum(row.hoursUnknown, 1)} j`]);
-  lines.push(['Ritase', `Limonite ${fmtNum(row.limonite)} · Saprolite ${fmtNum(row.saprolite)} · OB ${fmtNum(row.ob)} (total ${fmtNum(row.ritTotal)})`]);
+  lines.push(['Ritase', `Ore ${fmtNum(row.ore)} (Limonite ${fmtNum(row.limonite)} · Saprolite ${fmtNum(row.saprolite)}) · OB ${fmtNum(row.ob)} (total ${fmtNum(row.ritTotal)})`]);
   return lines;
 }
 
