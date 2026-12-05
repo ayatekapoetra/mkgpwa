@@ -141,13 +141,13 @@ export default function ReceiptListScreen() {
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>PO</TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap', minWidth: 160 }}>Supplier</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      Jumlah order (L)
+                      Order (L)
                     </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }} title="Belum tiba / dalam perjalanan">
                       Sisa (L)
                     </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      Total masuk (L)
+                      Masuk (L)
                     </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       Selisih
@@ -193,7 +193,7 @@ export default function ReceiptListScreen() {
                         <TableCell align="right">{formatNumber(row.sisa_berjalan, 2, 2)}</TableCell>
                         <TableCell align="right">{formatNumber(row.total_masuk, 2, 2)}</TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: selisihColor(row.selisih_liter, row.selisih_pct), fontWeight: 600 }}>
-                          {formatSelisih(row.selisih_liter, row.selisih_pct)}
+                          {formatSelisih(row.selisih_liter)}
                         </TableCell>
                         <TableCell>
                           <Chip size="small" color={chip.color} label={chip.label} variant="light" />

@@ -74,7 +74,7 @@ test('daftar Penerimaan: Jumlah order (L) dari po_qty_liter, 2 desimal; kosong -
   assert.equal(u.formatNumber(u.normalizeReceipt(RECEIPT_ROW).po_qty_liter, 2, 2), '-');
   const src = fs.readFileSync(path.join(root, R, 'index.js'), 'utf8');
   for (const h of ['>Nomor<', '>Tanggal<', 'Transportir / Plat', '>Tangki<']) assert.ok(!src.includes(h), h);
-  assert.ok(src.indexOf('Jumlah order (L)') < src.indexOf('Total masuk (L)'));
+  assert.ok(src.indexOf('Order (L)') < src.indexOf('Masuk (L)'));
   assert.match(src, /colSpan = 8;/);
 });
 
@@ -88,7 +88,7 @@ test('daftar Penerimaan: Sisa (L) setelah Jumlah order, sebelum Total masuk; sis
   assert.equal(f(undefined), '-');
   const src = fs.readFileSync(path.join(root, R, 'index.js'), 'utf8');
   const i = (t) => src.indexOf(t);
-  assert.ok(i('Jumlah order (L)') < i('Sisa (L)') && i('Sisa (L)') < i('Total masuk (L)'));
+  assert.ok(i('Order (L)') < i('Sisa (L)') && i('Sisa (L)') < i('Masuk (L)'));
   assert.ok(i('row.po_qty_liter') < i('row.sisa_berjalan') && i('row.sisa_berjalan') < i('row.total_masuk') && i('row.total_masuk') < i('row.selisih_liter'));
 });
 
