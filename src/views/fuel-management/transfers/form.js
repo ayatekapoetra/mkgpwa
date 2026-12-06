@@ -20,7 +20,7 @@ import { openNotification } from 'api/notification';
 import { errorMessage, fetchPartnerOptions, fetchStockBalances, fetchTankOptions, fieldErrors, saveTransfer, useTransferAccess, useTransferDetail } from 'api/fuel-management';
 import { tankBalance } from '../dispensing/utils';
 import SoundingLockBox from '../soundings/lock-box';
-import { lockAppliesTo, parseSondingLock } from '../soundings/utils';
+import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 import {
   EMPTY_TRANSFER_FORM,
   TRANSFER_LIST_PATH,
@@ -123,7 +123,7 @@ export default function TransferForm({ id }) {
   const warn = sourceStockWarning(values, tankBalance(values.from, balances));
   const canSave = editing ? !!access?.update : access ? !!access.insert : true;
 
-  const locked = lockAppliesTo(lock, [values.from?.id, values.to?.id]);
+  const locked = lockAppliesTo(lock, [values.from?.id, values.to?.id], values);
 
   const submit = async () => {
     const found = validateTransferForm(values, { reasonRequired: editing, alasan });
@@ -139,7 +139,7 @@ export default function TransferForm({ id }) {
       const sondingLock = parseSondingLock(err); // FUEL-007: 422 SONDING_BELUM
       if (sondingLock) {
         const t = [values.from, values.to].find((k) => String(k?.id) === String(sondingLock.tankId)) || values.from;
-        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? t?.id ?? null, kode: sondingLock.kode || t?.kode || '' });
+        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? t?.id ?? null, kode: sondingLock.kode || t?.kode || '', stamp: lockStamp(values) });
         return;
       }
       const fe = fieldErrors(err);

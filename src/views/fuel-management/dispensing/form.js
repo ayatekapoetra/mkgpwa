@@ -50,7 +50,7 @@ import {
   formatNumber
 } from './utils';
 import SoundingLockBox from '../soundings/lock-box';
-import { lockAppliesTo, parseSondingLock } from '../soundings/utils';
+import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 const bigInput = { sx: { '& .MuiInputBase-input': { fontSize: 18, py: 1.4 } } };
@@ -173,7 +173,7 @@ export default function DispensingForm({ id }) {
   const editing = !!id;
   const canSave = editing ? !!access?.update : access ? !!access.insert : true;
 
-  const locked = lockAppliesTo(lock, [values.tank?.id]);
+  const locked = lockAppliesTo(lock, [values.tank?.id], values);
 
   const submit = async () => {
     const found = validateDispensingForm(values, { reasonRequired: editing, alasan });
@@ -188,7 +188,7 @@ export default function DispensingForm({ id }) {
     } catch (err) {
       const sondingLock = parseSondingLock(err); // FUEL-007: 422 SONDING_BELUM
       if (sondingLock) {
-        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? values.tank?.id ?? null, kode: sondingLock.kode || values.tank?.kode || '' });
+        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? values.tank?.id ?? null, kode: sondingLock.kode || values.tank?.kode || '', stamp: lockStamp(values) });
         return;
       }
       const fe = fieldErrors(err);

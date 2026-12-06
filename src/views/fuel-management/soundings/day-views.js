@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -15,22 +15,49 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
-import { formatNumber, previewLiters, signedLiter, statusMeta } from './utils';
+import { previewSounding } from 'api/fuel-management';
+import { formatNumber, literFromInput, normalizePreview, signedLiter, statusMeta, toPreviewPayload } from './utils';
 
 const nowrap = { whiteSpace: 'nowrap' };
 const unitOf = (tank) => (tank.inputMode === 'liter' ? 'L' : 'cm');
 
-// Literal hasil hitung dari input (pratinjau); data tersimpan memakai nilai BE.
-const literText = (tank, input) => {
+// Liter dari input: tangki bertera dihitung BE (POST /soundings/preview, debounce); tanpa tera = angka input.
+// Hasil preview hanya dipakai bila masih untuk input yang sama (cegah balapan respons lama).
+function usePreview(tank, input) {
+  const [state, setState] = useState({ key: '', liter: null, error: '' });
+  const cm = tank && tank.inputMode === 'cm' && input !== undefined && input !== '' ? String(input) : '';
+  const key = cm ? `${tank.tankId}|${cm}` : '';
+  useEffect(() => {
+    if (!key) return undefined;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await previewSounding(toPreviewPayload(tank, cm));
+        if (!cancelled) setState({ key, liter: normalizePreview(res).liter, error: '' });
+      } catch (err) {
+        if (!cancelled) setState({ key, liter: null, error: err?.response?.data?.diagnostic?.errors?.tinggi_cm || err?.response?.data?.diagnostic?.message || 'Gagal menghitung liter' });
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return key && state.key === key ? state : null;
+}
+
+function LiterText({ tank, input }) {
+  const preview = usePreview(tank, input);
   if (input !== undefined && input !== '') {
-    const p = previewLiters(tank, input);
+    const p = literFromInput(tank, input, preview);
     if (p.ok) return `${formatNumber(p.liter, 2, 2)} L`;
-    return p.serverSide ? 'dihitung saat simpan' : '-';
+    return p.message || '-';
   }
   return tank.liter !== null ? `${formatNumber(tank.liter, 2, 2)} L` : '-';
-};
+}
 
-const canWrite = (tank, { canInsert, canUpdate, closable }) => closable && (tank.soundingId ? canUpdate && tank.editable : canInsert);
+const canWrite = (tank, { canInsert, canUpdate, closable }) => tank.berlaku && closable && (tank.soundingId ? canUpdate && tank.editable : canInsert);
 
 function StatusChip({ tank }) {
   const m = statusMeta(tank.status);
@@ -117,7 +144,7 @@ export function SoundingTable(props) {
                     '-'
                   )}
                 </TableCell>
-                <TableCell align="right">{literText(t, showInput ? inputs[key] : undefined)}</TableCell>
+                <TableCell align="right"><LiterText tank={t} input={showInput ? inputs[key] : undefined} /></TableCell>
                 <TableCell align="right">{t.stokSistem !== null ? `${formatNumber(t.stokSistem, 2, 2)} L` : '-'}</TableCell>
                 <TableCell align="right" sx={{ color: t.status === 'SELISIH' ? 'error.main' : 'inherit', fontWeight: 600 }}>
                   {signedLiter(t.selisih)}
@@ -195,7 +222,7 @@ export function SoundingCards(props) {
                   disabled={!!saving[key]}
                 />
                 <Typography variant="body2" color="text.secondary">
-                  Liter: {literText(t, inputs[key])}
+                  Liter: <LiterText tank={t} input={inputs[key]} />
                 </Typography>
                 <PhotoButton tank={t} photo={photos[key]} onPhoto={onPhoto} large />
                 <Button fullWidth size="large" variant="contained" onClick={() => onSave(t)} disabled={!!saving[key]} sx={{ py: 1.4, fontSize: 17 }}>
@@ -207,7 +234,7 @@ export function SoundingCards(props) {
               <Box sx={{ mt: 1 }}>
                 <Typography variant="body2">
                   {t.tinggiCm !== null ? `${formatNumber(t.tinggiCm, 2)} cm \u2192 ` : ''}
-                  {literText(t)}
+                  <LiterText tank={t} />
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   Sistem {t.stokSistem !== null ? `${formatNumber(t.stokSistem, 2, 2)} L` : '-'} \u00b7 Selisih {signedLiter(t.selisih)}

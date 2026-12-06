@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -24,7 +24,7 @@ import { saveBlob } from '../purchase-orders/download';
 import { RECAP_CARDS, addDays, formatDate, formatNumber, normalizeRecap, operationalDay, recapCell, recapFilename, signedLiter, statusMeta, validateRecapFilter } from './utils';
 import SoundingDetailDialog from './detail-dialog';
 
-const CELL_BG = { OK: 'success.lighter', SELISIH: 'error.lighter', BELUM: 'warning.lighter', TIDAK_WAJIB: 'action.hover' };
+const CELL_BG = { OK: 'success.lighter', SELISIH: 'error.lighter', BELUM: 'warning.lighter', TIDAK_WAJIB: 'action.hover', TIDAK_BERLAKU: 'action.hover' };
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 
 // Sub-tab Rekap (PRD §5): filter, 4 kartu, matriks hari x tangki, rincian per sel, Unduh Excel.
@@ -37,6 +37,11 @@ export default function RecapView() {
   const [downloading, setDownloading] = useState(false);
   const { raw, loading, error } = useSoundingRecap(applied);
   const recap = useMemo(() => normalizeRecap(raw), [raw]);
+  // Daftar pilihan tangki diambil dari respons tanpa filter tangki (BE hanya mengirim tangki terpilih bila tank_id diisi).
+  const [tankOptions, setTankOptions] = useState([]);
+  useEffect(() => {
+    if (raw && !applied.tank_id && recap.tanks.length) setTankOptions(recap.tanks);
+  }, [raw, recap, applied.tank_id]);
 
   const apply = () => {
     const found = validateRecapFilter(form);
@@ -69,7 +74,7 @@ export default function RecapView() {
         <Grid item xs={6} md={2}>
           <TextField select size="small" fullWidth label="Tangki" value={form.tank_id} onChange={(e) => setForm({ ...form, tank_id: e.target.value })}>
             <MenuItem value="">Semua</MenuItem>
-            {recap.tanks.map((t) => (
+            {(tankOptions.length ? tankOptions : recap.tanks).map((t) => (
               <MenuItem key={t.tankId} value={String(t.tankId)}>
                 {t.kode}
               </MenuItem>
@@ -147,7 +152,7 @@ export default function RecapView() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(d)}</TableCell>
                   {recap.tanks.map((t) => {
                     const c = recapCell(recap, d, t.tankId);
-                    const st = c ? c.status : 'TIDAK_WAJIB';
+                    const st = c ? c.status : 'TIDAK_BERLAKU';
                     return (
                       <TableCell
                         key={t.tankId}
@@ -156,7 +161,7 @@ export default function RecapView() {
                         onClick={c?.soundingId ? () => setDetailId(c.soundingId) : undefined}
                         sx={{ bgcolor: CELL_BG[st], cursor: c?.soundingId ? 'pointer' : 'default', fontWeight: 600 }}
                       >
-                        {c ? (c.selisih !== null ? signedLiter(c.selisih, 0) : statusMeta(c.status).label === 'BELUM SONDING' ? 'BELUM' : '-') : '-'}
+                        {c ? (c.selisih !== null ? signedLiter(c.selisih, 0) : c.status === 'BELUM' ? 'BELUM' : '-') : '-'}
                       </TableCell>
                     );
                   })}

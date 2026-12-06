@@ -18,8 +18,8 @@ import { useTheme } from '@mui/material/styles';
 
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
-import { errorMessage, fieldErrors, saveSounding, uploadSoundingAttachment, useSoundingAccess, useSoundingDay } from 'api/fuel-management';
-import { addDays, defaultSoundingDate, formatDate, normalizeSoundingDay, periodText, progressSummary, toSoundingPayload, validateReason, validateSoundingInput, canCloseDay } from './utils';
+import { errorMessage, saveSounding, uploadSoundingAttachment, useSoundingAccess, useSoundingDay } from 'api/fuel-management';
+import { addDays, defaultSoundingDate, formatDate, formatOpsDateTime, normalizeSoundingDay, periodText, progressSummary, soundingSaveError, toSoundingPayload, validateReason, validateSoundingInput } from './utils';
 import { SoundingTable, SoundingCards } from './day-views';
 import ReasonDialog from './reason-dialog';
 import SoundingDetailDialog from './detail-dialog';
@@ -38,7 +38,7 @@ function DayView({ access }) {
   const focusTank = searchParams.get('tank_id') || '';
   const { raw, loading, error, mutate } = useSoundingDay(dateOps);
   const day = useMemo(() => normalizeSoundingDay(raw), [raw]);
-  const summary = progressSummary(day, dateOps);
+  const summary = progressSummary(day);
   const [inputs, setInputs] = useState({});
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState({});
@@ -46,11 +46,13 @@ function DayView({ access }) {
   const [editTank, setEditTank] = useState(null);
   const [detailId, setDetailId] = useState(null);
   const [formError, setFormError] = useState('');
+  const [pendingUploads, setPendingUploads] = useState({}); // foto gagal unggah: { [tankId]: { id, file, kode } } -> coba lagi tanpa simpan ulang
   const busy = useRef(new Set());
 
-  const canInsert = access ? !!access.insert : true;
-  const canUpdate = access ? !!access.update : true;
-  const closable = canCloseDay(dateOps);
+  // Fail-closed: izin belum dimuat / gagal = tidak boleh menulis. Buka/tutup hari ditentukan BE (bisa_diisi).
+  const canInsert = !!access?.insert;
+  const canUpdate = !!access?.update;
+  const closable = day.canFill;
 
   const setDate = useCallback(
     (value) => {
@@ -85,11 +87,13 @@ function DayView({ access }) {
     try {
       const payload = toSoundingPayload(tank, input, dateOps, alasan !== undefined ? { alasan } : {});
       const res = await saveSounding(tank.soundingId, payload);
-      const newId = res?.rows?.id ?? res?.rows?.sounding_id ?? tank.soundingId;
+      const newId = res?.rows?.id ?? tank.soundingId;
       if (photos[key] && newId) {
         try {
           await uploadSoundingAttachment(newId, photos[key]);
         } catch (err) {
+          // Sonding sudah tersimpan: simpan foto untuk dicoba ulang (tanpa simpan ulang sonding -> tidak ada duplikat).
+          setPendingUploads((s) => ({ ...s, [key]: { id: newId, file: photos[key], kode: tank.kode } }));
           notify('warning', `Sonding ${tank.kode} tersimpan, tetapi foto gagal diunggah: ${errorMessage(err, 'unggah gagal')}`);
         }
       }
@@ -99,13 +103,33 @@ function DayView({ access }) {
       await mutate();
       return true;
     } catch (err) {
-      const fe = fieldErrors(err);
-      const msg = fe.tinggi_cm || fe.liter_sonding || fe.alasan || errorMessage(err, 'Gagal menyimpan sonding');
-      setErrors((s) => ({ ...s, [key]: msg }));
-      if (err?.response?.status === 409) setFormError(msg);
+      const e = soundingSaveError(err);
+      setErrors((s) => ({ ...s, [key]: e.message }));
+      if (e.refresh) {
+        setFormError(e.message);
+        mutate(); // 409: sudah ada / terkunci -> muat ulang dari server
+      }
       return false;
     } finally {
       busy.current.delete(key);
+      setSaving((s) => ({ ...s, [key]: false }));
+    }
+  };
+
+  const retryUpload = async (key) => {
+    const p = pendingUploads[key];
+    if (!p || busy.current.has(`up-${key}`)) return;
+    busy.current.add(`up-${key}`);
+    setSaving((s) => ({ ...s, [key]: true }));
+    try {
+      await uploadSoundingAttachment(p.id, p.file);
+      setPendingUploads((s) => ({ ...s, [key]: undefined }));
+      notify('success', `Foto sonding ${p.kode} terunggah.`);
+      await mutate();
+    } catch (err) {
+      notify('error', `Foto ${p.kode} masih gagal diunggah: ${errorMessage(err, 'unggah gagal')}`);
+    } finally {
+      busy.current.delete(`up-${key}`);
       setSaving((s) => ({ ...s, [key]: false }));
     }
   };
@@ -149,7 +173,12 @@ function DayView({ access }) {
       {loading && <LinearProgress sx={{ mb: 1 }} />}
       {error && !loading && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(error, 'Gagal memuat daftar sonding')}</Alert>}
       {formError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setFormError('')}>{formError}</Alert>}
-      {!closable && !loading && !error && <Alert severity="info" sx={{ mb: 2 }}>Hari operasional {formatDate(dateOps)} belum berakhir. Sonding tutup bisa diisi mulai {formatDate(addDays(dateOps, 1))} pukul 06.00 WITA.</Alert>}
+      {Object.entries(pendingUploads).filter(([, p]) => p).map(([key, p]) => (
+        <Alert key={key} severity="warning" sx={{ mb: 2 }} data-testid={`sounding-upload-retry-${key}`} action={<Stack direction="row" spacing={1}><Button color="inherit" size="small" disabled={!!saving[key]} onClick={() => retryUpload(key)}>Coba unggah lagi</Button><Button color="inherit" size="small" disabled={!!saving[key]} onClick={() => setPendingUploads((s) => ({ ...s, [key]: undefined }))}>Lewati</Button></Stack>}>
+          Sonding {p.kode} sudah tersimpan, tetapi foto belum terunggah.
+        </Alert>
+      ))}
+      {!closable && !loading && !error && day.dateOps && <Alert severity="info" sx={{ mb: 2 }}>Sonding tutup {formatDate(dateOps)} belum bisa diisi{day.fillFrom ? ` — baru bisa mulai ${formatOpsDateTime(day.fillFrom)} WITA` : ''}.</Alert>}
       {!loading && !error && !day.tanks.length && <Alert severity="info">Belum ada tangki aktif.</Alert>}
 
       {wide ? <SoundingTable {...shared} /> : <SoundingCards {...shared} />}
@@ -179,7 +208,7 @@ function SoundingContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const view = searchParams.get('view') === 'rekap' ? 'rekap' : 'sonding';
-  const { access, accessLoading } = useSoundingAccess();
+  const { access, accessLoading, accessError } = useSoundingAccess();
 
   const changeView = (_e, value) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -200,8 +229,10 @@ function SoundingContent() {
         </Tabs>
       </Box>
       <Box sx={{ p: { xs: 2, md: 3 }, pr: { xs: 2, md: `${FAB_SAFE_PX}px` } }}>
-        {!accessLoading && access && !access.read ? (
-          <Alert severity="warning">Anda tidak memiliki izin melihat Sonding Tutup.</Alert>
+        {accessLoading || !access ? (
+          <LinearProgress />
+        ) : !access.read ? (
+          <Alert severity="warning">{accessError ? 'Akses Sonding Tutup ditolak atau tidak dapat diperiksa.' : 'Anda tidak memiliki izin melihat Sonding Tutup.'}</Alert>
         ) : view === 'rekap' ? (
           <RecapView />
         ) : (

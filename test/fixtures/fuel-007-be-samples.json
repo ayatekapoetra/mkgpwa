@@ -1,0 +1,1170 @@
+{
+  "GET /fuel-management/soundings/access": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true,
+      "can_remove": true
+    }
+  },
+  "GET /fuel-management/settings/sounding (awal)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "toleransi_persen": 0.5,
+      "wajib_mulai": null,
+      "riwayat": []
+    }
+  },
+  "PUT /fuel-management/settings/sounding": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "toleransi_persen": 0.5,
+      "wajib_mulai": "2026-12-02",
+      "riwayat": [
+        {
+          "id": 11,
+          "nilai_lama": {
+            "wajib_mulai": null,
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 0.5
+          },
+          "alasan": "QA FUEL-007 go-live uji",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:28.000Z"
+        }
+      ]
+    }
+  },
+  "POST /fuel-management/soundings (hari belum berakhir 422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Sonding tutup 2026-12-06 baru bisa diisi mulai 2026-12-07 06:00 WITA",
+      "errors": {
+        "date_ops": "Baru bisa diisi mulai 2026-12-07 06:00 WITA"
+      }
+    },
+    "rows": null
+  },
+  "POST /fuel-management/dispensing (422 SONDING_BELUM)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tangki T02 terkunci: sonding tutup hari operasional 2026-12-02 belum diisi",
+      "errors": {
+        "code": "SONDING_BELUM",
+        "tank_id": "Sonding T02 2026-12-02 belum diisi"
+      }
+    },
+    "rows": {
+      "code": "SONDING_BELUM",
+      "tank_id": 2,
+      "tank_kode": "T02",
+      "date_ops": "2026-12-02",
+      "tanggal_transaksi": "2026-12-03"
+    }
+  },
+  "POST /fuel-management/transfers (422 SONDING_BELUM)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tangki T02 terkunci: sonding tutup hari operasional 2026-12-02 belum diisi",
+      "errors": {
+        "code": "SONDING_BELUM",
+        "tank_id": "Sonding T02 2026-12-02 belum diisi"
+      }
+    },
+    "rows": {
+      "code": "SONDING_BELUM",
+      "tank_id": 2,
+      "tank_kode": "T02",
+      "date_ops": "2026-12-02",
+      "tanggal_transaksi": "2026-12-03"
+    }
+  },
+  "POST /fuel-management/soundings": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 4,
+      "tank_id": 2,
+      "date_ops": "2026-12-02",
+      "tinggi_cm": 98.5,
+      "liter_sonding": 8628.6,
+      "stok_sistem_saat_simpan": 8590,
+      "toleransi_liter_saat_simpan": 100,
+      "selisih_saat_simpan": 38.6,
+      "catatan": "QA FUEL-007",
+      "diisi_oleh": 2439,
+      "diisi_oleh_nama": "QA E2E Staging",
+      "diubah_oleh": null,
+      "diubah_oleh_nama": null,
+      "created_at": "2026-12-06T04:37:28.000Z",
+      "updated_at": "2026-12-06T04:37:28.000Z",
+      "tank": {
+        "id": 2,
+        "kode": "T02",
+        "nama": "Tangki T02 (QA FUEL-001)",
+        "metode": "LINEAR",
+        "kapasitas_liter": 20000,
+        "aktif": 1
+      },
+      "periode": {
+        "dari": "2026-12-02 07:00",
+        "sampai": "2026-12-03 06:59"
+      },
+      "stok_sistem": 8590,
+      "toleransi_liter": 100,
+      "toleransi_persen": 0.5,
+      "selisih": 38.6,
+      "status": "OK",
+      "stok_berubah_sejak_simpan": 0,
+      "bisa_ubah": true,
+      "transaksi_hari_berikutnya": [],
+      "jumlah_lampiran": 0,
+      "transaksi": [
+        {
+          "id": 274,
+          "tanggal": "2026-12-02",
+          "jam": "07:30",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0029",
+          "masuk": 0,
+          "keluar": 50,
+          "saldo": 8650,
+          "keterangan": "Solar keluar SK-2612-0029"
+        },
+        {
+          "id": 277,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 0,
+          "keluar": 100,
+          "saldo": 8550,
+          "keterangan": "Solar keluar SK-2612-0032"
+        },
+        {
+          "id": 278,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "KOREKSI",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 100,
+          "keluar": 0,
+          "saldo": 8650,
+          "keterangan": "Pembalik: QA FUEL-007 ubah jumlah"
+        },
+        {
+          "id": 279,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 0,
+          "keluar": 60,
+          "saldo": 8590,
+          "keterangan": "Solar keluar SK-2612-0032"
+        }
+      ],
+      "riwayat": [
+        {
+          "id": 12,
+          "aksi": "CREATE",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "catatan": "QA FUEL-007",
+            "tinggi_cm": 98.5,
+            "stok_sistem": 8590,
+            "liter_sonding": 8628.6,
+            "toleransi_liter": 100
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:28.000Z"
+        }
+      ]
+    }
+  },
+  "POST /fuel-management/soundings (409 sudah ada)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Sonding tutup T02 2026-12-02 sudah ada; gunakan ubah (PUT)",
+      "errors": {}
+    },
+    "rows": null
+  },
+  "GET /fuel-management/soundings?date_ops=2026-12-02": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "date_ops": "2026-12-02",
+      "periode": {
+        "dari": "2026-12-02 07:00",
+        "sampai": "2026-12-03 06:59"
+      },
+      "bisa_diisi_mulai": "2026-12-03 06:00",
+      "bisa_diisi": true,
+      "sekarang_wita": "2026-12-06 12:37",
+      "pengaturan": {
+        "toleransi_persen": 0.5,
+        "wajib_mulai": "2026-12-02"
+      },
+      "wajib": true,
+      "ringkasan": {
+        "total_tangki": 6,
+        "sudah": 2,
+        "belum": 4,
+        "transaksi_terkunci_tanggal": "2026-12-03",
+        "ok": 1,
+        "selisih": 1
+      },
+      "tanks": [
+        {
+          "tank_id": 3,
+          "kode": "FT01",
+          "nama": "Fuel Truck FT01 (QA FUEL-001)",
+          "metode": "TABEL",
+          "kapasitas_liter": 5000,
+          "input_via": "CM",
+          "batas_cm": 102.5,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 2157.75,
+          "toleransi_liter": 25,
+          "sounding": null,
+          "jumlah_lampiran": 0,
+          "liter_sonding": null,
+          "selisih": null,
+          "status": "BELUM",
+          "bisa_ubah": false,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 4,
+          "kode": "FT02",
+          "nama": "Fuel Truck FT02 (QA FUEL-001)",
+          "metode": "TABEL",
+          "kapasitas_liter": 5000,
+          "input_via": "CM",
+          "batas_cm": 102.5,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 300,
+          "toleransi_liter": 25,
+          "sounding": null,
+          "jumlah_lampiran": 0,
+          "liter_sonding": null,
+          "selisih": null,
+          "status": "BELUM",
+          "bisa_ubah": false,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 5,
+          "kode": "FT03",
+          "nama": "Fuel Truck FT03 (QA FUEL-001)",
+          "metode": "TABEL",
+          "kapasitas_liter": 5000,
+          "input_via": "CM",
+          "batas_cm": 102.5,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 3500,
+          "toleransi_liter": 25,
+          "sounding": {
+            "id": 5,
+            "tank_id": 5,
+            "date_ops": "2026-12-02",
+            "tinggi_cm": 5,
+            "liter_sonding": 150,
+            "stok_sistem_saat_simpan": 3500,
+            "toleransi_liter_saat_simpan": 25,
+            "selisih_saat_simpan": -3350,
+            "catatan": null,
+            "diisi_oleh": 2439,
+            "diisi_oleh_nama": "QA E2E Staging",
+            "diubah_oleh": null,
+            "diubah_oleh_nama": null,
+            "created_at": "2026-12-06T04:37:28.000Z",
+            "updated_at": "2026-12-06T04:37:28.000Z"
+          },
+          "jumlah_lampiran": 0,
+          "liter_sonding": 150,
+          "selisih": -3350,
+          "status": "SELISIH",
+          "bisa_ubah": true,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 6,
+          "kode": "FT04",
+          "nama": "Fuel Truck FT04 (QA FUEL-001)",
+          "metode": "TABEL",
+          "kapasitas_liter": 5000,
+          "input_via": "CM",
+          "batas_cm": 102.5,
+          "tgl_saldo_awal": null,
+          "berlaku": false,
+          "stok_sistem": 0,
+          "toleransi_liter": 25,
+          "sounding": null,
+          "jumlah_lampiran": 0,
+          "liter_sonding": null,
+          "selisih": null,
+          "status": null,
+          "bisa_ubah": false,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 1,
+          "kode": "T01",
+          "nama": "Tangki T01 (QA FUEL-001)",
+          "metode": "LINEAR",
+          "kapasitas_liter": 20000,
+          "input_via": "CM",
+          "batas_cm": 230.59,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 8656.76,
+          "toleransi_liter": 100,
+          "sounding": null,
+          "jumlah_lampiran": 0,
+          "liter_sonding": null,
+          "selisih": null,
+          "status": "BELUM",
+          "bisa_ubah": false,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 2,
+          "kode": "T02",
+          "nama": "Tangki T02 (QA FUEL-001)",
+          "metode": "LINEAR",
+          "kapasitas_liter": 20000,
+          "input_via": "CM",
+          "batas_cm": 230.59,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 8590,
+          "toleransi_liter": 100,
+          "sounding": {
+            "id": 4,
+            "tank_id": 2,
+            "date_ops": "2026-12-02",
+            "tinggi_cm": 98.5,
+            "liter_sonding": 8628.6,
+            "stok_sistem_saat_simpan": 8590,
+            "toleransi_liter_saat_simpan": 100,
+            "selisih_saat_simpan": 38.6,
+            "catatan": "QA FUEL-007",
+            "diisi_oleh": 2439,
+            "diisi_oleh_nama": "QA E2E Staging",
+            "diubah_oleh": null,
+            "diubah_oleh_nama": null,
+            "created_at": "2026-12-06T04:37:28.000Z",
+            "updated_at": "2026-12-06T04:37:28.000Z"
+          },
+          "jumlah_lampiran": 0,
+          "liter_sonding": 8628.6,
+          "selisih": 38.6,
+          "status": "OK",
+          "bisa_ubah": true,
+          "alasan_tidak_bisa_ubah": null
+        },
+        {
+          "tank_id": 7,
+          "kode": "TDN01",
+          "nama": "Tandon 01 (QA FUEL-001)",
+          "metode": "LINEAR",
+          "kapasitas_liter": 5000,
+          "input_via": "CM",
+          "batas_cm": 103.48,
+          "tgl_saldo_awal": "2026-12-01",
+          "berlaku": true,
+          "stok_sistem": 901,
+          "toleransi_liter": 25,
+          "sounding": null,
+          "jumlah_lampiran": 0,
+          "liter_sonding": null,
+          "selisih": null,
+          "status": "BELUM",
+          "bisa_ubah": false,
+          "alasan_tidak_bisa_ubah": null
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/soundings/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 6,
+      "tank_id": 5,
+      "date_ops": "2026-12-03",
+      "tinggi_cm": 6,
+      "liter_sonding": 180,
+      "stok_sistem_saat_simpan": 3515,
+      "toleransi_liter_saat_simpan": 25,
+      "selisih_saat_simpan": -3335,
+      "catatan": "QA FUEL-007 hari 3",
+      "diisi_oleh": 2439,
+      "diisi_oleh_nama": "QA E2E Staging",
+      "diubah_oleh": 2439,
+      "diubah_oleh_nama": "QA E2E Staging",
+      "created_at": "2026-12-06T04:37:29.000Z",
+      "updated_at": "2026-12-06T04:37:29.000Z",
+      "tank": {
+        "id": 5,
+        "kode": "FT03",
+        "nama": "Fuel Truck FT03 (QA FUEL-001)",
+        "metode": "TABEL",
+        "kapasitas_liter": 5000,
+        "aktif": 1
+      },
+      "periode": {
+        "dari": "2026-12-03 07:00",
+        "sampai": "2026-12-04 06:59"
+      },
+      "stok_sistem": 3515,
+      "toleransi_liter": 25,
+      "toleransi_persen": 0.5,
+      "selisih": -3335,
+      "status": "SELISIH",
+      "stok_berubah_sejak_simpan": 0,
+      "bisa_ubah": true,
+      "transaksi_hari_berikutnya": [],
+      "jumlah_lampiran": 0,
+      "transaksi": [
+        {
+          "id": 282,
+          "tanggal": "2026-12-03",
+          "jam": "09:00",
+          "sumber": "TRANSFER_MASUK",
+          "ref_nomor": "TRF-2612-0011",
+          "masuk": 10,
+          "keluar": 0,
+          "saldo": 3510,
+          "keterangan": "Transfer TRF-2612-0011 masuk"
+        },
+        {
+          "id": 284,
+          "tanggal": "2026-12-04",
+          "jam": "06:00",
+          "sumber": "TRANSFER_MASUK",
+          "ref_nomor": "TRF-2612-0012",
+          "masuk": 5,
+          "keluar": 0,
+          "saldo": 3515,
+          "keterangan": "Transfer TRF-2612-0012 masuk"
+        }
+      ],
+      "riwayat": [
+        {
+          "id": 14,
+          "aksi": "CREATE",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "catatan": "QA FUEL-007 hari 3",
+            "tinggi_cm": 5,
+            "stok_sistem": 3515,
+            "liter_sonding": 150,
+            "toleransi_liter": 25
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:29.000Z"
+        },
+        {
+          "id": 15,
+          "aksi": "UPDATE",
+          "nilai_lama": {
+            "catatan": "QA FUEL-007 hari 3",
+            "tinggi_cm": 5,
+            "stok_sistem": 3515,
+            "liter_sonding": 150,
+            "toleransi_liter": 25
+          },
+          "nilai_baru": {
+            "catatan": "QA FUEL-007 hari 3",
+            "tinggi_cm": 6,
+            "stok_sistem": 3515,
+            "liter_sonding": 180,
+            "toleransi_liter": 25
+          },
+          "alasan": "QA FUEL-007 salah baca",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:29.000Z"
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/soundings/:id (409 terkunci)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Sonding T02 2026-12-02 terkunci: tangki sudah punya transaksi hari operasional 2026-12-03 (SK-2612-0033, TRF-2612-0011, TRF-2612-0012)",
+      "code": "SONDING_TERKUNCI",
+      "errors": {
+        "date_ops": "Terkunci"
+      }
+    },
+    "rows": {
+      "code": "SONDING_TERKUNCI",
+      "transaksi": [
+        "SK-2612-0033",
+        "TRF-2612-0011",
+        "TRF-2612-0012"
+      ]
+    }
+  },
+  "GET /fuel-management/soundings/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 4,
+      "tank_id": 2,
+      "date_ops": "2026-12-02",
+      "tinggi_cm": 98.5,
+      "liter_sonding": 8628.6,
+      "stok_sistem_saat_simpan": 8590,
+      "toleransi_liter_saat_simpan": 100,
+      "selisih_saat_simpan": 38.6,
+      "catatan": "QA FUEL-007",
+      "diisi_oleh": 2439,
+      "diisi_oleh_nama": "QA E2E Staging",
+      "diubah_oleh": null,
+      "diubah_oleh_nama": null,
+      "created_at": "2026-12-06T04:37:28.000Z",
+      "updated_at": "2026-12-06T04:37:28.000Z",
+      "tank": {
+        "id": 2,
+        "kode": "T02",
+        "nama": "Tangki T02 (QA FUEL-001)",
+        "metode": "LINEAR",
+        "kapasitas_liter": 20000,
+        "aktif": 1
+      },
+      "periode": {
+        "dari": "2026-12-02 07:00",
+        "sampai": "2026-12-03 06:59"
+      },
+      "stok_sistem": 8590,
+      "toleransi_liter": 100,
+      "toleransi_persen": 0.5,
+      "selisih": 38.6,
+      "status": "OK",
+      "stok_berubah_sejak_simpan": 0,
+      "bisa_ubah": false,
+      "transaksi_hari_berikutnya": [
+        "SK-2612-0033",
+        "TRF-2612-0011",
+        "TRF-2612-0012"
+      ],
+      "jumlah_lampiran": 0,
+      "transaksi": [
+        {
+          "id": 274,
+          "tanggal": "2026-12-02",
+          "jam": "07:30",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0029",
+          "masuk": 0,
+          "keluar": 50,
+          "saldo": 8650,
+          "keterangan": "Solar keluar SK-2612-0029"
+        },
+        {
+          "id": 277,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 0,
+          "keluar": 100,
+          "saldo": 8550,
+          "keterangan": "Solar keluar SK-2612-0032"
+        },
+        {
+          "id": 278,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "KOREKSI",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 100,
+          "keluar": 0,
+          "saldo": 8650,
+          "keterangan": "Pembalik: QA FUEL-007 ubah jumlah"
+        },
+        {
+          "id": 279,
+          "tanggal": "2026-12-02",
+          "jam": "08:00",
+          "sumber": "SOLAR_KELUAR",
+          "ref_nomor": "SK-2612-0032",
+          "masuk": 0,
+          "keluar": 60,
+          "saldo": 8590,
+          "keterangan": "Solar keluar SK-2612-0032"
+        }
+      ],
+      "riwayat": [
+        {
+          "id": 12,
+          "aksi": "CREATE",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "catatan": "QA FUEL-007",
+            "tinggi_cm": 98.5,
+            "stok_sistem": 8590,
+            "liter_sonding": 8628.6,
+            "toleransi_liter": 100
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:28.000Z"
+        }
+      ]
+    }
+  },
+  "POST /fuel-management/soundings/preview": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "tank_id": 2,
+      "tinggi_cm": 50,
+      "liter": 4380,
+      "via": "CM",
+      "kapasitas_liter": 20000,
+      "calc": {
+        "metode": "LINEAR",
+        "cm": 50,
+        "liter": 4380,
+        "kapasitas_liter": 20000
+      }
+    }
+  },
+  "GET /fuel-management/soundings/recap": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "dari": "2026-12-01",
+      "sampai": "2026-12-03",
+      "hari": [
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03"
+      ],
+      "status": null,
+      "tank_id": null,
+      "pengaturan": {
+        "toleransi_persen": 0.5,
+        "wajib_mulai": "2026-12-02"
+      },
+      "tanks": [
+        {
+          "id": 3,
+          "kode": "FT01",
+          "nama": "Fuel Truck FT01 (QA FUEL-001)",
+          "kapasitas_liter": 5000,
+          "toleransi_liter": 25
+        },
+        {
+          "id": 4,
+          "kode": "FT02",
+          "nama": "Fuel Truck FT02 (QA FUEL-001)",
+          "kapasitas_liter": 5000,
+          "toleransi_liter": 25
+        },
+        {
+          "id": 5,
+          "kode": "FT03",
+          "nama": "Fuel Truck FT03 (QA FUEL-001)",
+          "kapasitas_liter": 5000,
+          "toleransi_liter": 25
+        },
+        {
+          "id": 6,
+          "kode": "FT04",
+          "nama": "Fuel Truck FT04 (QA FUEL-001)",
+          "kapasitas_liter": 5000,
+          "toleransi_liter": 25
+        },
+        {
+          "id": 1,
+          "kode": "T01",
+          "nama": "Tangki T01 (QA FUEL-001)",
+          "kapasitas_liter": 20000,
+          "toleransi_liter": 100
+        },
+        {
+          "id": 2,
+          "kode": "T02",
+          "nama": "Tangki T02 (QA FUEL-001)",
+          "kapasitas_liter": 20000,
+          "toleransi_liter": 100
+        },
+        {
+          "id": 7,
+          "kode": "TDN01",
+          "nama": "Tandon 01 (QA FUEL-001)",
+          "kapasitas_liter": 5000,
+          "toleransi_liter": 25
+        }
+      ],
+      "ringkasan": {
+        "total_sel": 12,
+        "ok": 1,
+        "selisih": 2,
+        "belum": 9,
+        "total_selisih_abs": 6723.6
+      },
+      "cells": [
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 3,
+          "tank_kode": "FT01",
+          "sounding_id": null,
+          "stok_sistem": 2258,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 3,
+          "tank_kode": "FT01",
+          "sounding_id": null,
+          "stok_sistem": 2157.75,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 3,
+          "tank_kode": "FT01",
+          "sounding_id": null,
+          "stok_sistem": 2157.75,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 4,
+          "tank_kode": "FT02",
+          "sounding_id": null,
+          "stok_sistem": 300,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 4,
+          "tank_kode": "FT02",
+          "sounding_id": null,
+          "stok_sistem": 300,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 4,
+          "tank_kode": "FT02",
+          "sounding_id": null,
+          "stok_sistem": 300,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 5,
+          "tank_kode": "FT03",
+          "sounding_id": null,
+          "stok_sistem": 3500,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 5,
+          "tank_kode": "FT03",
+          "sounding_id": 5,
+          "stok_sistem": 3500,
+          "liter_sonding": 150,
+          "tinggi_cm": 5,
+          "selisih": -3350,
+          "toleransi_liter": 25,
+          "status": "SELISIH",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 5,
+          "tank_kode": "FT03",
+          "sounding_id": 6,
+          "stok_sistem": 3515,
+          "liter_sonding": 180,
+          "tinggi_cm": 6,
+          "selisih": -3335,
+          "toleransi_liter": 25,
+          "status": "SELISIH",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 6,
+          "tank_kode": "FT04",
+          "sounding_id": null,
+          "stok_sistem": 0,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": false
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 6,
+          "tank_kode": "FT04",
+          "sounding_id": null,
+          "stok_sistem": 0,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": false
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 6,
+          "tank_kode": "FT04",
+          "sounding_id": null,
+          "stok_sistem": 0,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": false
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 1,
+          "tank_kode": "T01",
+          "sounding_id": null,
+          "stok_sistem": 4004.8,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 1,
+          "tank_kode": "T01",
+          "sounding_id": null,
+          "stok_sistem": 8656.76,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 1,
+          "tank_kode": "T01",
+          "sounding_id": null,
+          "stok_sistem": 9607.76,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 2,
+          "tank_kode": "T02",
+          "sounding_id": null,
+          "stok_sistem": 8700,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 2,
+          "tank_kode": "T02",
+          "sounding_id": 4,
+          "stok_sistem": 8590,
+          "liter_sonding": 8628.6,
+          "tinggi_cm": 98.5,
+          "selisih": 38.6,
+          "toleransi_liter": 100,
+          "status": "OK",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 2,
+          "tank_kode": "T02",
+          "sounding_id": null,
+          "stok_sistem": 8545,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-01",
+          "tank_id": 7,
+          "tank_kode": "TDN01",
+          "sounding_id": null,
+          "stok_sistem": 951,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": null,
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-02",
+          "tank_id": 7,
+          "tank_kode": "TDN01",
+          "sounding_id": null,
+          "stok_sistem": 901,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        },
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 7,
+          "tank_kode": "TDN01",
+          "sounding_id": null,
+          "stok_sistem": 931,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 25,
+          "status": "BELUM",
+          "berlaku": true
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/soundings/recap?status=BELUM&tank_id=": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "dari": "2026-12-01",
+      "sampai": "2026-12-03",
+      "hari": [
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03"
+      ],
+      "status": "BELUM",
+      "tank_id": 2,
+      "pengaturan": {
+        "toleransi_persen": 0.5,
+        "wajib_mulai": "2026-12-02"
+      },
+      "tanks": [
+        {
+          "id": 2,
+          "kode": "T02",
+          "nama": "Tangki T02 (QA FUEL-001)",
+          "kapasitas_liter": 20000,
+          "toleransi_liter": 100
+        }
+      ],
+      "ringkasan": {
+        "total_sel": 2,
+        "ok": 1,
+        "selisih": 0,
+        "belum": 1,
+        "total_selisih_abs": 38.6
+      },
+      "cells": [
+        {
+          "date_ops": "2026-12-03",
+          "tank_id": 2,
+          "tank_kode": "T02",
+          "sounding_id": null,
+          "stok_sistem": 8545,
+          "liter_sonding": null,
+          "tinggi_cm": null,
+          "selisih": null,
+          "toleransi_liter": 100,
+          "status": "BELUM",
+          "berlaku": true
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/soundings/recap?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "bytes": 23010,
+    "sheets": [
+      "Rincian",
+      "Matriks Selisih"
+    ],
+    "kolom": [
+      "Hari operasional",
+      "Tangki",
+      "Stok sistem (L)",
+      "Sonding cm",
+      "Sonding (L)",
+      "Selisih (L)",
+      "Toleransi (L)",
+      "Status"
+    ]
+  },
+  "GET /fuel-management/settings/sounding": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "toleransi_persen": 100,
+      "wajib_mulai": "2026-12-02",
+      "riwayat": [
+        {
+          "id": 17,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 0.01
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 100
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:29.000Z"
+        },
+        {
+          "id": 16,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 0.01
+          },
+          "alasan": "QA FUEL-007 uji toleransi",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:29.000Z"
+        },
+        {
+          "id": 11,
+          "nilai_lama": {
+            "wajib_mulai": null,
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-02",
+            "toleransi_persen": 0.5
+          },
+          "alasan": "QA FUEL-007 go-live uji",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06T04:37:28.000Z"
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/soundings/:id/attachments": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "rows": [],
+      "riwayat": [],
+      "can_manage": false
+    }
+  }
+}

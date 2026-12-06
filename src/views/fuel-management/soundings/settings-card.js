@@ -15,8 +15,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { openNotification } from 'api/notification';
-import { errorMessage, fieldErrors, saveSoundingSettings, useSoundingSettings } from 'api/fuel-management';
-import { formatDate, normalizeSettings, settingsSummary, toSettingsPayload, validateSettings } from './utils';
+import { errorMessage, saveSoundingSettings, useSoundingSettings } from 'api/fuel-management';
+import { formatDateTime, normalizeSettings, settingsErrors, settingsSummary, toSettingsPayload, validateSettings } from './utils';
 
 // Kartu "Pengaturan Sonding" di Master Fuel (PRD §5): toleransi % kapasitas, wajib mulai, riwayat.
 export default function SoundingSettingsCard({ access }) {
@@ -25,10 +25,11 @@ export default function SoundingSettingsCard({ access }) {
   const [form, setForm] = useState({ toleransiPersen: '', wajibMulai: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [alasan, setAlasan] = useState('');
   const canEdit = !!access?.update;
 
   useEffect(() => {
-    if (raw) setForm({ toleransiPersen: String(settings.toleransiPersen).replace('.', ','), wajibMulai: settings.wajibMulai });
+    if (raw) setForm({ toleransiPersen: settings.toleransiPersen !== null ? String(settings.toleransiPersen).replace('.', ',') : '', wajibMulai: settings.wajibMulai });
   }, [raw, settings]);
 
   const save = async () => {
@@ -38,12 +39,13 @@ export default function SoundingSettingsCard({ access }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      await saveSoundingSettings(toSettingsPayload(form));
+      await saveSoundingSettings(toSettingsPayload(form, alasan));
       openNotification({ open: true, title: 'success', message: 'Pengaturan sonding tersimpan.', alert: { color: 'success' } });
+      setAlasan('');
       await mutate();
     } catch (err) {
-      const fe = fieldErrors(err);
-      setErrors({ ...(fe.sonding_toleransi_persen ? { toleransiPersen: fe.sonding_toleransi_persen } : {}), ...(fe.sonding_wajib_mulai ? { wajibMulai: fe.sonding_wajib_mulai } : {}), form: errorMessage(err, 'Gagal menyimpan pengaturan') });
+      const fe = settingsErrors(err);
+      setErrors({ ...(fe.toleransiPersen ? { toleransiPersen: fe.toleransiPersen } : {}), ...(fe.wajibMulai ? { wajibMulai: fe.wajibMulai } : {}), form: errorMessage(err, 'Gagal menyimpan pengaturan') });
     } finally {
       setSaving(false);
     }
@@ -83,6 +85,15 @@ export default function SoundingSettingsCard({ access }) {
           InputLabelProps={{ shrink: true }}
           sx={{ width: { md: 300 } }}
         />
+        <TextField
+          size="small"
+          label="Alasan perubahan (opsional)"
+          value={alasan}
+          onChange={(e) => setAlasan(e.target.value)}
+          disabled={!canEdit || saving}
+          inputProps={{ maxLength: 500 }}
+          sx={{ width: { md: 260 } }}
+        />
         <Button variant="contained" onClick={save} disabled={!canEdit || saving || !raw}>
           {saving ? 'Menyimpan\u2026' : 'Simpan'}
         </Button>
@@ -95,17 +106,17 @@ export default function SoundingSettingsCard({ access }) {
               <TableRow>
                 <TableCell>Waktu</TableCell>
                 <TableCell>Oleh</TableCell>
-                <TableCell>Pengaturan</TableCell>
                 <TableCell>Perubahan</TableCell>
+                <TableCell>Alasan</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {settings.riwayat.map((e, i) => (
-                <TableRow key={i}>
-                  <TableCell>{formatDate(e.waktu)}</TableCell>
+              {settings.riwayat.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell>{formatDateTime(e.waktu)}</TableCell>
                   <TableCell>{e.oleh}</TableCell>
-                  <TableCell>{e.kunci}</TableCell>
-                  <TableCell>{`${e.lama ?? '-'} \u2192 ${e.baru ?? '-'}`}</TableCell>
+                  <TableCell>{e.perubahan}</TableCell>
+                  <TableCell>{e.alasan || '-'}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

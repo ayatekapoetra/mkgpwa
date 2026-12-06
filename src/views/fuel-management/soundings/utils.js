@@ -1,29 +1,27 @@
-// Util murni Sonding Tutup (PRD-FUEL-007 §3–§4). Tanpa React supaya bisa dites dengan node --test.
-// Bentuk payload mengikuti kontrak §4 PRD; fixture test/fixtures/fuel-007-samples.json akan diganti
-// dengan evidence/fuel-007/samples.json asli dari BE (T2b).
-import { calcLiters, formatNumber, parseDecimal } from '../master/utils';
-import { formatDate, todayWita } from '../purchase-orders/utils';
+// Util murni Sonding Tutup (PRD-FUEL-007). Tanpa React supaya bisa dites dengan node --test.
+// Bentuk data = respons BE ASLI (FUEL-007 T1, commit 928e36e). Fixture tes:
+// test/fixtures/fuel-007-be-samples.json (byte-identik dengan evidence/fuel-007/samples.json di repo BE).
+// Perhitungan bisnis (stok sistem, selisih, toleransi, status, cm -> liter) SELALU dari BE; FE tidak menghitung ulang.
+import { formatNumber, parseDecimal } from '../master/utils';
+import { formatDate, formatDateTime, todayWita } from '../purchase-orders/utils';
 
-export { formatNumber, parseDecimal, formatDate, todayWita };
+export { formatNumber, parseDecimal, formatDate, formatDateTime, todayWita };
 
 export const SOUNDING_PATH = '/fuel-management/soundings';
 export const MINUS = '\u2212';
-export const DEFAULT_TOLERANCE_PERCENT = 0.5;
-export const CAPACITY_MARGIN = 1.01; // R3: liter > kapasitas +1% ditolak
+export const CAPACITY_MARGIN = 1.01; // BE: liter > kapasitas +1% ditolak (tangki tanpa tera)
+export const MAX_RECAP_DAYS = 62; // BE MAX_RANGE_DAYS (hari inklusif)
 
 const num = (v) => {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
-const pick = (o, ...keys) => {
-  for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
-  return null;
-};
-const asList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.rows) ? v.rows : Array.isArray(v?.data) ? v.data : []);
+const asList = (v) => (Array.isArray(v) ? v : []);
 const ymd = (v) => (v ? String(v).slice(0, 10) : '');
+const body = (err) => err?.response?.data || null;
 
-// ---------- hari operasional (R1, R5) ----------
+// ---------- hari operasional (hanya untuk tanggal default tampilan; aturan buka/tutup dari BE) ----------
 const witaParts = (now = new Date()) => {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -47,48 +45,23 @@ export const operationalDay = (now = new Date()) => {
 // Default tab Sonding = hari operasional kemarin.
 export const defaultSoundingDate = (now = new Date()) => addDays(operationalDay(now), -1);
 export const periodText = (dateOps) => (dateOps ? `${formatDate(dateOps)} 07.00 \u2013 ${formatDate(addDays(dateOps, 1))} 06.59 WITA` : '');
-// R5: hari D baru bisa ditutup mulai D+1 pukul 06.00 WITA.
-export const canCloseDay = (dateOps, now = new Date()) => {
-  if (!dateOps) return false;
-  const { date, hour } = witaParts(now);
-  const next = addDays(dateOps, 1);
-  return date > next || (date === next && hour >= 6);
-};
 
 // ---------- status ----------
 export const STATUS_META = {
   OK: { label: 'OK', color: 'success' },
   SELISIH: { label: 'SELISIH', color: 'error' },
   BELUM: { label: 'BELUM SONDING', color: 'warning' },
-  TIDAK_WAJIB: { label: 'Belum wajib', color: 'default' }
+  TIDAK_WAJIB: { label: 'Belum wajib', color: 'default' },
+  TIDAK_BERLAKU: { label: 'Belum aktif', color: 'default' }
 };
-export const normalizeStatus = (s) => {
-  const v = String(s || '').toUpperCase().replace(/\s+/g, '_');
-  if (v === 'OK') return 'OK';
-  if (v === 'SELISIH') return 'SELISIH';
-  if (v === 'BELUM' || v === 'BELUM_SONDING') return 'BELUM';
-  if (v === 'TIDAK_WAJIB' || v === 'BELUM_WAJIB') return 'TIDAK_WAJIB';
-  return 'BELUM';
+// BE: status = 'OK' | 'SELISIH' | 'BELUM' | null (null = belum wajib / tangki belum berlaku).
+export const normalizeStatus = (s, berlaku = true) => {
+  const v = String(s || '').toUpperCase();
+  if (v === 'OK' || v === 'SELISIH' || v === 'BELUM') return v;
+  return berlaku === false ? 'TIDAK_BERLAKU' : 'TIDAK_WAJIB';
 };
-export const statusMeta = (s) => STATUS_META[normalizeStatus(s)];
+export const statusMeta = (s) => STATUS_META[s] || STATUS_META.TIDAK_WAJIB;
 
-// R4: selisih = sonding - sistem; toleransi = persen x kapasitas.
-export const toleranceLiter = (persen, kapasitas) => {
-  const p = num(persen);
-  const k = num(kapasitas);
-  return p === null || k === null ? null : Math.round(((p / 100) * k + Number.EPSILON) * 100) / 100;
-};
-export const computeSelisih = (sonding, sistem) => {
-  const a = num(sonding);
-  const b = num(sistem);
-  return a === null || b === null ? null : Math.round((a - b + Number.EPSILON) * 100) / 100;
-};
-export const computeStatus = (selisih, toleransi) => {
-  const s = num(selisih);
-  const t = num(toleransi);
-  if (s === null) return 'BELUM';
-  return t !== null && Math.abs(s) <= t ? 'OK' : 'SELISIH';
-};
 export const signedLiter = (v, frac = 2) => {
   const n = num(v);
   if (n === null) return '-';
@@ -96,84 +69,71 @@ export const signedLiter = (v, frac = 2) => {
   return n < 0 ? `${MINUS}${t}` : n > 0 ? `+${t}` : t;
 };
 
-// ---------- normalizer daftar sonding per hari (GET /soundings?date_ops=) ----------
-export const normalizeTankRow = (r = {}, { toleransiPersen = null } = {}) => {
-  const kapasitas = num(pick(r, 'kapasitas_liter', 'kapasitas'));
-  const sonding = num(pick(r, 'liter_sonding', 'liter'));
-  const sistem = num(pick(r, 'stok_sistem', 'stok_sistem_liter', 'stok_sistem_saat_simpan'));
-  const toleransi = num(pick(r, 'toleransi_liter')) ?? toleranceLiter(toleransiPersen, kapasitas);
-  const selisih = num(r.selisih) ?? computeSelisih(sonding, sistem);
-  const soundingId = num(pick(r, 'sounding_id', 'sonding_id'));
-  const metode = String(r.metode || '').toUpperCase();
-  const tera = num(r.tera_per_cm);
-  const calibrations = Array.isArray(r.calibrations) ? r.calibrations : Array.isArray(r.kalibrasi) ? r.kalibrasi : [];
-  const hasTera = r.punya_tera !== undefined ? !!r.punya_tera : metode === 'LINEAR' ? tera > 0 : metode === 'TABEL' ? calibrations.length >= 2 : false;
-  const hasData = soundingId !== null || sonding !== null;
+// ---------- daftar per hari (GET /fuel-management/soundings?date_ops=) ----------
+export const normalizeTankRow = (r = {}) => {
+  const s = r.sounding || null;
+  const berlaku = r.berlaku !== false;
   return {
-    tankId: num(pick(r, 'tank_id', 'id')),
-    kode: r.kode || r.tank_kode || '',
-    nama: r.nama || r.tank_nama || '',
-    kapasitas,
-    metode,
-    teraPerCm: tera,
-    calibrations,
-    inputMode: hasTera ? 'cm' : 'liter',
-    soundingId,
-    tinggiCm: num(r.tinggi_cm),
-    liter: sonding,
-    stokSistem: sistem,
-    selisih,
-    toleransi,
-    status: hasData ? normalizeStatus(r.status || computeStatus(selisih, toleransi)) : normalizeStatus(r.status || 'BELUM'),
-    catatan: r.catatan || '',
-    editable: r.bisa_diubah !== undefined ? !!r.bisa_diubah : r.editable !== undefined ? !!r.editable : true,
-    lockedReason: r.alasan_terkunci || r.locked_reason || '',
-    attachmentCount: num(pick(r, 'jumlah_lampiran', 'attachment_count')) ?? (Array.isArray(r.attachments) ? r.attachments.length : 0),
-    updatedBy: r.updatedby || r.createdby || '',
-    updatedAt: r.updated_at || r.created_at || ''
+    tankId: num(r.tank_id),
+    kode: r.kode || '',
+    nama: r.nama || '',
+    kapasitas: num(r.kapasitas_liter),
+    metode: String(r.metode || '').toUpperCase(),
+    inputMode: String(r.input_via || '').toUpperCase() === 'CM' ? 'cm' : 'liter',
+    batasCm: num(r.batas_cm),
+    berlaku,
+    soundingId: s ? num(s.id) : null,
+    tinggiCm: s ? num(s.tinggi_cm) : null,
+    liter: num(r.liter_sonding),
+    stokSistem: num(r.stok_sistem),
+    selisih: num(r.selisih),
+    toleransi: num(r.toleransi_liter),
+    status: normalizeStatus(r.status, berlaku),
+    catatan: s?.catatan || '',
+    editable: r.bisa_ubah === true,
+    lockedReason: r.alasan_tidak_bisa_ubah || '',
+    attachmentCount: num(r.jumlah_lampiran) ?? 0,
+    updatedBy: s ? s.diubah_oleh_nama || s.diisi_oleh_nama || '' : '',
+    updatedAt: s ? s.updated_at || s.created_at || '' : ''
   };
 };
 
 export const normalizeSoundingDay = (payload) => {
-  const rows = payload?.rows ?? payload ?? {};
-  const list = Array.isArray(rows) ? rows : asList(rows.tanks ?? rows.items ?? rows.rows ?? rows.data);
-  const persen = num(pick(rows, 'toleransi_persen')) ?? null;
-  const tanks = list.map((r) => normalizeTankRow(r, { toleransiPersen: persen }));
-  const dateOps = ymd(pick(rows, 'date_ops')) || '';
-  const done = tanks.filter((t) => t.soundingId !== null || t.liter !== null).length;
+  const r = payload?.rows || {};
+  const tanks = asList(r.tanks).map(normalizeTankRow);
+  const rg = r.ringkasan || {};
+  const berlaku = tanks.filter((t) => t.berlaku);
   return {
-    dateOps,
+    dateOps: ymd(r.date_ops),
     tanks,
-    total: num(rows.total_tangki) ?? tanks.length,
-    done: num(rows.sudah_sonding) ?? done,
-    toleransiPersen: persen,
-    wajibMulai: ymd(pick(rows, 'wajib_mulai', 'sonding_wajib_mulai')) || null,
-    kunciAktif: rows.kunci_aktif === undefined ? null : !!rows.kunci_aktif
+    total: num(rg.total_tangki) ?? berlaku.length,
+    done: num(rg.sudah) ?? berlaku.filter((t) => t.soundingId !== null).length,
+    missing: num(rg.belum) ?? 0,
+    lockedDate: ymd(rg.transaksi_terkunci_tanggal) || null,
+    canFill: r.bisa_diisi === true,
+    fillFrom: r.bisa_diisi_mulai || '',
+    required: r.wajib === true,
+    toleransiPersen: num(r.pengaturan?.toleransi_persen),
+    wajibMulai: ymd(r.pengaturan?.wajib_mulai) || null
   };
 };
 
-// Chip header: "x dari y tangki sudah disonding" + "n tangki belum -> transaksi <D+1> terkunci".
-export const progressSummary = (day, dateOps) => {
+// BE: 'YYYY-MM-DD HH:mm' -> 'DD-MM-YYYY HH.mm'
+export const formatOpsDateTime = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(v || ''));
+  return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}.${m[5]}` : '';
+};
+
+// Chip header: "x dari y tangki sudah disonding" + "n tangki belum -> transaksi <tanggal BE> terkunci".
+export const progressSummary = (day) => {
   const total = day?.total ?? 0;
   const done = day?.done ?? 0;
-  const missing = Math.max(total - done, 0);
-  const lockText = missing > 0 && day?.kunciAktif !== false ? `${missing} tangki belum \u2192 transaksi ${formatDate(addDays(dateOps, 1))} terkunci` : '';
+  const missing = day?.missing ?? 0;
+  const lockText = missing > 0 && day?.lockedDate ? `${missing} tangki belum \u2192 transaksi ${formatDate(day.lockedDate)} terkunci` : '';
   return { done, total, missing, doneText: `${done} dari ${total} tangki sudah disonding`, lockText };
 };
 
-// ---------- validasi & payload (R3) ----------
-export const previewLiters = (tank, input) => {
-  if (!tank) return { ok: false, message: '' };
-  if (tank.inputMode === 'liter') {
-    const n = parseDecimal(input);
-    return Number.isNaN(n) ? { ok: false, message: 'Isi liter' } : { ok: true, liter: n };
-  }
-  if (tank.metode && (tank.calibrations?.length || tank.teraPerCm)) {
-    return calcLiters({ metode: tank.metode, tera_per_cm: tank.teraPerCm, calibrations: tank.calibrations, kapasitas: tank.kapasitas }, input);
-  }
-  return { ok: false, message: 'Dihitung server saat simpan', serverSide: true };
-};
-
+// ---------- validasi & payload ----------
 export const validateSoundingInput = (tank, input) => {
   const n = parseDecimal(input);
   if (Number.isNaN(n)) return tank?.inputMode === 'liter' ? 'Isi liter' : 'Isi tinggi (cm)';
@@ -182,92 +142,139 @@ export const validateSoundingInput = (tank, input) => {
     if (tank.kapasitas && n > tank.kapasitas * CAPACITY_MARGIN) return `Melebihi kapasitas ${formatNumber(tank.kapasitas, 0)} L (+1%)`;
     return '';
   }
-  const p = previewLiters(tank, input);
-  if (p.ok && tank.kapasitas && p.liter > tank.kapasitas * CAPACITY_MARGIN) return `Melebihi kapasitas ${formatNumber(tank.kapasitas, 0)} L (+1%)`;
-  if (!p.ok && !p.serverSide && p.message) return p.message;
+  if (tank?.batasCm !== null && tank?.batasCm !== undefined && n > tank.batasCm) return `Melebihi batas tera tangki (${formatNumber(tank.batasCm, 2)} cm)`;
   return '';
 };
 
+// Liter dari input: tangki tanpa tera = angka input; tangki bertera = hasil POST /soundings/preview (BE).
+export const literFromInput = (tank, input, preview = null) => {
+  if (!tank || input === undefined || input === '') return { ok: false, message: '' };
+  if (tank.inputMode === 'liter') {
+    const n = parseDecimal(input);
+    return Number.isNaN(n) ? { ok: false, message: '' } : { ok: true, liter: n };
+  }
+  if (preview?.error) return { ok: false, message: preview.error };
+  if (preview?.liter !== undefined && preview?.liter !== null) return { ok: true, liter: preview.liter };
+  return { ok: false, pending: true, message: 'menghitung\u2026' };
+};
+
+// Body POST /soundings/preview: { tank_id, tinggi_cm }.
+export const toPreviewPayload = (tank, input) => ({ tank_id: tank.tankId, tinggi_cm: parseDecimal(input) });
+export const normalizePreview = (payload) => {
+  const r = payload?.rows || {};
+  return { liter: num(r.liter), tinggiCm: num(r.tinggi_cm), via: r.via || '' };
+};
+
+// POST: { tank_id, date_ops, tinggi_cm | liter, catatan? } ; PUT /:id: { tinggi_cm | liter, catatan?, alasan } (alasan wajib).
 export const toSoundingPayload = (tank, input, dateOps, { catatan = '', alasan } = {}) => {
   const n = parseDecimal(input);
-  const body = { tank_id: tank.tankId, date_ops: dateOps };
-  if (tank.inputMode === 'liter') body.liter_sonding = n;
-  else body.tinggi_cm = n;
-  if (catatan) body.catatan = catatan;
-  if (alasan !== undefined) body.alasan = String(alasan).trim();
-  return body;
+  const out = {};
+  if (alasan === undefined) {
+    out.tank_id = tank.tankId;
+    out.date_ops = dateOps;
+  }
+  if (tank.inputMode === 'liter') out.liter = n;
+  else out.tinggi_cm = n;
+  if (catatan) out.catatan = catatan;
+  if (alasan !== undefined) out.alasan = String(alasan).trim();
+  return out;
 };
-export const validateReason = (alasan) => (String(alasan || '').trim().length >= 5 ? '' : 'Alasan wajib diisi (min. 5 karakter)');
+export const validateReason = (alasan) => {
+  const s = String(alasan || '').trim();
+  if (!s) return 'Alasan wajib diisi';
+  if (s.length > 500) return 'Alasan maksimal 500 karakter';
+  return '';
+};
 
-// ---------- kunci form Solar Keluar / Transfer (R6) ----------
-const isSondingBelum = (err) => {
-  const d = err?.response?.data;
-  const code = d?.code ?? d?.diagnostic?.code ?? d?.rows?.code ?? d?.error?.code;
-  return String(code || '').toUpperCase() === 'SONDING_BELUM' ? d : null;
+// Error simpan: 422 -> pesan kolom (diagnostic.errors) bila ada; selain itu diagnostic.message BE (mis. hari berjalan 422, 409 sudah ada/terkunci).
+const FIELD_ORDER = ['tinggi_cm', 'liter', 'alasan', 'date_ops', 'tank_id', 'catatan'];
+export const soundingSaveError = (err, fallback = 'Gagal menyimpan sonding') => {
+  const d = body(err);
+  const errors = d?.diagnostic?.errors && typeof d.diagnostic.errors === 'object' ? d.diagnostic.errors : {};
+  const field = FIELD_ORDER.find((k) => typeof errors[k] === 'string' && errors[k]);
+  const status = err?.response?.status || 0;
+  const message = d?.diagnostic?.message || err?.message || fallback;
+  return {
+    status,
+    code: d?.rows?.code || d?.diagnostic?.code || '',
+    message: status === 409 ? message : field ? errors[field] : message,
+    detail: message,
+    refresh: status === 409 // sudah ada / terkunci: data di server berubah, muat ulang
+  };
 };
-// Kembalikan { tankId, dateOps, message } bila error = 422 SONDING_BELUM; selain itu null.
+
+// ---------- kunci form Solar Keluar / Transfer (BE: 422 rows.code = SONDING_BELUM) ----------
+// rows = { code, tank_id, tank_kode, date_ops (hari operasional yang belum disonding = D-1), tanggal_transaksi (D) }.
+// date_ops dipakai apa adanya (JANGAN dikurangi sehari lagi).
 export const parseSondingLock = (err) => {
-  const status = err?.response?.status;
-  const d = isSondingBelum(err);
-  if (!d || (status !== undefined && status !== 422 && status !== 409)) return null;
-  const src = { ...(d.rows || {}), ...(d.diagnostic || {}), ...d };
-  return { tankId: num(src.tank_id), kode: src.tank_kode || src.kode || '', dateOps: ymd(src.date_ops), message: src.message || '' };
+  const d = body(err);
+  if (!d || err?.response?.status !== 422) return null;
+  const rows = d.rows && typeof d.rows === 'object' ? d.rows : {};
+  const code = rows.code || d.diagnostic?.code || d.diagnostic?.errors?.code;
+  if (String(code || '').toUpperCase() !== 'SONDING_BELUM') return null;
+  return {
+    tankId: num(rows.tank_id),
+    kode: rows.tank_kode || '',
+    dateOps: ymd(rows.date_ops),
+    tanggalTransaksi: ymd(rows.tanggal_transaksi),
+    message: d.diagnostic?.message || ''
+  };
 };
 export const lockMessage = (lock, tank) => {
   const kode = lock?.kode || tank?.kode || (lock?.tankId ? `#${lock.tankId}` : '');
   return `Tangki ${kode} terkunci \u2014 sonding tutup ${lock?.dateOps ? formatDate(lock.dateOps) : 'hari sebelumnya'} belum diisi.`;
 };
 export const lockLink = (lock) => `${SOUNDING_PATH}?${new URLSearchParams({ ...(lock?.dateOps ? { date_ops: lock.dateOps } : {}), ...(lock?.tankId ? { tank_id: String(lock.tankId) } : {}) }).toString()}`;
-// Kunci hanya berlaku untuk tangki yang sama; ganti tangki = kunci lepas (BE tetap memeriksa saat simpan).
-export const lockAppliesTo = (lock, tankIds = []) => !!lock && tankIds.some((id) => id !== null && id !== undefined && String(id) === String(lock.tankId));
+// Kunci membawa "sidik" form saat ditolak (tanggal, jam). Berlaku hanya selama tangki sama DAN tanggal/jam sama;
+// ubah tangki/tanggal/jam = tombol terbuka lagi untuk dicoba ulang (BE tetap memeriksa saat simpan; bukan bukti boleh).
+export const lockStamp = ({ tanggal, jam } = {}) => ({ tanggal: tanggal || '', jam: jam || '' });
+export const lockAppliesTo = (lock, tankIds = [], form = null) => {
+  if (!lock) return false;
+  const sameTank = tankIds.some((id) => id !== null && id !== undefined && String(id) === String(lock.tankId));
+  if (!sameTank) return false;
+  if (form && lock.stamp) return (form.tanggal || '') === lock.stamp.tanggal && (form.jam || '') === lock.stamp.jam;
+  return true;
+};
 
-// ---------- rekap (R4, AC-07) ----------
-export const normalizeRecapCell = (c = {}, toleransiPersen = null) => {
-  const sonding = num(pick(c, 'liter_sonding', 'liter'));
-  const sistem = num(pick(c, 'stok_sistem', 'stok_sistem_liter'));
-  const toleransi = num(c.toleransi_liter);
-  const selisih = num(c.selisih) ?? computeSelisih(sonding, sistem);
+// ---------- rekap (GET /soundings/recap) ----------
+export const normalizeRecapCell = (c = {}) => {
+  const berlaku = c.berlaku !== false;
   return {
     dateOps: ymd(c.date_ops),
     tankId: num(c.tank_id),
-    soundingId: num(pick(c, 'sounding_id', 'sonding_id')),
-    liter: sonding,
-    stokSistem: sistem,
-    selisih,
-    toleransi,
-    status: normalizeStatus(c.status || (selisih === null ? 'BELUM' : computeStatus(selisih, toleransi)))
+    kode: c.tank_kode || '',
+    soundingId: num(c.sounding_id),
+    liter: num(c.liter_sonding),
+    tinggiCm: num(c.tinggi_cm),
+    stokSistem: num(c.stok_sistem),
+    selisih: num(c.selisih),
+    toleransi: num(c.toleransi_liter),
+    berlaku,
+    status: normalizeStatus(c.status, berlaku)
   };
 };
 
 export const normalizeRecap = (payload) => {
-  const rows = payload?.rows ?? payload ?? {};
-  const tanks = asList(rows.tanks ?? rows.tangki).map((t) => ({
-    tankId: num(pick(t, 'tank_id', 'id')),
-    kode: t.kode || '',
-    nama: t.nama || '',
-    kapasitas: num(pick(t, 'kapasitas_liter', 'kapasitas')),
-    toleransi: num(t.toleransi_liter)
-  }));
-  let cells = asList(rows.cells ?? rows.sel).map((c) => normalizeRecapCell(c));
-  if (!cells.length && Array.isArray(rows.days ?? rows.hari)) {
-    cells = (rows.days ?? rows.hari).flatMap((d) => asList(d.cells ?? d.tanks).map((c) => normalizeRecapCell({ date_ops: d.date_ops, ...c })));
-  }
-  const dates = [...new Set([...asList(rows.dates ?? rows.tanggal).map(ymd), ...cells.map((c) => c.dateOps)])].filter(Boolean).sort();
+  const r = payload?.rows || {};
+  const tanks = asList(r.tanks).map((t) => ({ tankId: num(t.id), kode: t.kode || '', nama: t.nama || '', kapasitas: num(t.kapasitas_liter), toleransi: num(t.toleransi_liter) }));
+  const cells = asList(r.cells).map(normalizeRecapCell);
+  const dates = asList(r.hari).map(ymd).filter(Boolean);
   const byKey = new Map(cells.map((c) => [`${c.dateOps}|${c.tankId}`, c]));
-  const summary = recapSummary(cells, rows.summary || rows.ringkasan);
-  return { tanks, dates, cells, byKey, summary };
-};
-
-export const recapSummary = (cells = [], given = null) => {
-  const count = (s) => cells.filter((c) => c.status === s).length;
-  const filled = cells.filter((c) => c.liter !== null || c.soundingId !== null).length;
-  const total = cells.length;
-  const g = given || {};
-  const ok = num(g.ok) ?? count('OK');
-  const selisih = num(g.selisih) ?? count('SELISIH');
-  const belum = num(g.belum) ?? count('BELUM');
-  const sondingTotal = num(pick(g, 'total_sonding', 'sonding')) ?? filled;
-  return { total: num(g.total) ?? total, sonding: sondingTotal, ok, selisih, belum, okPercent: sondingTotal > 0 ? Math.round((ok / sondingTotal) * 1000) / 10 : null };
+  const g = r.ringkasan || {};
+  const ok = num(g.ok) ?? 0;
+  const selisih = num(g.selisih) ?? 0;
+  const belum = num(g.belum) ?? 0;
+  const sonding = ok + selisih;
+  const summary = {
+    total: num(g.total_sel) ?? cells.length,
+    sonding,
+    ok,
+    selisih,
+    belum,
+    totalSelisihAbs: num(g.total_selisih_abs) ?? 0,
+    okPercent: sonding > 0 ? Math.round((ok / sonding) * 1000) / 10 : null
+  };
+  return { tanks, dates, cells, byKey, summary, dari: ymd(r.dari), sampai: ymd(r.sampai) };
 };
 
 export const RECAP_CARDS = (s) => [
@@ -282,49 +289,88 @@ export const recapCell = (recap, dateOps, tankId) => recap.byKey.get(`${dateOps}
 export const validateRecapFilter = ({ dari, sampai }) => {
   if (!dari || !sampai) return 'Isi tanggal dari dan sampai';
   if (dari > sampai) return 'Tanggal dari harus sebelum sampai';
-  const days = (Date.parse(sampai) - Date.parse(dari)) / 86400000;
-  if (days > 92) return 'Rentang maksimal 93 hari';
+  const days = (Date.parse(sampai) - Date.parse(dari)) / 86400000 + 1;
+  if (days > MAX_RECAP_DAYS) return `Rentang maksimal ${MAX_RECAP_DAYS} hari`;
   return '';
 };
 export const recapFilename = (dari, sampai) => `Rekap-Sonding-${String(dari).replace(/[^0-9-]/g, '')}_${String(sampai).replace(/[^0-9-]/g, '')}.xlsx`;
 
-// Rincian satu sonding (GET /soundings/:id).
+// ---------- riwayat & rincian ----------
+const FIELD_LABEL = { tinggi_cm: 'Tinggi (cm)', liter_sonding: 'Sonding (L)', stok_sistem: 'Stok sistem (L)', toleransi_liter: 'Toleransi (L)', catatan: 'Catatan', toleransi_persen: 'Toleransi (%)', wajib_mulai: 'Wajib mulai' };
+const showVal = (v) => (v === null || v === undefined || v === '' ? '-' : String(v));
+// Ringkas nilai_lama -> nilai_baru (hanya kunci yang berubah; CREATE = nilai baru saja).
+export const describeChange = (lama, baru) => {
+  const a = lama && typeof lama === 'object' ? lama : null;
+  const b = baru && typeof baru === 'object' ? baru : null;
+  if (!b) return '';
+  const keys = Object.keys(b).filter((k) => !a || JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  return keys.map((k) => `${FIELD_LABEL[k] || k}: ${a ? `${showVal(a[k])} \u2192 ` : ''}${showVal(b[k])}`).join('; ');
+};
+const normalizeEvents = (list) =>
+  asList(list).map((e) => ({
+    id: num(e.id),
+    waktu: e.waktu || '',
+    oleh: e.user_nama || (e.user_id ? `#${e.user_id}` : ''),
+    jenis: e.aksi || '',
+    perubahan: describeChange(e.nilai_lama, e.nilai_baru),
+    alasan: e.alasan || ''
+  }));
+
+// GET /soundings/:id
 export const normalizeSoundingDetail = (payload) => {
-  const r = payload?.rows ?? payload ?? {};
-  const s = r.sounding || r;
+  const r = payload?.rows || {};
   return {
-    row: normalizeTankRow({ ...s, tank_id: s.tank_id, kode: s.tank_kode || s.kode, nama: s.tank_nama || s.nama, sounding_id: s.id ?? s.sounding_id }),
-    dateOps: ymd(s.date_ops),
+    id: num(r.id),
+    dateOps: ymd(r.date_ops),
+    row: {
+      kode: r.tank?.kode || '',
+      nama: r.tank?.nama || '',
+      tinggiCm: num(r.tinggi_cm),
+      liter: num(r.liter_sonding),
+      stokSistem: num(r.stok_sistem),
+      selisih: num(r.selisih),
+      toleransi: num(r.toleransi_liter),
+      status: normalizeStatus(r.status),
+      catatan: r.catatan || ''
+    },
+    periode: r.periode ? `${formatOpsDateTime(r.periode.dari)} \u2013 ${formatOpsDateTime(r.periode.sampai)} WITA` : '',
+    editable: r.bisa_ubah === true,
+    stokBerubah: num(r.stok_berubah_sejak_simpan) ?? 0,
+    transaksiBerikutnya: asList(r.transaksi_hari_berikutnya),
+    attachmentCount: num(r.jumlah_lampiran) ?? 0,
     transaksi: asList(r.transaksi).map((t) => ({
-      waktu: t.waktu || `${t.tanggal || ''} ${t.jam || ''}`.trim(),
-      jenis: t.jenis || t.sumber || '',
-      nomor: t.nomor || t.ref_nomor || '',
-      liter: num(pick(t, 'liter', 'jumlah', 'mutasi')),
-      saldo: num(t.saldo)
+      id: num(t.id),
+      waktu: `${ymd(t.tanggal) ? formatDate(t.tanggal) : ''} ${t.jam || ''}`.trim(),
+      jenis: t.sumber || '',
+      nomor: t.ref_nomor || '',
+      liter: (num(t.masuk) ?? 0) - (num(t.keluar) ?? 0),
+      saldo: num(t.saldo),
+      keterangan: t.keterangan || ''
     })),
-    riwayat: asList(r.riwayat ?? r.events).map((e) => ({
-      waktu: e.created_at || e.waktu || '',
-      oleh: e.createdby || e.oleh || '',
-      jenis: e.jenis || e.aksi || '',
-      lama: pick(e, 'nilai_lama', 'lama'),
-      baru: pick(e, 'nilai_baru', 'baru'),
-      alasan: e.alasan || ''
-    }))
+    riwayat: normalizeEvents(r.riwayat)
   };
 };
 
-// ---------- Pengaturan Sonding (Master Fuel) ----------
-export const normalizeSettings = (payload) => {
-  const r = payload?.rows ?? payload ?? {};
+// GET /soundings/:id/attachments -> { rows, riwayat, can_manage }
+export const normalizeAttachments = (payload) => {
+  const r = payload?.rows || {};
   return {
-    toleransiPersen: num(pick(r, 'sonding_toleransi_persen', 'toleransi_persen')) ?? DEFAULT_TOLERANCE_PERCENT,
-    wajibMulai: ymd(pick(r, 'sonding_wajib_mulai', 'wajib_mulai')) || '',
-    riwayat: asList(r.riwayat ?? r.history ?? r.events).map((e) => ({
-      waktu: e.created_at || e.waktu || '',
-      oleh: e.createdby || e.oleh || '',
-      kunci: e.kunci || e.key || '',
-      lama: pick(e, 'nilai_lama', 'lama'),
-      baru: pick(e, 'nilai_baru', 'baru'),
+    rows: asList(r.rows).map((a) => ({ id: num(a.id), nama: a.nama_file || '', mime: a.mime || '', ukuran: num(a.ukuran_byte), waktu: a.diunggah_at || '' })),
+    canManage: r.can_manage === true
+  };
+};
+
+// ---------- Pengaturan Sonding (GET/PUT /fuel-management/settings/sounding) ----------
+export const normalizeSettings = (payload) => {
+  const r = payload?.rows || {};
+  return {
+    toleransiPersen: num(r.toleransi_persen),
+    wajibMulai: ymd(r.wajib_mulai) || '',
+    riwayat: asList(r.riwayat).map((e) => ({
+      id: num(e.id),
+      waktu: e.waktu || '',
+      oleh: e.user_nama || (e.user_id ? `#${e.user_id}` : ''),
+      perubahan: describeChange(e.nilai_lama, e.nilai_baru),
       alasan: e.alasan || ''
     }))
   };
@@ -333,13 +379,18 @@ export const validateSettings = ({ toleransiPersen, wajibMulai }) => {
   const e = {};
   const n = parseDecimal(toleransiPersen);
   if (Number.isNaN(n)) e.toleransiPersen = 'Isi angka persen';
-  else if (n <= 0 || n > 10) e.toleransiPersen = 'Persen harus lebih dari 0 dan maksimal 10';
+  else if (n < 0 || n > 100) e.toleransiPersen = 'Persen harus 0 sampai 100';
   if (wajibMulai && !/^\d{4}-\d{2}-\d{2}$/.test(wajibMulai)) e.wajibMulai = 'Tanggal tidak valid';
   return e;
 };
+// Body PUT: { toleransi_persen, wajib_mulai (null = kunci mati), alasan? }.
 export const toSettingsPayload = ({ toleransiPersen, wajibMulai }, alasan = '') => ({
-  sonding_toleransi_persen: parseDecimal(toleransiPersen),
-  sonding_wajib_mulai: wajibMulai || null,
-  ...(alasan ? { alasan } : {})
+  toleransi_persen: parseDecimal(toleransiPersen),
+  wajib_mulai: wajibMulai || null,
+  ...(String(alasan || '').trim() ? { alasan: String(alasan).trim() } : {})
 });
-export const settingsSummary = (s) => `Toleransi ${formatNumber(s.toleransiPersen, 2)}% kapasitas \u00b7 ${s.wajibMulai ? `Wajib mulai ${formatDate(s.wajibMulai)}` : 'Kunci belum aktif'}`;
+export const settingsSummary = (s) => `Toleransi ${s.toleransiPersen !== null ? formatNumber(s.toleransiPersen, 2) : '-'}% kapasitas \u00b7 ${s.wajibMulai ? `Wajib mulai ${formatDate(s.wajibMulai)}` : 'Kunci belum aktif'}`;
+export const settingsErrors = (err) => {
+  const e = body(err)?.diagnostic?.errors || {};
+  return { toleransiPersen: e.toleransi_persen || '', wajibMulai: e.wajib_mulai || '' };
+};

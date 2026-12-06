@@ -17,7 +17,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 import { errorMessage, useSoundingDetail } from 'api/fuel-management';
-import { formatDate, formatNumber, normalizeSoundingDetail, signedLiter } from './utils';
+import { formatDate, formatDateTime, formatNumber, normalizeSoundingDetail, signedLiter } from './utils';
 
 // Rincian satu sonding: transaksi hari itu + riwayat perubahan (GET /soundings/:id).
 export default function SoundingDetailDialog({ id, onClose }) {
@@ -33,6 +33,16 @@ export default function SoundingDetailDialog({ id, onClose }) {
         {error && <Alert severity="error">{errorMessage(error, 'Gagal memuat rincian')}</Alert>}
         {d && (
           <>
+            {d.periode && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                Periode {d.periode}
+              </Typography>
+            )}
+            {!d.editable && d.transaksiBerikutnya.length > 0 && (
+              <Alert severity="info" sx={{ mb: 1.5 }}>
+                Terkunci: sudah ada transaksi hari berikutnya ({d.transaksiBerikutnya.slice(0, 5).join(', ')}).
+              </Alert>
+            )}
             <Typography variant="body2" sx={{ mb: 1.5 }}>
               Sonding {d.row.liter !== null ? `${formatNumber(d.row.liter, 2, 2)} L` : '-'} \u00b7 Sistem {d.row.stokSistem !== null ? `${formatNumber(d.row.stokSistem, 2, 2)} L` : '-'} \u00b7 Selisih {signedLiter(d.row.selisih)}
             </Typography>
@@ -43,21 +53,23 @@ export default function SoundingDetailDialog({ id, onClose }) {
                   <TableCell>Waktu</TableCell>
                   <TableCell>Jenis</TableCell>
                   <TableCell>Nomor</TableCell>
-                  <TableCell align="right">Liter</TableCell>
+                  <TableCell>Keterangan</TableCell>
+                  <TableCell align="right">Mutasi</TableCell>
                   <TableCell align="right">Saldo</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {d.transaksi.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5}>Tidak ada transaksi.</TableCell>
+                    <TableCell colSpan={6}>Tidak ada transaksi.</TableCell>
                   </TableRow>
                 )}
-                {d.transaksi.map((t, i) => (
-                  <TableRow key={`${t.nomor}-${i}`}>
+                {d.transaksi.map((t) => (
+                  <TableRow key={t.id}>
                     <TableCell>{t.waktu}</TableCell>
                     <TableCell>{t.jenis}</TableCell>
                     <TableCell>{t.nomor}</TableCell>
+                    <TableCell>{t.keterangan}</TableCell>
                     <TableCell align="right">{signedLiter(t.liter)}</TableCell>
                     <TableCell align="right">{t.saldo !== null ? formatNumber(t.saldo, 2, 2) : '-'}</TableCell>
                   </TableRow>
@@ -80,11 +92,11 @@ export default function SoundingDetailDialog({ id, onClose }) {
                     <TableCell colSpan={4}>Belum ada riwayat.</TableCell>
                   </TableRow>
                 )}
-                {d.riwayat.map((e, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{e.waktu}</TableCell>
+                {d.riwayat.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell>{formatDateTime(e.waktu)}</TableCell>
                     <TableCell>{e.oleh}</TableCell>
-                    <TableCell>{e.lama !== null ? `${e.lama} \u2192 ${e.baru}` : `${e.jenis || 'Dibuat'}: ${e.baru ?? ''}`}</TableCell>
+                    <TableCell>{`${e.jenis}${e.perubahan ? ` \u2014 ${e.perubahan}` : ''}`}</TableCell>
                     <TableCell>{e.alasan || '-'}</TableCell>
                   </TableRow>
                 ))}

@@ -480,7 +480,21 @@ export const fetchPartnerOptions = async () => normalizeList(unwrap(await axiosS
 // ---------------------------------------------------------------------------------------------
 export const SOUNDING_BASE = '/fuel-management/soundings';
 export const SOUNDING_SETTING_URL = '/fuel-management/settings/sounding';
-export const useSoundingAccess = () => useAccessOf(SOUNDING_BASE);
+// Izin Sonding Tutup: FAIL-CLOSED. GET /soundings/access gagal/403 = tanpa akses (tidak ada fallback izin penuh).
+export const useSoundingAccess = () => {
+  const { data, isLoading, error } = useSWR(`${SOUNDING_BASE}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => {
+    const r = data?.rows || null;
+    const denied = { read: false, insert: false, update: false, remove: false };
+    return {
+      access: r ? { read: r.can_read === true, insert: r.can_insert === true, update: r.can_update === true, remove: r.can_remove === true } : !isLoading && error ? denied : null,
+      accessLoading: isLoading,
+      accessError: !isLoading && !!error ? error : null
+    };
+  }, [data, isLoading, error]);
+};
+// Liter dari tinggi (cm) dihitung BE: POST /soundings/preview { tank_id, tinggi_cm } -> rows.liter.
+export const previewSounding = async (payload) => unwrap(await axiosServices({ url: `${SOUNDING_BASE}/preview`, method: 'POST', data: payload, ...json }));
 export const useSoundingDay = (dateOps) => {
   const { data, isLoading, error, isValidating, mutate } = useSWR(dateOps ? `${SOUNDING_BASE}${toQuery({ date_ops: dateOps })}` : null, fetcher, swrOptions);
   return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
