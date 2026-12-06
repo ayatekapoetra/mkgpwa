@@ -64,13 +64,21 @@ function SummaryBody({ summary, branchName }) {
         {' \u00b7 hari operasional 07.00\u201306.59'}
       </Typography>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <Kpi label="Tangki" value={summary.tangki === null ? '\u2014' : `${fmtInt(summary.tangki)} tangki`} sub="aktif di cabang ini" testId="kpi-tangki" />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <Kpi label="PO MTD" value={`${fmtInt(summary.po.jumlah)} PO`} sub={`${fmtLiter(summary.po.volume, 0)} \u00b7 ${fmtRp(summary.po.nilai)}`} testId="kpi-po" />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
+          <Kpi
+            label="Menunggu persetujuan"
+            value={summary.poMenunggu && summary.poMenunggu.jumlah !== null ? `${fmtInt(summary.poMenunggu.jumlah)} PO` : '\u2014'}
+            sub={summary.poMenunggu ? `${fmtLiter(summary.poMenunggu.volume, 0)} \u00b7 ${fmtRp(summary.poMenunggu.nilai)}` : ''}
+            testId="kpi-po-menunggu"
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} md={2.4}>
           <Kpi
             label="Menunggu verifikasi"
             value={fmtLiter(summary.menunggu.liter)}
@@ -78,7 +86,7 @@ function SummaryBody({ summary, branchName }) {
             testId="kpi-menunggu"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <Kpi label="Stok solar hari ini" value={fmtLiter(summary.stokTotal)} sub="saldo semua tangki cabang" testId="kpi-stok" />
         </Grid>
       </Grid>

@@ -93,6 +93,7 @@ export const normalizeBranchSummary = (payload) => {
   const r = payload.rows;
   if (!isObj(r)) return { ok: false, message: 'Respons ringkasan cabang tidak dikenali' };
   const po = isObj(r.po_mtd) ? r.po_mtd : {};
+  const poMenunggu = isObj(r.po_menunggu_mtd) ? r.po_menunggu_mtd : null;
   const keluar = isObj(r.solar_keluar_mtd) ? r.solar_keluar_mtd : {};
   const stok = isObj(r.stok_hari_ini) ? r.stok_hari_ini : {};
   const lookup = (k) => {
@@ -105,6 +106,7 @@ export const normalizeBranchSummary = (payload) => {
     periode: isObj(r.mtd) ? r.mtd : {},
     tangki: num(r.tangki),
     po: { jumlah: num(po.jumlah), volume: num(po.volume), nilai: num(po.nilai), menunggu: num(po.menunggu) },
+    poMenunggu: poMenunggu ? { jumlah: num(poMenunggu.jumlah), volume: num(poMenunggu.volume), nilai: num(poMenunggu.nilai) } : null,
     menunggu: { liter: num(r.menunggu_verifikasi_liter), jumlah: null }, // BE tidak mengirim jumlah penerimaan menunggu
     solarKeluar: JOB_KEYS.map((k) => ({ key: k, label: k, value: lookup(k) })),
     stokTotal: num(stok.total),

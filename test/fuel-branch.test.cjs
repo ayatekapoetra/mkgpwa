@@ -97,8 +97,8 @@ test('normalizeMyBranches: rows.diizinkan + branch_id; kosong = tidak ada cabang
   assert.deepEqual(my.branches.map((b) => b.nama), ['Kolonodale — MTK']);
   assert.equal(u.branchLabel(my.branches[0]), 'Kolonodale — MTK (awalan PO 5142)');
   const dua = u.normalizeMyBranches(S.my_dua);
-  assert.equal(dua.selectedId, '10');
-  assert.deepEqual(dua.branches.map((b) => b.id), ['1', '10']);
+  assert.equal(dua.selectedId, '13');
+  assert.deepEqual(dua.branches.map((b) => b.id), ['1', '13']);
   const none = u.normalizeMyBranches(S.my_kosong);
   assert.equal(none.none, true);
   assert.equal(none.selectedId, null);
@@ -116,6 +116,9 @@ test('normalizeBranchSummary: kartu, 4 pekerjaan, tabel tangki + status sonding 
   assert.equal(s.ok, true);
   assert.equal(s.tangki, 1);
   assert.deepEqual(s.po, { jumlah: 6, volume: 60000, nilai: 1320000000, menunggu: 4 });
+  assert.deepEqual(s.poMenunggu, { jumlah: 4, volume: 40000, nilai: 880000000 });
+  assert.equal(s.poMenunggu.jumlah, s.po.menunggu); // subset dari PO MTD, bukan tambahan
+  assert.equal(u.normalizeBranchSummary({ rows: { ...S.summary.rows, po_menunggu_mtd: undefined } }).poMenunggu, null);
   assert.equal(s.menunggu.liter, 0);
   assert.deepEqual(s.solarKeluar.map((j) => [j.label, j.value]), [['Mining', 100], ['Barging', 50], ['Eksplorasi', 0], ['Operation', 0]]);
   assert.equal(s.stokTotal, 8155.96);
@@ -277,7 +280,7 @@ test('transfer: tujuan menampilkan cabang + label "Lintas cabang" bila lintas_ca
   assert.equal((form.match(/<CrossBranchNote selected=\{values\.to\} \/>/g) || []).length, 2); // laptop + HP
   // respons asli GET /transfers/tank-options: asal = cabang aktif; tujuan = semua cabang + lintas_cabang
   const o = u.normalizeTransferTankOptions(S.tank_options);
-  assert.ok(o.asal.length >= 1 && o.asal.every((t) => t.lintas_cabang === false && t.branch_id === 10));
+  assert.ok(o.asal.length >= 1 && o.asal.every((t) => t.lintas_cabang === false && t.branch_id === 13));
   assert.ok(o.tujuan.length > o.asal.length);
   const lintas = o.tujuan.find((t) => t.kode === 'FT01');
   assert.deepEqual(u.tankBranchInfo(lintas), { nama: 'Kolonodale — MTK', lintas: true });
@@ -296,7 +299,7 @@ test('laporan: filter Cabang dari /reports/access, dikirim sebagai branch_id; Se
   const acc = r.resolveReportAccess({ data: S.report_access });
   assert.equal(acc.status, 'ok');
   // respons asli: rows.cabang = { semua_cabang, diizinkan[] } (BUKAN rows.branches)
-  assert.deepEqual(acc.branches.map((b) => [b.id, b.nama]), [['1', 'Kolonodale — MTK'], ['10', 'QA FUEL-008 Makassar (ubah)']]);
+  assert.deepEqual(acc.branches.map((b) => [b.id, b.nama]), [['1', 'Kolonodale — MTK'], ['13', 'QA FUEL-008 Makassar (ubah)']]);
   assert.deepEqual(r.resolveReportAccess({ data: { rows: { can_read: true, reports: ['purchases'] } } }).branches, []);
   assert.deepEqual(r.resolveReportAccess({ data: { rows: { can_read: true, reports: ['purchases'], branches: [{ id: 1, nama: 'x' }] } } }).branches, []);
   // laporan dengan branch_id: BE mengembalikan filters.branch_id + branch_nama
@@ -321,7 +324,11 @@ test('tab Cabang UI: pesan tanpa cabang, simpan -> revalidate semua, 2 breakpoin
   assert.match(ui, /NO_BRANCH_MESSAGE/);
   assert.match(ui, /saveMyBranch/);
   for (const t of ['Tangki', 'PO MTD', 'Menunggu verifikasi', 'Stok solar hari ini', 'Solar keluar MTD per pekerjaan', 'Sonding tutup kemarin']) assert.ok(ui.toLowerCase().includes(t.toLowerCase()), t);
-  assert.match(ui, /xs=\{12\} sm=\{6\} md=\{3\}/);
+  assert.match(ui, /xs=\{12\} sm=\{6\} md=\{2\.4\}/);
+  assert.match(ui, /label="Menunggu persetujuan"/);
+  assert.match(ui, /testId="kpi-po-menunggu"/);
+  assert.match(ui, /label="PO MTD" value=\{`\$\{fmtInt\(summary\.po\.jumlah\)\} PO`\}/); // kartu PO MTD tidak berubah
+  assert.ok(ui.indexOf('kpi-po"') < ui.indexOf('kpi-po-menunggu') && ui.indexOf('kpi-po-menunggu') < ui.indexOf('kpi-menunggu"'));
   const api = read('src/api/fuel-management.js');
   assert.match(api, /method: 'PUT', data: \{ branch_id/);
   assert.match(api, /startsWith\('\/fuel-management\/'\)/);
