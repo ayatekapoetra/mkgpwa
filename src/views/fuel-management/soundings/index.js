@@ -208,11 +208,13 @@ function SoundingContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const view = searchParams.get('view') === 'rekap' ? 'rekap' : 'sonding';
+  // ?tab=rekap (tautan dari Laporan) setara dengan ?view=rekap.
+  const view = searchParams.get('view') === 'rekap' || searchParams.get('tab') === 'rekap' ? 'rekap' : 'sonding';
   const { access, accessLoading, accessError } = useSoundingAccess();
 
   const changeView = (_e, value) => {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete('tab');
     if (value === 'rekap') params.set('view', 'rekap');
     else params.delete('view');
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });

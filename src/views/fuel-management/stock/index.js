@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import NextLink from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
@@ -60,6 +61,7 @@ import {
   normalizeOpenings,
   openingPreview,
   openingStatusText,
+  parseCardQuery,
   signedLiter,
   toOpeningPayload,
   todayWita,
@@ -128,9 +130,9 @@ function BalanceCards({ balances, loading, error, selectedId, onSelect }) {
   );
 }
 
-function CardTab({ tanks, tankId, setTankId }) {
-  const [dari, setDari] = useState(monthStart());
-  const [sampai, setSampai] = useState(todayWita());
+function CardTab({ tanks, tankId, setTankId, initialRange }) {
+  const [dari, setDari] = useState(initialRange?.dari || monthStart());
+  const [sampai, setSampai] = useState(initialRange?.sampai || todayWita());
   const [busy, setBusy] = useState(false);
   const filterErr = validateCardFilter({ tankId, dari, sampai });
   const params = useMemo(() => (filterErr.tankId || filterErr.dari ? {} : { tank_id: tankId, dari, sampai }), [tankId, dari, sampai, filterErr.tankId, filterErr.dari]);
@@ -417,12 +419,15 @@ function LabelTab() {
   );
 }
 
-export default function StockScreen() {
+function StockContent() {
+  const searchParams = useSearchParams();
+  // Query awal dari tautan Laporan Mutasi Stok: ?tank_id=&dari=&sampai= (hanya nilai awal).
+  const [initial] = useState(() => parseCardQuery((k) => searchParams.get(k)));
   const { access, accessLoading } = useStockAccess();
   const { raw, loading, error, mutate } = useStockBalances();
   const balances = useMemo(() => normalizeBalances(raw), [raw]);
   const [tanks, setTanks] = useState([]);
-  const [tankId, setTankId] = useState('');
+  const [tankId, setTankId] = useState(initial.tankId);
   const [tab, setTab] = useState('card');
 
   useEffect(() => {
@@ -462,7 +467,7 @@ export default function StockScreen() {
             <Tab value="labels" label="Label QR Unit" />
           </Tabs>
           <Box sx={{ p: { xs: 2, md: 2.5 } }}>
-            {tab === 'card' && <CardTab tanks={tanks} tankId={tankId} setTankId={setTankId} />}
+            {tab === 'card' && <CardTab tanks={tanks} tankId={tankId} setTankId={setTankId} initialRange={initial} />}
             {tab === 'opening' && <OpeningTab canInsert={!!access?.insert} canUpdate={!!access?.update} onSaved={() => mutate()} />}
             {tab === 'labels' && <LabelTab />}
           </Box>
@@ -472,5 +477,13 @@ export default function StockScreen() {
         </Typography>
       </Stack>
     </Box>
+  );
+}
+
+export default function StockScreen() {
+  return (
+    <Suspense fallback={null}>
+      <StockContent />
+    </Suspense>
   );
 }

@@ -217,3 +217,18 @@ export const addLabelUnit = (list, unit) => {
   if (list.length >= LABEL_MAX) return list;
   return [...list, unit];
 };
+
+// ---------- query awal Kartu Stok (tautan dari Laporan Mutasi Stok): ?tank_id=&dari=&sampai= ----------
+// Hanya dibaca sebagai nilai awal; nilai tidak valid diabaikan (tampilan default tetap).
+const QUERY_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const parseCardQuery = (get) => {
+  const read = (k) => String(typeof get === 'function' ? get(k) ?? '' : get?.[k] ?? '').trim();
+  const tankId = /^\d+$/.test(read('tank_id')) ? read('tank_id') : '';
+  let dari = QUERY_DATE.test(read('dari')) ? read('dari') : '';
+  let sampai = QUERY_DATE.test(read('sampai')) ? read('sampai') : '';
+  if (dari && sampai && dari > sampai) {
+    dari = '';
+    sampai = '';
+  }
+  return { tankId, dari, sampai };
+};
