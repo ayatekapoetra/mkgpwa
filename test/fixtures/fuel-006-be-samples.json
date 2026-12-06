@@ -48,7 +48,7 @@
     "rows": {
       "report": "dispensing",
       "judul": "Laporan Solar Keluar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -96,26 +96,26 @@
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "total_liter": 2876.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 521.25,
-          "transaksi": 30
+          "total_liter": 3440.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 651.25,
+          "transaksi": 38
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 542.25,
-          "transaksi": 33
+          "total_liter": 3461.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 672.25,
+          "transaksi": 41
         },
         "rentang": {
           "dari": "2026-11-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 542.25,
-          "transaksi": 33
+          "total_liter": 3461.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 672.25,
+          "transaksi": 41
         }
       },
       "tables": {
@@ -152,9 +152,9 @@
             {
               "pekerjaan": "Barging",
               "ab_liter": 0,
-              "dt_liter": 400.25,
-              "total_liter": 400.25,
-              "transaksi": 1
+              "dt_liter": 530.25,
+              "total_liter": 530.25,
+              "transaksi": 4
             },
             {
               "pekerjaan": "Eksplorasi",
@@ -165,10 +165,10 @@
             },
             {
               "pekerjaan": "Mining",
-              "ab_liter": 2347.5,
+              "ab_liter": 2781.5,
               "dt_liter": 42,
-              "total_liter": 2389.5,
-              "transaksi": 27
+              "total_liter": 2823.5,
+              "transaksi": 32
             },
             {
               "pekerjaan": "Operation",
@@ -180,10 +180,10 @@
           ],
           "total": {
             "pekerjaan": "Total",
-            "ab_liter": 2355.5,
-            "dt_liter": 542.25,
-            "total_liter": 2897.75,
-            "transaksi": 33
+            "ab_liter": 2789.5,
+            "dt_liter": 672.25,
+            "total_liter": 3461.75,
+            "transaksi": 41
           }
         },
         "per_tangki": {
@@ -296,10 +296,10 @@
             {
               "periode": "2026-12-03",
               "tangki": "T01",
-              "ab_liter": 300.5,
+              "ab_liter": 380.5,
               "dt_liter": 0,
-              "total_liter": 300.5,
-              "transaksi": 1
+              "total_liter": 380.5,
+              "transaksi": 2
             },
             {
               "periode": "2026-12-03",
@@ -316,6 +316,14 @@
               "dt_liter": 0,
               "total_liter": 50,
               "transaksi": 5
+            },
+            {
+              "periode": "2026-12-04",
+              "tangki": "T01",
+              "ab_liter": 354,
+              "dt_liter": 130,
+              "total_liter": 484,
+              "transaksi": 7
             },
             {
               "periode": "2026-12-04",
@@ -360,10 +368,10 @@
           ],
           "total": {
             "periode": "Total",
-            "ab_liter": 2355.5,
-            "dt_liter": 542.25,
-            "total_liter": 2897.75,
-            "transaksi": 33
+            "ab_liter": 2789.5,
+            "dt_liter": 672.25,
+            "total_liter": 3461.75,
+            "transaksi": 41
           }
         },
         "rincian": {
@@ -417,6 +425,8 @@
           ],
           "rows": [
             {
+              "id": 147,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0020",
               "tanggal": "2026-12-01",
@@ -428,6 +438,8 @@
               "jumlah": 7
             },
             {
+              "id": 143,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0016",
               "tanggal": "2026-12-01",
@@ -439,6 +451,8 @@
               "jumlah": 7
             },
             {
+              "id": 145,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0018",
               "tanggal": "2026-12-01",
@@ -450,6 +464,8 @@
               "jumlah": 7
             },
             {
+              "id": 142,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0015",
               "tanggal": "2026-12-02",
@@ -461,6 +477,8 @@
               "jumlah": 7
             },
             {
+              "id": 144,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0017",
               "tanggal": "2026-12-02",
@@ -472,6 +490,8 @@
               "jumlah": 7
             },
             {
+              "id": 172,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0038",
               "tanggal": "2026-12-02",
@@ -483,6 +503,8 @@
               "jumlah": 50
             },
             {
+              "id": 146,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0019",
               "tanggal": "2026-12-02",
@@ -494,6 +516,8 @@
               "jumlah": 7
             },
             {
+              "id": 171,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0037",
               "tanggal": "2026-12-02",
@@ -505,6 +529,8 @@
               "jumlah": 40
             },
             {
+              "id": 124,
+              "tank_id": 1,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0002",
               "tanggal": "2026-12-01",
@@ -516,6 +542,8 @@
               "jumlah": 200
             },
             {
+              "id": 170,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0036",
               "tanggal": "2026-12-01",
@@ -527,6 +555,8 @@
               "jumlah": 30
             },
             {
+              "id": 128,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0006",
               "tanggal": "2026-12-01",
@@ -538,6 +568,8 @@
               "jumlah": 100
             },
             {
+              "id": 178,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0041",
               "tanggal": "2026-12-01",
@@ -549,6 +581,8 @@
               "jumlah": 11
             },
             {
+              "id": 139,
+              "tank_id": 7,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0012",
               "tanggal": "2026-12-01",
@@ -560,6 +594,8 @@
               "jumlah": 25
             },
             {
+              "id": 127,
+              "tank_id": 7,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0005",
               "tanggal": "2026-12-03",
@@ -571,6 +607,8 @@
               "jumlah": 50
             },
             {
+              "id": 181,
+              "tank_id": 2,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0043",
               "tanggal": "2026-12-03",
@@ -582,6 +620,8 @@
               "jumlah": 5
             },
             {
+              "id": 125,
+              "tank_id": 1,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0003",
               "tanggal": "2026-12-02",
@@ -593,6 +633,8 @@
               "jumlah": 100
             },
             {
+              "id": 126,
+              "tank_id": 3,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0004",
               "tanggal": "2026-12-02",
@@ -604,6 +646,21 @@
               "jumlah": 400.25
             },
             {
+              "id": 203,
+              "tank_id": 1,
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0053",
+              "tanggal": "2026-12-04",
+              "jam": "06:59",
+              "unit": "YS 01",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 80
+            },
+            {
+              "id": 174,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0040",
               "tanggal": "2026-12-03",
@@ -615,6 +672,8 @@
               "jumlah": 10
             },
             {
+              "id": 183,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0044",
               "tanggal": "2026-12-03",
@@ -626,6 +685,8 @@
               "jumlah": 5
             },
             {
+              "id": 123,
+              "tank_id": 1,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0001",
               "tanggal": "2026-12-03",
@@ -637,6 +698,8 @@
               "jumlah": 300.5
             },
             {
+              "id": 130,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0008",
               "tanggal": "2026-12-03",
@@ -648,6 +711,8 @@
               "jumlah": 10
             },
             {
+              "id": 132,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0010",
               "tanggal": "2026-12-03",
@@ -659,6 +724,8 @@
               "jumlah": 10
             },
             {
+              "id": 179,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0042",
               "tanggal": "2026-12-03",
@@ -670,6 +737,8 @@
               "jumlah": 5
             },
             {
+              "id": 129,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0007",
               "tanggal": "2026-12-03",
@@ -681,6 +750,8 @@
               "jumlah": 10
             },
             {
+              "id": 133,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0011",
               "tanggal": "2026-12-03",
@@ -692,6 +763,8 @@
               "jumlah": 10
             },
             {
+              "id": 131,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0009",
               "tanggal": "2026-12-03",
@@ -703,6 +776,47 @@
               "jumlah": 10
             },
             {
+              "id": 204,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0054",
+              "tanggal": "2026-12-04",
+              "jam": "07:00",
+              "unit": "YS 01",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 64
+            },
+            {
+              "id": 201,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0051",
+              "tanggal": "2026-12-04",
+              "jam": "08:00",
+              "unit": "M 11",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 140
+            },
+            {
+              "id": 205,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0055",
+              "tanggal": "2026-12-04",
+              "jam": "08:00",
+              "unit": "M 12",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "id": 185,
+              "tank_id": 2,
               "ops_day": "2026-12-04",
               "nomor": "SK-2612-0045",
               "tanggal": "2026-12-04",
@@ -714,6 +828,21 @@
               "jumlah": 5
             },
             {
+              "id": 206,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0056",
+              "tanggal": "2026-12-04",
+              "jam": "09:00",
+              "unit": "DT 815",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 60
+            },
+            {
+              "id": 141,
+              "tank_id": 7,
               "ops_day": "2026-12-04",
               "nomor": "SK-2612-0014",
               "tanggal": "2026-12-04",
@@ -725,6 +854,47 @@
               "jumlah": 1456
             },
             {
+              "id": 208,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0058",
+              "tanggal": "2026-12-04",
+              "jam": "10:00",
+              "unit": "DT 816",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 30
+            },
+            {
+              "id": 202,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0052",
+              "tanggal": "2026-12-04",
+              "jam": "14:00",
+              "unit": "M 11",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 100
+            },
+            {
+              "id": 207,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0057",
+              "tanggal": "2026-12-04",
+              "jam": "16:00",
+              "unit": "DT 815",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 40
+            },
+            {
+              "id": 186,
+              "tank_id": 2,
               "ops_day": "2026-12-05",
               "nomor": "SK-2612-0046",
               "tanggal": "2026-12-05",
@@ -736,6 +906,8 @@
               "jumlah": 5
             },
             {
+              "id": 188,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0047",
               "tanggal": "2026-12-06",
@@ -747,6 +919,8 @@
               "jumlah": 3
             },
             {
+              "id": 190,
+              "tank_id": 5,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0048",
               "tanggal": "2026-12-06",
@@ -758,6 +932,8 @@
               "jumlah": 3
             },
             {
+              "id": 197,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0049",
               "tanggal": "2026-12-06",
@@ -769,6 +945,8 @@
               "jumlah": 1
             },
             {
+              "id": 199,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0050",
               "tanggal": "2026-12-06",
@@ -782,9 +960,9 @@
           ],
           "total": {
             "ops_day": "Total",
-            "jumlah": 2897.75
+            "jumlah": 3461.75
           },
-          "total_baris": 33,
+          "total_baris": 41,
           "terpotong": false
         }
       }
@@ -798,7 +976,7 @@
     "rows": {
       "report": "dispensing",
       "judul": "Laporan Solar Keluar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -846,26 +1024,26 @@
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "total_liter": 2876.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 521.25,
-          "transaksi": 30
+          "total_liter": 3440.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 651.25,
+          "transaksi": 38
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 542.25,
-          "transaksi": 33
+          "total_liter": 3461.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 672.25,
+          "transaksi": 41
         },
         "rentang": {
           "dari": "2026-11-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "ab_liter": 2355.5,
-          "dt_liter": 542.25,
-          "transaksi": 33
+          "total_liter": 3461.75,
+          "ab_liter": 2789.5,
+          "dt_liter": 672.25,
+          "transaksi": 41
         }
       },
       "tables": {
@@ -902,9 +1080,9 @@
             {
               "pekerjaan": "Barging",
               "ab_liter": 0,
-              "dt_liter": 400.25,
-              "total_liter": 400.25,
-              "transaksi": 1
+              "dt_liter": 530.25,
+              "total_liter": 530.25,
+              "transaksi": 4
             },
             {
               "pekerjaan": "Eksplorasi",
@@ -915,10 +1093,10 @@
             },
             {
               "pekerjaan": "Mining",
-              "ab_liter": 2347.5,
+              "ab_liter": 2781.5,
               "dt_liter": 42,
-              "total_liter": 2389.5,
-              "transaksi": 27
+              "total_liter": 2823.5,
+              "transaksi": 32
             },
             {
               "pekerjaan": "Operation",
@@ -930,10 +1108,10 @@
           ],
           "total": {
             "pekerjaan": "Total",
-            "ab_liter": 2355.5,
-            "dt_liter": 542.25,
-            "total_liter": 2897.75,
-            "transaksi": 33
+            "ab_liter": 2789.5,
+            "dt_liter": 672.25,
+            "total_liter": 3461.75,
+            "transaksi": 41
           }
         },
         "per_tangki": {
@@ -998,10 +1176,10 @@
             {
               "periode": "2026-12",
               "tangki": "T01",
-              "ab_liter": 600.5,
-              "dt_liter": 0,
-              "total_liter": 600.5,
-              "transaksi": 3
+              "ab_liter": 1034.5,
+              "dt_liter": 130,
+              "total_liter": 1164.5,
+              "transaksi": 11
             },
             {
               "periode": "2026-12",
@@ -1022,10 +1200,10 @@
           ],
           "total": {
             "periode": "Total",
-            "ab_liter": 2355.5,
-            "dt_liter": 542.25,
-            "total_liter": 2897.75,
-            "transaksi": 33
+            "ab_liter": 2789.5,
+            "dt_liter": 672.25,
+            "total_liter": 3461.75,
+            "transaksi": 41
           }
         },
         "rincian": {
@@ -1079,6 +1257,8 @@
           ],
           "rows": [
             {
+              "id": 147,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0020",
               "tanggal": "2026-12-01",
@@ -1090,6 +1270,8 @@
               "jumlah": 7
             },
             {
+              "id": 143,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0016",
               "tanggal": "2026-12-01",
@@ -1101,6 +1283,8 @@
               "jumlah": 7
             },
             {
+              "id": 145,
+              "tank_id": 3,
               "ops_day": "2026-11-30",
               "nomor": "SK-2612-0018",
               "tanggal": "2026-12-01",
@@ -1112,6 +1296,8 @@
               "jumlah": 7
             },
             {
+              "id": 142,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0015",
               "tanggal": "2026-12-02",
@@ -1123,6 +1309,8 @@
               "jumlah": 7
             },
             {
+              "id": 144,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0017",
               "tanggal": "2026-12-02",
@@ -1134,6 +1322,8 @@
               "jumlah": 7
             },
             {
+              "id": 172,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0038",
               "tanggal": "2026-12-02",
@@ -1145,6 +1335,8 @@
               "jumlah": 50
             },
             {
+              "id": 146,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0019",
               "tanggal": "2026-12-02",
@@ -1156,6 +1348,8 @@
               "jumlah": 7
             },
             {
+              "id": 171,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0037",
               "tanggal": "2026-12-02",
@@ -1167,6 +1361,8 @@
               "jumlah": 40
             },
             {
+              "id": 124,
+              "tank_id": 1,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0002",
               "tanggal": "2026-12-01",
@@ -1178,6 +1374,8 @@
               "jumlah": 200
             },
             {
+              "id": 170,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0036",
               "tanggal": "2026-12-01",
@@ -1189,6 +1387,8 @@
               "jumlah": 30
             },
             {
+              "id": 128,
+              "tank_id": 3,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0006",
               "tanggal": "2026-12-01",
@@ -1200,6 +1400,8 @@
               "jumlah": 100
             },
             {
+              "id": 178,
+              "tank_id": 2,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0041",
               "tanggal": "2026-12-01",
@@ -1211,6 +1413,8 @@
               "jumlah": 11
             },
             {
+              "id": 139,
+              "tank_id": 7,
               "ops_day": "2026-12-01",
               "nomor": "SK-2612-0012",
               "tanggal": "2026-12-01",
@@ -1222,6 +1426,8 @@
               "jumlah": 25
             },
             {
+              "id": 127,
+              "tank_id": 7,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0005",
               "tanggal": "2026-12-03",
@@ -1233,6 +1439,8 @@
               "jumlah": 50
             },
             {
+              "id": 181,
+              "tank_id": 2,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0043",
               "tanggal": "2026-12-03",
@@ -1244,6 +1452,8 @@
               "jumlah": 5
             },
             {
+              "id": 125,
+              "tank_id": 1,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0003",
               "tanggal": "2026-12-02",
@@ -1255,6 +1465,8 @@
               "jumlah": 100
             },
             {
+              "id": 126,
+              "tank_id": 3,
               "ops_day": "2026-12-02",
               "nomor": "SK-2612-0004",
               "tanggal": "2026-12-02",
@@ -1266,6 +1478,21 @@
               "jumlah": 400.25
             },
             {
+              "id": 203,
+              "tank_id": 1,
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0053",
+              "tanggal": "2026-12-04",
+              "jam": "06:59",
+              "unit": "YS 01",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 80
+            },
+            {
+              "id": 174,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0040",
               "tanggal": "2026-12-03",
@@ -1277,6 +1504,8 @@
               "jumlah": 10
             },
             {
+              "id": 183,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0044",
               "tanggal": "2026-12-03",
@@ -1288,6 +1517,8 @@
               "jumlah": 5
             },
             {
+              "id": 123,
+              "tank_id": 1,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0001",
               "tanggal": "2026-12-03",
@@ -1299,6 +1530,8 @@
               "jumlah": 300.5
             },
             {
+              "id": 130,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0008",
               "tanggal": "2026-12-03",
@@ -1310,6 +1543,8 @@
               "jumlah": 10
             },
             {
+              "id": 132,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0010",
               "tanggal": "2026-12-03",
@@ -1321,6 +1556,8 @@
               "jumlah": 10
             },
             {
+              "id": 179,
+              "tank_id": 2,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0042",
               "tanggal": "2026-12-03",
@@ -1332,6 +1569,8 @@
               "jumlah": 5
             },
             {
+              "id": 129,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0007",
               "tanggal": "2026-12-03",
@@ -1343,6 +1582,8 @@
               "jumlah": 10
             },
             {
+              "id": 133,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0011",
               "tanggal": "2026-12-03",
@@ -1354,6 +1595,8 @@
               "jumlah": 10
             },
             {
+              "id": 131,
+              "tank_id": 7,
               "ops_day": "2026-12-03",
               "nomor": "SK-2612-0009",
               "tanggal": "2026-12-03",
@@ -1365,6 +1608,47 @@
               "jumlah": 10
             },
             {
+              "id": 204,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0054",
+              "tanggal": "2026-12-04",
+              "jam": "07:00",
+              "unit": "YS 01",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 64
+            },
+            {
+              "id": 201,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0051",
+              "tanggal": "2026-12-04",
+              "jam": "08:00",
+              "unit": "M 11",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 140
+            },
+            {
+              "id": 205,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0055",
+              "tanggal": "2026-12-04",
+              "jam": "08:00",
+              "unit": "M 12",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "id": 185,
+              "tank_id": 2,
               "ops_day": "2026-12-04",
               "nomor": "SK-2612-0045",
               "tanggal": "2026-12-04",
@@ -1376,6 +1660,21 @@
               "jumlah": 5
             },
             {
+              "id": 206,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0056",
+              "tanggal": "2026-12-04",
+              "jam": "09:00",
+              "unit": "DT 815",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 60
+            },
+            {
+              "id": 141,
+              "tank_id": 7,
               "ops_day": "2026-12-04",
               "nomor": "SK-2612-0014",
               "tanggal": "2026-12-04",
@@ -1387,6 +1686,47 @@
               "jumlah": 1456
             },
             {
+              "id": 208,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0058",
+              "tanggal": "2026-12-04",
+              "jam": "10:00",
+              "unit": "DT 816",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 30
+            },
+            {
+              "id": 202,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0052",
+              "tanggal": "2026-12-04",
+              "jam": "14:00",
+              "unit": "M 11",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 100
+            },
+            {
+              "id": 207,
+              "tank_id": 1,
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0057",
+              "tanggal": "2026-12-04",
+              "jam": "16:00",
+              "unit": "DT 815",
+              "kategori": "DT",
+              "tangki": "T01",
+              "pekerjaan": "Barging",
+              "jumlah": 40
+            },
+            {
+              "id": 186,
+              "tank_id": 2,
               "ops_day": "2026-12-05",
               "nomor": "SK-2612-0046",
               "tanggal": "2026-12-05",
@@ -1398,6 +1738,8 @@
               "jumlah": 5
             },
             {
+              "id": 188,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0047",
               "tanggal": "2026-12-06",
@@ -1409,6 +1751,8 @@
               "jumlah": 3
             },
             {
+              "id": 190,
+              "tank_id": 5,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0048",
               "tanggal": "2026-12-06",
@@ -1420,6 +1764,8 @@
               "jumlah": 3
             },
             {
+              "id": 197,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0049",
               "tanggal": "2026-12-06",
@@ -1431,6 +1777,8 @@
               "jumlah": 1
             },
             {
+              "id": 199,
+              "tank_id": 7,
               "ops_day": "2026-12-06",
               "nomor": "SK-2612-0050",
               "tanggal": "2026-12-06",
@@ -1444,9 +1792,9 @@
           ],
           "total": {
             "ops_day": "Total",
-            "jumlah": 2897.75
+            "jumlah": 3461.75
           },
-          "total_baris": 33,
+          "total_baris": 41,
           "terpotong": false
         }
       }
@@ -1460,7 +1808,7 @@
     "rows": {
       "report": "purchases",
       "judul": "Laporan Pembelian (PO) Solar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -1653,6 +2001,7 @@
           ],
           "rows": [
             {
+              "po_id": 10,
               "nomor": "5142-260185",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
@@ -1665,6 +2014,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 14,
               "nomor": "5142-260186",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1677,6 +2027,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 15,
               "nomor": "5142-260187",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1689,6 +2040,7 @@
               "status_terima": "PENUH"
             },
             {
+              "po_id": 31,
               "nomor": "5142-260194",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
@@ -1701,6 +2053,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 32,
               "nomor": "5142-260195",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1713,6 +2066,7 @@
               "status_terima": "PENUH"
             },
             {
+              "po_id": 33,
               "nomor": "5142-260196",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1725,6 +2079,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 35,
               "nomor": "5142-260198",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1737,6 +2092,7 @@
               "status_terima": "PENUH"
             },
             {
+              "po_id": 36,
               "nomor": "5142-260199",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1749,6 +2105,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 37,
               "nomor": "5142-260200",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1761,6 +2118,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 38,
               "nomor": "5142-260201",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. AKR Corporindo Tbk",
@@ -1773,6 +2131,7 @@
               "status_terima": "DITUTUP"
             },
             {
+              "po_id": 39,
               "nomor": "5142-260202",
               "tanggal_po": "2026-12-05",
               "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
@@ -1802,7 +2161,7 @@
     "rows": {
       "report": "receipts",
       "judul": "Laporan Penerimaan Solar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -1851,7 +2210,7 @@
           "kedatangan": 48,
           "masuk_liter": 250855.84,
           "selisih_liter": -40644.16,
-          "menunggu_verifikasi": 0
+          "menunggu_verifikasi": 1
         },
         "ytd": {
           "dari": "2026-01-01",
@@ -1859,7 +2218,7 @@
           "kedatangan": 49,
           "masuk_liter": 252607.84,
           "selisih_liter": -43892.16,
-          "menunggu_verifikasi": 0
+          "menunggu_verifikasi": 1
         },
         "rentang": {
           "dari": "2026-11-01",
@@ -1867,7 +2226,7 @@
           "kedatangan": 49,
           "masuk_liter": 252607.84,
           "selisih_liter": -43892.16,
-          "menunggu_verifikasi": 0
+          "menunggu_verifikasi": 1
         }
       },
       "tables": {
@@ -2038,6 +2397,9 @@
           ],
           "rows": [
             {
+              "po_id": null,
+              "receipt_id": 74,
+              "tank_id": 1,
               "tanggal": "2026-11-20",
               "nomor": "TR-2611-0001",
               "po_nomor": "5142-260198",
@@ -2051,6 +2413,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 58,
+              "tank_id": 1,
               "tanggal": "2026-12-01",
               "nomor": "TR-2612-0058",
               "po_nomor": "5142-260195",
@@ -2064,6 +2429,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 65,
+              "tank_id": 1,
               "tanggal": "2026-12-01",
               "nomor": "TR-2612-0065",
               "po_nomor": "5142-260195",
@@ -2077,6 +2445,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 75,
+              "tank_id": 2,
               "tanggal": "2026-12-01",
               "nomor": "TR-2612-0074",
               "po_nomor": "5142-260198",
@@ -2090,6 +2461,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 57,
+              "tank_id": 1,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0057",
               "po_nomor": "5142-260195",
@@ -2103,6 +2477,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 59,
+              "tank_id": 2,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0059",
               "po_nomor": "5142-260195",
@@ -2116,6 +2493,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 64,
+              "tank_id": 1,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0064",
               "po_nomor": "5142-260195",
@@ -2129,6 +2509,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 66,
+              "tank_id": 2,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0066",
               "po_nomor": "5142-260195",
@@ -2142,6 +2525,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 72,
+              "tank_id": 1,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0072",
               "po_nomor": "5142-260198",
@@ -2155,6 +2541,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 76,
+              "tank_id": 2,
               "tanggal": "2026-12-02",
               "nomor": "TR-2612-0075",
               "po_nomor": "5142-260198",
@@ -2168,6 +2557,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 60,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0060",
               "po_nomor": "5142-260195",
@@ -2181,6 +2573,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 61,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0061",
               "po_nomor": "5142-260195",
@@ -2194,6 +2589,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 62,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0062",
               "po_nomor": "5142-260195",
@@ -2207,6 +2605,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 63,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0063",
               "po_nomor": "5142-260195",
@@ -2220,6 +2621,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 67,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0067",
               "po_nomor": "5142-260195",
@@ -2233,6 +2637,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 68,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0068",
               "po_nomor": "5142-260195",
@@ -2246,6 +2653,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 69,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0069",
               "po_nomor": "5142-260195",
@@ -2259,6 +2669,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 70,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0070",
               "po_nomor": "5142-260195",
@@ -2272,6 +2685,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 73,
+              "tank_id": 1,
               "tanggal": "2026-12-03",
               "nomor": "TR-2612-0073",
               "po_nomor": "5142-260198",
@@ -2285,6 +2701,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 77,
+              "tank_id": 2,
               "tanggal": "2026-12-04",
               "nomor": "TR-2612-0076",
               "po_nomor": "5142-260198",
@@ -2298,6 +2717,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 6,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0006",
               "po_nomor": "5142-260185",
@@ -2311,6 +2733,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 13,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0013",
               "po_nomor": "5142-260186",
@@ -2324,6 +2749,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 25,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0025",
               "po_nomor": "5142-260195",
@@ -2337,6 +2765,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 27,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0027",
               "po_nomor": "5142-260194",
@@ -2350,6 +2781,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 28,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0028",
               "po_nomor": "5142-260194",
@@ -2363,6 +2797,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 30,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0030",
               "po_nomor": "5142-260196",
@@ -2376,6 +2813,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 31,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0031",
               "po_nomor": "5142-260196",
@@ -2389,6 +2829,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 33,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0033",
               "po_nomor": "5142-260198",
@@ -2402,6 +2845,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 34,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0034",
               "po_nomor": "5142-260198",
@@ -2415,6 +2861,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 35,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0035",
               "po_nomor": "5142-260198",
@@ -2428,6 +2877,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 36,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0036",
               "po_nomor": "5142-260198",
@@ -2441,6 +2893,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 37,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0037",
               "po_nomor": "5142-260198",
@@ -2454,6 +2909,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 38,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0038",
               "po_nomor": "5142-260198",
@@ -2467,6 +2925,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 39,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0039",
               "po_nomor": "5142-260198",
@@ -2480,6 +2941,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 40,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0040",
               "po_nomor": "5142-260198",
@@ -2493,6 +2957,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 41,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0041",
               "po_nomor": "5142-260199",
@@ -2506,6 +2973,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 42,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0042",
               "po_nomor": "5142-260199",
@@ -2519,6 +2989,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 43,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0043",
               "po_nomor": "5142-260199",
@@ -2532,6 +3005,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 44,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0044",
               "po_nomor": "5142-260199",
@@ -2545,6 +3021,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 45,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0045",
               "po_nomor": "5142-260198",
@@ -2558,6 +3037,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 46,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0046",
               "po_nomor": "5142-260187",
@@ -2571,6 +3053,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 47,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0047",
               "po_nomor": "5142-260187",
@@ -2584,6 +3069,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 48,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0048",
               "po_nomor": "5142-260198",
@@ -2597,6 +3085,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 50,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0050",
               "po_nomor": "5142-260201",
@@ -2610,6 +3101,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 51,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0051",
               "po_nomor": "5142-260187",
@@ -2623,6 +3117,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 52,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0052",
               "po_nomor": "5142-260187",
@@ -2636,6 +3133,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 53,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0053",
               "po_nomor": "5142-260200",
@@ -2649,6 +3149,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 55,
+              "tank_id": 1,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0055",
               "po_nomor": "5142-260202",
@@ -2662,6 +3165,9 @@
               "status": "TERVERIFIKASI"
             },
             {
+              "po_id": null,
+              "receipt_id": 56,
+              "tank_id": 2,
               "tanggal": "2026-12-05",
               "nomor": "TR-2612-0056",
               "po_nomor": "5142-260202",
@@ -2693,7 +3199,7 @@
     "rows": {
       "report": "stock-mutation",
       "judul": "Laporan Mutasi Stok Solar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -2727,28 +3233,28 @@
           "sampai": "2026-12-06",
           "penerimaan": 10,
           "solar_keluar": 8,
-          "stok_akhir": 24943.01
+          "stok_akhir": 24379.01
         },
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "penerimaan": 9276.46,
-          "solar_keluar": 2876.75,
-          "stok_akhir": 24943.01
+          "penerimaan": 9336.46,
+          "solar_keluar": 3440.75,
+          "stok_akhir": 24379.01
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "penerimaan": 9276.46,
-          "solar_keluar": 2897.75,
-          "stok_akhir": 24943.01
+          "penerimaan": 9336.46,
+          "solar_keluar": 3461.75,
+          "stok_akhir": 24379.01
         },
         "rentang": {
           "dari": "2026-11-01",
           "sampai": "2026-12-06",
-          "penerimaan": 9276.46,
-          "solar_keluar": 2897.75,
-          "stok_akhir": 24943.01
+          "penerimaan": 9336.46,
+          "solar_keluar": 3461.75,
+          "stok_akhir": 24379.01
         }
       },
       "tables": {
@@ -2841,13 +3347,13 @@
               "nama": "Fuel Truck FT03",
               "awal": 0,
               "penerimaan": 0,
-              "transfer_masuk": 38,
+              "transfer_masuk": 98,
               "terima_mitra": 0,
               "solar_keluar": 3,
               "transfer_keluar": 2,
               "supply_mitra": 0,
               "lainnya": 3500,
-              "akhir": 3533
+              "akhir": 3593
             },
             {
               "tank_id": 6,
@@ -2871,11 +3377,11 @@
               "penerimaan": 6803.96,
               "transfer_masuk": 7,
               "terima_mitra": 15,
-              "solar_keluar": 600.5,
+              "solar_keluar": 1164.5,
               "transfer_keluar": 317.5,
               "supply_mitra": 513,
               "lainnya": 4204.8,
-              "akhir": 9599.76
+              "akhir": 9035.76
             },
             {
               "tank_id": 2,
@@ -2886,10 +3392,10 @@
               "transfer_masuk": 4,
               "terima_mitra": 0,
               "solar_keluar": 166,
-              "transfer_keluar": 38,
+              "transfer_keluar": 98,
               "supply_mitra": 0,
               "lainnya": 8760,
-              "akhir": 9874
+              "akhir": 9814
             },
             {
               "tank_id": 7,
@@ -2910,13 +3416,13 @@
             "tangki": "Total",
             "awal": 0,
             "penerimaan": 8117.96,
-            "transfer_masuk": 363.5,
+            "transfer_masuk": 423.5,
             "terima_mitra": 795,
-            "solar_keluar": 2897.75,
-            "transfer_keluar": 363.5,
+            "solar_keluar": 3461.75,
+            "transfer_keluar": 423.5,
             "supply_mitra": 513,
             "lainnya": 19440.8,
-            "akhir": 24943.01
+            "akhir": 24379.01
           }
         }
       }
@@ -2930,7 +3436,7 @@
     "rows": {
       "report": "stock-mutation",
       "judul": "Laporan Mutasi Stok Solar",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-12-01",
         "sampai": "2026-12-03",
@@ -2964,28 +3470,28 @@
           "sampai": "2026-12-06",
           "penerimaan": 10,
           "solar_keluar": 8,
-          "stok_akhir": 24943.01
+          "stok_akhir": 24379.01
         },
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "penerimaan": 9276.46,
-          "solar_keluar": 2876.75,
-          "stok_akhir": 24943.01
+          "penerimaan": 9336.46,
+          "solar_keluar": 3440.75,
+          "stok_akhir": 24379.01
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "penerimaan": 9276.46,
-          "solar_keluar": 2897.75,
-          "stok_akhir": 24943.01
+          "penerimaan": 9336.46,
+          "solar_keluar": 3461.75,
+          "stok_akhir": 24379.01
         },
         "rentang": {
           "dari": "2026-12-01",
           "sampai": "2026-12-03",
-          "penerimaan": 8795.96,
-          "solar_keluar": 1402.75,
-          "stok_akhir": 25976.51
+          "penerimaan": 8808.96,
+          "solar_keluar": 1482.75,
+          "stok_akhir": 25896.51
         }
       },
       "tables": {
@@ -3078,13 +3584,13 @@
               "nama": "Fuel Truck FT03",
               "awal": 0,
               "penerimaan": 0,
-              "transfer_masuk": 36,
+              "transfer_masuk": 49,
               "terima_mitra": 0,
               "solar_keluar": 0,
               "transfer_keluar": 0,
               "supply_mitra": 0,
               "lainnya": 3500,
-              "akhir": 3536
+              "akhir": 3549
             },
             {
               "tank_id": 6,
@@ -3108,11 +3614,11 @@
               "penerimaan": 6803.96,
               "transfer_masuk": 0,
               "terima_mitra": 0,
-              "solar_keluar": 600.5,
+              "solar_keluar": 680.5,
               "transfer_keluar": 300,
               "supply_mitra": 500.5,
               "lainnya": 4204.8,
-              "akhir": 9607.76
+              "akhir": 9527.76
             },
             {
               "tank_id": 2,
@@ -3123,10 +3629,10 @@
               "transfer_masuk": 0,
               "terima_mitra": 0,
               "solar_keluar": 156,
-              "transfer_keluar": 36,
+              "transfer_keluar": 49,
               "supply_mitra": 0,
               "lainnya": 8760,
-              "akhir": 9444
+              "akhir": 9431
             },
             {
               "tank_id": 7,
@@ -3147,13 +3653,13 @@
             "tangki": "Total",
             "awal": -21,
             "penerimaan": 7679.96,
-            "transfer_masuk": 336,
+            "transfer_masuk": 349,
             "terima_mitra": 780,
-            "solar_keluar": 1402.75,
-            "transfer_keluar": 336,
+            "solar_keluar": 1482.75,
+            "transfer_keluar": 349,
             "supply_mitra": 500.5,
             "lainnya": 19440.8,
-            "akhir": 25976.51
+            "akhir": 25896.51
           }
         },
         "harian": {
@@ -3446,13 +3952,13 @@
               "tank_id": 5,
               "awal": 3523,
               "penerimaan": 0,
-              "transfer_masuk": 13,
+              "transfer_masuk": 26,
               "terima_mitra": 0,
               "solar_keluar": 0,
               "transfer_keluar": 0,
               "supply_mitra": 0,
               "lainnya": 0,
-              "akhir": 3536
+              "akhir": 3549
             },
             {
               "hari": "2026-12-03",
@@ -3476,11 +3982,11 @@
               "penerimaan": 1752,
               "transfer_masuk": 0,
               "terima_mitra": 0,
-              "solar_keluar": 300.5,
+              "solar_keluar": 380.5,
               "transfer_keluar": 0,
               "supply_mitra": 500.5,
               "lainnya": 0,
-              "akhir": 9607.76
+              "akhir": 9527.76
             },
             {
               "hari": "2026-12-03",
@@ -3491,10 +3997,10 @@
               "transfer_masuk": 0,
               "terima_mitra": 0,
               "solar_keluar": 20,
-              "transfer_keluar": 13,
+              "transfer_keluar": 26,
               "supply_mitra": 0,
               "lainnya": 0,
-              "akhir": 9444
+              "akhir": 9431
             },
             {
               "hari": "2026-12-03",
@@ -3524,7 +4030,7 @@
     "rows": {
       "report": "partners",
       "judul": "Laporan Utang/Piutang Mitra",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -3688,6 +4194,7 @@
           ],
           "rows": [
             {
+              "transfer_id": 136,
               "ops_day": "2026-12-01",
               "nomor": "TRF-2612-0003",
               "mitra": "MPR",
@@ -3696,6 +4203,7 @@
               "jumlah": 700
             },
             {
+              "transfer_id": 135,
               "ops_day": "2026-12-03",
               "nomor": "TRF-2612-0002",
               "mitra": "MPR",
@@ -3704,6 +4212,7 @@
               "jumlah": 500.5
             },
             {
+              "transfer_id": 137,
               "ops_day": "2026-12-03",
               "nomor": "TRF-2612-0004",
               "mitra": "IMN",
@@ -3712,6 +4221,7 @@
               "jumlah": 80
             },
             {
+              "transfer_id": 150,
               "ops_day": "2026-12-05",
               "nomor": "TRF-2612-0007",
               "mitra": "MPR",
@@ -3720,6 +4230,7 @@
               "jumlah": 12.5
             },
             {
+              "transfer_id": 151,
               "ops_day": "2026-12-05",
               "nomor": "TRF-2612-0008",
               "mitra": "MPR",
@@ -3744,7 +4255,7 @@
     "rows": {
       "report": "efficiency",
       "judul": "Laporan Efisiensi Unit",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -3789,26 +4300,26 @@
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "solar_liter": 2876.75,
-          "tidak_efektif_liter": 0,
-          "unit": 2,
-          "unit_tanpa_standar": 2
+          "solar_liter": 3440.75,
+          "tidak_efektif_liter": 190,
+          "unit": 7,
+          "unit_tanpa_standar": 4
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "solar_liter": 2897.75,
-          "tidak_efektif_liter": 0,
-          "unit": 2,
-          "unit_tanpa_standar": 2
+          "solar_liter": 3461.75,
+          "tidak_efektif_liter": 190,
+          "unit": 7,
+          "unit_tanpa_standar": 3
         },
         "rentang": {
           "dari": "2026-11-01",
           "sampai": "2026-12-06",
-          "solar_liter": 2897.75,
-          "tidak_efektif_liter": 0,
-          "unit": 2,
-          "unit_tanpa_standar": 2
+          "solar_liter": 3461.75,
+          "tidak_efektif_liter": 190,
+          "unit": 7,
+          "unit_tanpa_standar": 4
         }
       },
       "tables": {
@@ -3878,6 +4389,42 @@
           ],
           "rows": [
             {
+              "equipment_id": 102,
+              "unit": "M 11",
+              "nama": "Excavator",
+              "model": "320GX",
+              "kategori": "AB",
+              "pengisian": 2,
+              "solar_liter": 240,
+              "hm_min": 1000,
+              "hm_max": 1010,
+              "jam_atau_km": 10,
+              "ritase": null,
+              "satuan": "L/jam",
+              "aktual": 24,
+              "standar": 14,
+              "efektivitas_pct": 58.33,
+              "tidak_efektif_liter": 100
+            },
+            {
+              "equipment_id": 105,
+              "unit": "M 12",
+              "nama": "Excavator",
+              "model": "320GX",
+              "kategori": "AB",
+              "pengisian": 1,
+              "solar_liter": 50,
+              "hm_min": 3000,
+              "hm_max": 3000,
+              "jam_atau_km": 0,
+              "ritase": null,
+              "satuan": "L/jam",
+              "aktual": null,
+              "standar": null,
+              "efektivitas_pct": null,
+              "tidak_efektif_liter": null
+            },
+            {
               "equipment_id": 1,
               "unit": "PC 06",
               "nama": "Excavator",
@@ -3894,13 +4441,31 @@
               "standar": null,
               "efektivitas_pct": null,
               "tidak_efektif_liter": null
+            },
+            {
+              "equipment_id": 69,
+              "unit": "YS 01",
+              "nama": "Excavator",
+              "model": "SK200-10",
+              "kategori": "AB",
+              "pengisian": 2,
+              "solar_liter": 144,
+              "hm_min": 2000,
+              "hm_max": 2008,
+              "jam_atau_km": 8,
+              "ritase": null,
+              "satuan": "L/jam",
+              "aktual": 18,
+              "standar": 16,
+              "efektivitas_pct": 88.89,
+              "tidak_efektif_liter": 16
             }
           ],
           "total": {
             "unit": "Total",
-            "pengisian": 25,
-            "solar_liter": 2355.5,
-            "tidak_efektif_liter": 0
+            "pengisian": 30,
+            "solar_liter": 2789.5,
+            "tidak_efektif_liter": 116
           }
         },
         "dump_truck": {
@@ -3975,14 +4540,50 @@
               "standar": null,
               "efektivitas_pct": null,
               "tidak_efektif_liter": null
+            },
+            {
+              "equipment_id": 57,
+              "unit": "DT 815",
+              "nama": "Fighter",
+              "model": "FN62FHD",
+              "kategori": "DT",
+              "pengisian": 2,
+              "solar_liter": 100,
+              "hm_min": 500,
+              "hm_max": 520,
+              "jam_atau_km": null,
+              "ritase": 4,
+              "satuan": "L/ritase",
+              "aktual": 25,
+              "standar": 6.5,
+              "efektivitas_pct": 26,
+              "tidak_efektif_liter": 74
+            },
+            {
+              "equipment_id": 58,
+              "unit": "DT 816",
+              "nama": "Fighter",
+              "model": "FN62FHD",
+              "kategori": "DT",
+              "pengisian": 1,
+              "solar_liter": 30,
+              "hm_min": 700,
+              "hm_max": 700,
+              "jam_atau_km": null,
+              "ritase": 0,
+              "satuan": "L/ritase",
+              "aktual": null,
+              "standar": null,
+              "efektivitas_pct": null,
+              "tidak_efektif_liter": null
             }
           ],
           "total": {
             "unit": "Total",
-            "pengisian": 8,
-            "solar_liter": 542.25,
-            "ritase": 0,
-            "tidak_efektif_liter": 0
+            "pengisian": 11,
+            "solar_liter": 672.25,
+            "ritase": 4,
+            "tidak_efektif_liter": 74
           }
         }
       },
@@ -4001,7 +4602,7 @@
     "rows": {
       "report": "pit-usage",
       "judul": "Laporan Pemakaian Solar per Pit/Material",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-11-01",
         "sampai": "2026-12-06",
@@ -4046,26 +4647,26 @@
         "mtd": {
           "dari": "2026-12-01",
           "sampai": "2026-12-06",
-          "total_liter": 2876.75,
-          "teralokasi_liter": 0,
-          "tanpa_ritase_liter": 2876.75,
-          "ritase": 0
+          "total_liter": 3440.75,
+          "teralokasi_liter": 404,
+          "tanpa_ritase_liter": 3036.75,
+          "ritase": 11
         },
         "ytd": {
           "dari": "2026-01-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "teralokasi_liter": 0,
-          "tanpa_ritase_liter": 2897.75,
-          "ritase": 0
+          "total_liter": 3461.75,
+          "teralokasi_liter": 404,
+          "tanpa_ritase_liter": 3057.75,
+          "ritase": 11
         },
         "rentang": {
           "dari": "2026-11-01",
           "sampai": "2026-12-06",
-          "total_liter": 2897.75,
-          "teralokasi_liter": 0,
-          "tanpa_ritase_liter": 2897.75,
-          "ritase": 0
+          "total_liter": 3461.75,
+          "teralokasi_liter": 404,
+          "tanpa_ritase_liter": 3057.75,
+          "ritase": 11
         }
       },
       "tables": {
@@ -4105,20 +4706,44 @@
           ],
           "rows": [
             {
+              "material": "Limonite",
+              "dt_liter": 25,
+              "ab_liter": 0,
+              "total_liter": 25,
+              "ritase_dt": 1,
+              "liter_per_ritase_dt": 25
+            },
+            {
+              "material": "OB",
+              "dt_liter": 0,
+              "ab_liter": 240,
+              "total_liter": 240,
+              "ritase_dt": 0,
+              "liter_per_ritase_dt": null
+            },
+            {
+              "material": "Saprolite",
+              "dt_liter": 75,
+              "ab_liter": 64,
+              "total_liter": 139,
+              "ritase_dt": 3,
+              "liter_per_ritase_dt": 25
+            },
+            {
               "material": "Tanpa ritase",
-              "dt_liter": 542.25,
-              "ab_liter": 2355.5,
-              "total_liter": 2897.75,
+              "dt_liter": 572.25,
+              "ab_liter": 2485.5,
+              "total_liter": 3057.75,
               "ritase_dt": 0,
               "liter_per_ritase_dt": null
             }
           ],
           "total": {
             "material": "Total",
-            "dt_liter": 542.25,
-            "ab_liter": 2355.5,
-            "total_liter": 2897.75,
-            "ritase_dt": 0
+            "dt_liter": 672.25,
+            "ab_liter": 2789.5,
+            "total_liter": 3461.75,
+            "ritase_dt": 4
           }
         },
         "per_pit": {
@@ -4157,11 +4782,47 @@
           ],
           "rows": [
             {
+              "material": "Limonite",
+              "pit_id": 67,
+              "pit": "PIT F ITAMATRA",
+              "kategori": "DT",
+              "liter": 25,
+              "ritase": 1,
+              "liter_per_ritase": 25
+            },
+            {
+              "material": "OB",
+              "pit_id": 68,
+              "pit": "PIT 2C1",
+              "kategori": "AB",
+              "liter": 240,
+              "ritase": 5,
+              "liter_per_ritase": 48
+            },
+            {
+              "material": "Saprolite",
+              "pit_id": 66,
+              "pit": "PIT C",
+              "kategori": "AB",
+              "liter": 64,
+              "ritase": 2,
+              "liter_per_ritase": 32
+            },
+            {
+              "material": "Saprolite",
+              "pit_id": 68,
+              "pit": "PIT 2C1",
+              "kategori": "DT",
+              "liter": 75,
+              "ritase": 3,
+              "liter_per_ritase": 25
+            },
+            {
               "material": "Tanpa ritase",
               "pit_id": null,
               "pit": "-",
               "kategori": "AB",
-              "liter": 2355.5,
+              "liter": 2485.5,
               "ritase": 0,
               "liter_per_ritase": null
             },
@@ -4170,15 +4831,15 @@
               "pit_id": null,
               "pit": "-",
               "kategori": "DT",
-              "liter": 542.25,
+              "liter": 572.25,
               "ritase": 0,
               "liter_per_ritase": null
             }
           ],
           "total": {
             "material": "Total",
-            "liter": 2897.75,
-            "ritase": 0
+            "liter": 3461.75,
+            "ritase": 11
           }
         }
       },
@@ -4196,7 +4857,7 @@
     "rows": {
       "report": "soundings",
       "judul": "Laporan Rekonsiliasi Sonding",
-      "dibuat_wita": "2026-12-06 17:21",
+      "dibuat_wita": "2026-12-06 17:55",
       "periode": {
         "dari": "2026-12-01",
         "sampai": "2026-12-05",
@@ -4247,7 +4908,7 @@
           "ok": 0,
           "selisih": 6,
           "belum": 0,
-          "selisih_bersih_liter": -2095.41,
+          "selisih_bersih_liter": -1531.41,
           "persen_ok": 0
         },
         "mtd": {
@@ -4257,7 +4918,7 @@
           "ok": 1,
           "selisih": 12,
           "belum": 17,
-          "selisih_bersih_liter": -5268.32,
+          "selisih_bersih_liter": -4624.32,
           "persen_ok": 3.33
         },
         "ytd": {
@@ -4267,7 +4928,7 @@
           "ok": 1,
           "selisih": 12,
           "belum": 17,
-          "selisih_bersih_liter": -5268.32,
+          "selisih_bersih_liter": -4624.32,
           "persen_ok": 3.33
         },
         "rentang": {
@@ -4277,7 +4938,7 @@
           "ok": 1,
           "selisih": 12,
           "belum": 17,
-          "selisih_bersih_liter": -5268.32,
+          "selisih_bersih_liter": -4624.32,
           "persen_ok": 3.33
         }
       },
@@ -4363,8 +5024,8 @@
               "ok": 1,
               "selisih": 2,
               "belum": 2,
-              "selisih_bersih_liter": 703,
-              "selisih_terbesar_liter": 764,
+              "selisih_bersih_liter": 630,
+              "selisih_terbesar_liter": 751,
               "selisih_terbesar_tanggal": "2026-12-03",
               "persen_ok": 20
             },
@@ -4375,8 +5036,8 @@
               "ok": 0,
               "selisih": 2,
               "belum": 3,
-              "selisih_bersih_liter": -721.92,
-              "selisih_terbesar_liter": -847.76,
+              "selisih_bersih_liter": -77.92,
+              "selisih_terbesar_liter": -767.76,
               "selisih_terbesar_tanggal": "2026-12-03",
               "persen_ok": 0
             },
@@ -4387,8 +5048,8 @@
               "ok": 0,
               "selisih": 3,
               "belum": 2,
-              "selisih_bersih_liter": -7024.4,
-              "selisih_terbesar_liter": -4616,
+              "selisih_bersih_liter": -6951.4,
+              "selisih_terbesar_liter": -4556,
               "selisih_terbesar_tanggal": "2026-12-05",
               "persen_ok": 0
             },
@@ -4411,7 +5072,7 @@
             "ok": 1,
             "selisih": 12,
             "belum": 17,
-            "selisih_bersih_liter": -5268.32,
+            "selisih_bersih_liter": -4624.32,
             "persen_ok": 3.33
           }
         },
@@ -4471,6 +5132,7 @@
           ],
           "rows": [
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "FT01",
               "tank_id": 3,
@@ -4484,6 +5146,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "FT02",
               "tank_id": 4,
@@ -4497,6 +5160,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "FT03",
               "tank_id": 5,
@@ -4510,6 +5174,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "T01",
               "tank_id": 1,
@@ -4523,6 +5188,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "T02",
               "tank_id": 2,
@@ -4536,6 +5202,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-01",
               "tangki": "TDN01",
               "tank_id": 7,
@@ -4549,6 +5216,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-02",
               "tangki": "FT01",
               "tank_id": 3,
@@ -4562,6 +5230,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-02",
               "tangki": "FT02",
               "tank_id": 4,
@@ -4575,6 +5244,7 @@
               "catatan": null
             },
             {
+              "sounding_id": 8,
               "tanggal": "2026-12-02",
               "tangki": "FT03",
               "tank_id": 5,
@@ -4588,6 +5258,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-02",
               "tangki": "T01",
               "tank_id": 1,
@@ -4601,6 +5272,7 @@
               "catatan": null
             },
             {
+              "sounding_id": 7,
               "tanggal": "2026-12-02",
               "tangki": "T02",
               "tank_id": 2,
@@ -4614,6 +5286,7 @@
               "catatan": "QA FUEL-007"
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-02",
               "tangki": "TDN01",
               "tank_id": 7,
@@ -4627,6 +5300,7 @@
               "catatan": null
             },
             {
+              "sounding_id": 18,
               "tanggal": "2026-12-03",
               "tangki": "FT01",
               "tank_id": 3,
@@ -4640,6 +5314,7 @@
               "catatan": "QA FUEL-007 T3b"
             },
             {
+              "sounding_id": 19,
               "tanggal": "2026-12-03",
               "tangki": "FT02",
               "tank_id": 4,
@@ -4653,45 +5328,49 @@
               "catatan": "QA FUEL-007 T3b"
             },
             {
+              "sounding_id": 9,
               "tanggal": "2026-12-03",
               "tangki": "FT03",
               "tank_id": 5,
               "tinggi_cm": 62,
               "liter_sonding": 4300,
-              "stok_sistem": 3536,
-              "selisih": 764,
+              "stok_sistem": 3549,
+              "selisih": 751,
               "toleransi": 25,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": "QA FUEL-007 ubah"
             },
             {
+              "sounding_id": 17,
               "tanggal": "2026-12-03",
               "tangki": "T01",
               "tank_id": 1,
               "tinggi_cm": 100,
               "liter_sonding": 8760,
-              "stok_sistem": 9607.76,
-              "selisih": -847.76,
+              "stok_sistem": 9527.76,
+              "selisih": -767.76,
               "toleransi": 100,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": "QA FUEL-007 T3b"
             },
             {
+              "sounding_id": 10,
               "tanggal": "2026-12-03",
               "tangki": "T02",
               "tank_id": 2,
               "tinggi_cm": 90,
               "liter_sonding": 7884,
-              "stok_sistem": 9444,
-              "selisih": -1560,
+              "stok_sistem": 9431,
+              "selisih": -1547,
               "toleransi": 100,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-03",
               "tangki": "TDN01",
               "tank_id": 7,
@@ -4705,6 +5384,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "FT01",
               "tank_id": 3,
@@ -4718,6 +5398,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "FT02",
               "tank_id": 4,
@@ -4731,12 +5412,13 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "FT03",
               "tank_id": 5,
               "tinggi_cm": null,
               "liter_sonding": null,
-              "stok_sistem": 3538,
+              "stok_sistem": 3598,
               "selisih": null,
               "toleransi": 25,
               "status": "BELUM",
@@ -4744,12 +5426,13 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "T01",
               "tank_id": 1,
               "tinggi_cm": null,
               "liter_sonding": null,
-              "stok_sistem": 9607.76,
+              "stok_sistem": 9043.76,
               "selisih": null,
               "toleransi": 100,
               "status": "BELUM",
@@ -4757,12 +5440,13 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "T02",
               "tank_id": 2,
               "tinggi_cm": null,
               "liter_sonding": null,
-              "stok_sistem": 9877,
+              "stok_sistem": 9817,
               "selisih": null,
               "toleransi": 100,
               "status": "BELUM",
@@ -4770,6 +5454,7 @@
               "catatan": null
             },
             {
+              "sounding_id": null,
               "tanggal": "2026-12-04",
               "tangki": "TDN01",
               "tank_id": 7,
@@ -4783,6 +5468,7 @@
               "catatan": null
             },
             {
+              "sounding_id": 15,
               "tanggal": "2026-12-05",
               "tangki": "FT01",
               "tank_id": 3,
@@ -4796,6 +5482,7 @@
               "catatan": null
             },
             {
+              "sounding_id": 16,
               "tanggal": "2026-12-05",
               "tangki": "FT02",
               "tank_id": 4,
@@ -4809,45 +5496,49 @@
               "catatan": null
             },
             {
+              "sounding_id": 14,
               "tanggal": "2026-12-05",
               "tangki": "FT03",
               "tank_id": 5,
               "tinggi_cm": 50,
               "liter_sonding": 3500,
-              "stok_sistem": 3538,
-              "selisih": -38,
+              "stok_sistem": 3598,
+              "selisih": -98,
               "toleransi": 25,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": null
             },
             {
+              "sounding_id": 11,
               "tanggal": "2026-12-05",
               "tangki": "T01",
               "tank_id": 1,
               "tinggi_cm": 111,
               "liter_sonding": 9723.6,
-              "stok_sistem": 9597.76,
-              "selisih": 125.84,
+              "stok_sistem": 9033.76,
+              "selisih": 689.84,
               "toleransi": 100,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": null
             },
             {
+              "sounding_id": 13,
               "tanggal": "2026-12-05",
               "tangki": "T02",
               "tank_id": 2,
               "tinggi_cm": 60,
               "liter_sonding": 5256,
-              "stok_sistem": 9872,
-              "selisih": -4616,
+              "stok_sistem": 9812,
+              "selisih": -4556,
               "toleransi": 100,
               "status": "SELISIH",
               "petugas": "QA E2E Staging",
               "catatan": null
             },
             {
+              "sounding_id": 12,
               "tanggal": "2026-12-05",
               "tangki": "TDN01",
               "tank_id": 7,
@@ -4882,7 +5573,7 @@
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-purchases-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 104151
+    "bytes": 104154
   },
   "GET reports/receipts?format=xlsx (meta)": {
     "status": 200,
@@ -4894,31 +5585,31 @@
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-receipts-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 121206
+    "bytes": 121211
   },
   "GET reports/dispensing?format=xlsx (meta)": {
     "status": 200,
     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "content_disposition": "attachment; filename=\"laporan-fuel-dispensing-2026-11-01_2026-12-06.xlsx\"",
-    "bytes": 38605
+    "bytes": 41479
   },
   "GET reports/dispensing?format=pdf (meta)": {
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-dispensing-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 113122
+    "bytes": 115338
   },
   "GET reports/stock-mutation?format=xlsx (meta)": {
     "status": 200,
     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "content_disposition": "attachment; filename=\"laporan-fuel-stock-mutation-2026-11-01_2026-12-06.xlsx\"",
-    "bytes": 22011
+    "bytes": 22012
   },
   "GET reports/stock-mutation?format=pdf (meta)": {
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-stock-mutation-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 100940
+    "bytes": 100953
   },
   "GET reports/partners?format=xlsx (meta)": {
     "status": 200,
@@ -4930,42 +5621,42 @@
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-partners-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 101006
+    "bytes": 101008
   },
   "GET reports/efficiency?format=xlsx (meta)": {
     "status": 200,
     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "content_disposition": "attachment; filename=\"laporan-fuel-efficiency-2026-11-01_2026-12-06.xlsx\"",
-    "bytes": 24044
+    "bytes": 25667
   },
   "GET reports/efficiency?format=pdf (meta)": {
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-efficiency-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 102910
+    "bytes": 105603
   },
   "GET reports/pit-usage?format=xlsx (meta)": {
     "status": 200,
     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "content_disposition": "attachment; filename=\"laporan-fuel-pit-usage-2026-11-01_2026-12-06.xlsx\"",
-    "bytes": 22704
+    "bytes": 23996
   },
   "GET reports/pit-usage?format=pdf (meta)": {
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-pit-usage-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 101210
+    "bytes": 102730
   },
   "GET reports/soundings?format=xlsx (meta)": {
     "status": 200,
     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "content_disposition": "attachment; filename=\"laporan-fuel-soundings-2026-11-01_2026-12-06.xlsx\"",
-    "bytes": 34079
+    "bytes": 34078
   },
   "GET reports/soundings?format=pdf (meta)": {
     "status": 200,
     "content_type": "application/pdf",
     "content_disposition": "attachment; filename=\"laporan-fuel-soundings-2026-11-01_2026-12-06.pdf\"",
-    "bytes": 111400
+    "bytes": 111168
   }
 }

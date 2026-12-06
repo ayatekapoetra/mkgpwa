@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import NextLink from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
@@ -36,6 +37,7 @@ import {
   normalizeReport,
   reportErrorMessage,
   reportFilename,
+  reportLink,
   resolveReportAccess,
   resolveReportTab,
   truncationNote,
@@ -74,7 +76,18 @@ export function SummaryCards({ cards }) {
   );
 }
 
-export function ReportTable({ table }) {
+// Sel tabel: teks biasa, atau tautan ke halaman sumber bila BE mengirim ID baris.
+function CellContent({ column, row, href }) {
+  const text = formatCell(column, row);
+  if (!href) return text;
+  return (
+    <Typography component={NextLink} href={href} color="primary" variant="body2" sx={{ textDecoration: 'underline' }} data-testid="report-link">
+      {text}
+    </Typography>
+  );
+}
+
+export function ReportTable({ table, reportKey, filters }) {
   const { columns, rows, total } = table;
   const note = truncationNote(table);
   return (
@@ -108,7 +121,7 @@ export function ReportTable({ table }) {
                 <TableRow key={i} hover>
                   {columns.map((c) => (
                     <TableCell key={c.key} align={isNumericCol(c) ? 'right' : 'left'} sx={{ color: cellTone(c, row[c.key]), whiteSpace: 'nowrap' }}>
-                      {formatCell(c, row)}
+                      <CellContent column={c} row={row} href={reportLink(reportKey, table.key, c.key, row, filters)} />
                     </TableCell>
                   ))}
                 </TableRow>
@@ -270,7 +283,7 @@ function ReportBody({ tabKey }) {
           <SummaryCards cards={cards} />
           {report.tables.map((t) => (
             <Box key={t.key} sx={{ mb: 1.5 }}>
-              <ReportTable table={t} />
+              <ReportTable table={t} reportKey={tab.key} filters={applied} />
             </Box>
           ))}
           {report.catatan.length > 0 && (

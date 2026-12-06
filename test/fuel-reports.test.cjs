@@ -76,8 +76,8 @@ test('menu: Laporan tanpa Transaksi tetap muncul di akhir', async () => {
 });
 
 
-// ===== FUEL-006 T2b: kontrak BE asli (fixture byte-identik samples.json BE 7c7a174) =====
-const FIXTURE_SHA256 = '0cb7733a75cfe9122ddf6024e94b2f181d2296e982c0a164fd4ff3cde46736a1';
+// ===== FUEL-006 T2b: kontrak BE asli (fixture byte-identik samples.json BE 2b29291 (FIX-1)) =====
+const FIXTURE_SHA256 = '288098903d1479e4f15210875d8eb30d13890aed4330243bb3c0d71e3757ce61';
 const fixtureRaw = () => fs.readFileSync(path.join(root, 'test/fixtures/fuel-006-be-samples.json'));
 const S = () => JSON.parse(fixtureRaw().toString('utf8'));
 const KEYS = ['purchases', 'receipts', 'dispensing', 'stock-mutation', 'partners', 'efficiency', 'pit-usage', 'soundings'];
@@ -185,8 +185,8 @@ test('kartu: 4 jendela Hari ini/MTD/YTD/Rentang dari summary BE (bukan dihitung 
   assert.equal(po.values[3].range, '01-11-2026 s/d 06-12-2026');
   assert.equal(po.values[0].range, '06-12-2026');
   const disp = u.buildCards(u.normalizeReport(sample('GET reports/dispensing'), 'dispensing'));
-  assert.equal(disp[0].values[1].value, '2.876,75'); // MTD
-  assert.equal(disp[0].values[3].value, '2.897,75'); // rentang
+  assert.equal(disp[0].values[1].value, '3.440,75'); // MTD
+  assert.equal(disp[0].values[3].value, '3.461,75'); // rentang
   // jendela hilang -> strip
   const noWin = u.buildCards({ cards: [{ key: 'a', label: 'A', type: 'num' }], summary: {} });
   assert.deepEqual(noWin[0].values.map((v) => v.value), ['\u2014', '\u2014', '\u2014', '\u2014']);
@@ -205,7 +205,7 @@ test('nol/kosong/negatif: format angka & sel null', async () => {
   assert.equal(u.formatByType('text', null), '\u2014');
   // unit tanpa standar (efisiensi): aktual/standar/efektivitas null -> strip, tidak diubah jadi 0
   const eff = u.normalizeReport(sample('GET reports/efficiency'), 'efficiency');
-  const ab = eff.tables.find((t) => t.key === 'alat_berat');
+  const ab = eff.tables.find((t) => t.key === 'dump_truck');
   const row = ab.rows[0];
   assert.equal(row.standar, null);
   assert.equal(u.formatCell(ab.columns.find((c) => c.key === 'standar'), row), '\u2014');
@@ -216,9 +216,9 @@ test('total tabel = objek total BE (global), baris total tidak dihitung dari bar
   const u = await load();
   const rep = u.normalizeReport(sample('GET reports/dispensing'), 'dispensing');
   const rin = rep.tables.find((t) => t.key === 'rincian');
-  assert.equal(rin.total.jumlah, 2897.75);
+  assert.equal(rin.total.jumlah, 3461.75);
   const col = rin.columns.find((c) => c.key === 'jumlah');
-  assert.equal(u.formatTotalCell(col, rin.total, 8), '2.897,75');
+  assert.equal(u.formatTotalCell(col, rin.total, 8), '3.461,75');
   assert.equal(u.formatTotalCell(rin.columns[0], rin.total, 0), 'Total'); // total.ops_day = 'Total' dari BE
   // total palsu lebih besar dari jumlah baris -> FE menampilkan angka BE
   const fake = { ...sample('GET reports/dispensing') };
@@ -243,9 +243,9 @@ test('Rincian Solar Keluar terpotong: catatan tampil hanya bila terpotong=true; 
   cut.rows.tables.rincian.total_baris = 5321;
   cut.rows.tables.rincian.total = { ops_day: 'Total', jumlah: 123456.75 };
   const t = u.normalizeReport(cut, 'dispensing').tables.find((x) => x.key === 'rincian');
-  assert.deepEqual(t.truncated, { shown: 33, total: 5321 });
+  assert.deepEqual(t.truncated, { shown: 41, total: 5321 });
   const note = u.truncationNote(t);
-  assert.match(note, /33 dari 5\.321 baris/);
+  assert.match(note, /41 dari 5\.321 baris/);
   assert.match(note, /Excel\/PDF/);
   assert.equal(t.total.jumlah, 123456.75);
 });
@@ -362,16 +362,99 @@ test('halaman: fail-closed (denied tanpa tab), tab geser, tombol hijau/merah, ta
   assert.match(ui, /Cetak PDF/);
   assert.match(ui, /xs=\{12\} sm=\{6\} md=\{3\}/);
   assert.match(ui, /overflowX: 'auto'/);
-  assert.doesNotMatch(ui, /NextLink|href=/); // deep-link T2a dihapus: BE tidak mengirim id & halaman tujuan tidak membaca dari/sampai
+  assert.match(ui, /reportLink\(reportKey/); // tautan FIX-2 (G-1) dibentuk dari ID BE
   const api = read('src/api/fuel-management.js');
   assert.doesNotMatch(api, /useReportAccess = \(\) => useAccessOf/); // tidak ada fallback "akses terbuka"
   const page = read('src/app/(dashboard)/fuel-management/reports/page.js');
   assert.match(page, /views\/fuel-management\/reports/);
 });
 
-test('halaman Transaksi/Master/Sonding dan axios.js tidak disentuh (cek dari git)', () => {
+test('halaman Penerimaan/Solar Keluar/Transfer/PO/Master dan axios.js tidak disentuh (cek dari git)', () => {
   const { execFileSync } = require('node:child_process');
-  const base = '52d1628';
-  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'transfers', 'stock', 'purchase-orders', 'soundings', 'master'].map((d) => `${V}/${d}`), 'src/utils/axios.js'], { cwd: root, encoding: 'utf8' });
+  const base = '20653b9'; // FIX-2 hanya boleh menyentuh query awal stock/soundings (dites terpisah)
+  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'transfers', 'purchase-orders', 'master'].map((d) => `${V}/${d}`), 'src/utils/axios.js'], { cwd: root, encoding: 'utf8' });
   assert.equal(out.trim(), '');
+});
+
+// ===== FUEL-006 FIX-2 (G-1): tautan dari baris laporan, dibentuk dari fixture BE asli =====
+async function loadWith(files) {
+  await load();
+  for (const f of files) await loadFile(`${V}/${f}`);
+}
+const tbl = (name, key) => S()[name].rows.tables[key];
+
+test('tautan: PO, Penerimaan, Solar Keluar, Transfer dibentuk dari ID fixture BE', async () => {
+  const u = await load();
+  const po = tbl('GET reports/purchases', 'daftar_po').rows[0];
+  assert.equal(u.reportLink('purchases', 'daftar_po', 'nomor', po), `/fuel-management/purchase-orders/${po.po_id}`);
+  const rc = tbl('GET reports/receipts', 'daftar').rows[0];
+  assert.equal(u.reportLink('receipts', 'daftar', 'nomor', rc), `/fuel-management/receipts/${rc.receipt_id}`);
+  const withPo = tbl('GET reports/receipts', 'daftar').rows.find((r) => r.po_id);
+  if (withPo) assert.equal(u.reportLink('receipts', 'daftar', 'po_nomor', withPo), `/fuel-management/purchase-orders/${withPo.po_id}`);
+  const dsp = tbl('GET reports/dispensing', 'rincian').rows[0];
+  assert.equal(u.reportLink('dispensing', 'rincian', 'nomor', dsp), `/fuel-management/dispensing/${dsp.id}`);
+  const tr = tbl('GET reports/partners', 'rincian').rows[0];
+  assert.equal(u.reportLink('partners', 'rincian', 'mitra', tr), `/fuel-management/transfers/${tr.transfer_id}`);
+});
+
+test('tautan: tangki Mutasi Stok -> Kartu Stok; tangki Rekonsiliasi -> Rekap, membawa tank_id/dari/sampai', async () => {
+  const u = await load();
+  const f = { dari: '2026-11-01', sampai: '2026-12-06', mode: 'ringkas' };
+  const st = tbl('GET reports/stock-mutation', 'per_tangki').rows[0];
+  assert.equal(u.reportLink('stock-mutation', 'per_tangki', 'tangki', st, f), `/fuel-management/stock?tank_id=${st.tank_id}&dari=2026-11-01&sampai=2026-12-06`);
+  const hr = tbl('GET reports/stock-mutation?mode=harian', 'harian').rows[0];
+  assert.match(u.reportLink('stock-mutation', 'harian', 'tangki', hr, f), /^\/fuel-management\/stock\?tank_id=\d+&dari=/);
+  const so = tbl('GET reports/soundings', 'per_tangki').rows[0];
+  assert.equal(u.reportLink('soundings', 'per_tangki', 'tangki', so, f), `/fuel-management/soundings?tab=rekap&tank_id=${so.tank_id}&dari=2026-11-01&sampai=2026-12-06`);
+  assert.match(u.reportLink('soundings', 'rincian_harian', 'tangki', tbl('GET reports/soundings', 'rincian_harian').rows[0], f), /tab=rekap&tank_id=\d+/);
+});
+
+test('tautan: tanpa ID (null/0/kosong) atau kolom lain -> tidak ada tautan', async () => {
+  const u = await load();
+  // semua baris daftar penerimaan fixture punya receipt_id; po_id null -> nomor PO tanpa tautan
+  const noPo = tbl('GET reports/receipts', 'daftar').rows.find((r) => r.po_id === null);
+  assert.ok(noPo);
+  assert.equal(u.reportLink('receipts', 'daftar', 'po_nomor', noPo), null);
+  assert.equal(u.reportLink('purchases', 'daftar_po', 'nomor', { po_id: null }), null);
+  assert.equal(u.reportLink('purchases', 'daftar_po', 'nomor', { po_id: 0 }), null);
+  assert.equal(u.reportLink('purchases', 'daftar_po', 'nomor', { po_id: '' }), null);
+  assert.equal(u.reportLink('purchases', 'daftar_po', 'pemasok_nama', tbl('GET reports/purchases', 'daftar_po').rows[0]), null);
+  assert.equal(u.reportLink('stock-mutation', 'per_tangki', 'tangki', { tangki: 'T01' }, {}), null);
+  assert.equal(u.reportLink('soundings', 'per_tangki', 'tangki', { tank_id: null }, {}), null);
+  assert.equal(u.reportLink('efficiency', 'alat_berat', 'unit', { equipment_id: 102 }), null);
+  assert.equal(u.reportLink('stock-mutation', 'per_tangki', 'tangki', { tank_id: 3 }, { dari: 'x', sampai: '' }), '/fuel-management/stock?tank_id=3');
+});
+
+test('tautan: setiap baris fixture ber-ID menghasilkan tautan ke rute yang ada di app', async () => {
+  const u = await load();
+  const routes = { 'purchase-orders': 'purchase-orders/[id]', receipts: 'receipts/[id]', dispensing: 'dispensing/[id]', transfers: 'transfers/[id]' };
+  const cases = [['purchases', 'GET reports/purchases', 'daftar_po', 'nomor'], ['receipts', 'GET reports/receipts', 'daftar', 'nomor'], ['dispensing', 'GET reports/dispensing', 'rincian', 'nomor'], ['partners', 'GET reports/partners', 'rincian', 'mitra']];
+  for (const [rk, name, tk, ck] of cases) {
+    for (const row of tbl(name, tk).rows) {
+      const href = u.reportLink(rk, tk, ck, row);
+      const m = /^\/fuel-management\/([a-z-]+)\/(\d+)$/.exec(href);
+      assert.ok(m, `${rk}/${tk}: ${href}`);
+      assert.ok(fs.existsSync(path.join(root, 'src/app/(dashboard)/fuel-management', routes[m[1]], 'page.js')), href);
+    }
+  }
+});
+
+test('Stok & Rekap membaca query awal; nilai tak valid diabaikan; tampilan tidak berubah', async () => {
+  await loadWith(['stock/utils.js']);
+  const st = await loadFile(`${V}/stock/utils.js`);
+  const sp = (q) => new URLSearchParams(q);
+  assert.deepEqual(st.parseCardQuery((k) => sp('tank_id=3&dari=2026-11-01&sampai=2026-12-06').get(k)), { tankId: '3', dari: '2026-11-01', sampai: '2026-12-06' });
+  assert.deepEqual(st.parseCardQuery((k) => sp('').get(k)), { tankId: '', dari: '', sampai: '' });
+  assert.deepEqual(st.parseCardQuery((k) => sp('tank_id=abc&dari=besok&sampai=2026-12-06').get(k)), { tankId: '', dari: '', sampai: '2026-12-06' });
+  assert.deepEqual(st.parseCardQuery((k) => sp('tank_id=3&dari=2026-12-07&sampai=2026-12-06').get(k)), { tankId: '3', dari: '', sampai: '' });
+  const so = await loadFile(`${V}/soundings/utils.js`);
+  const def = { dari: '2026-11-30', sampai: '2026-12-05', tank_id: '', status: '' };
+  assert.deepEqual(so.parseRecapQuery((k) => sp('').get(k), def), def);
+  assert.deepEqual(so.parseRecapQuery((k) => sp('tab=rekap&tank_id=3&dari=2026-11-01&sampai=2026-12-06').get(k), def), { dari: '2026-11-01', sampai: '2026-12-06', tank_id: '3', status: '' });
+  assert.deepEqual(so.parseRecapQuery((k) => sp('tank_id=x&dari=2026-12-07&sampai=2026-12-06').get(k), def), def);
+  // wiring: komponen memakai parser; ?tab=rekap membuka Rekap
+  assert.match(read(`${V}/stock/index.js`), /parseCardQuery\(\(k\) => searchParams\.get\(k\)\)/);
+  assert.match(read(`${V}/stock/index.js`), /useState\(initial\.tankId\)/);
+  assert.match(read(`${V}/soundings/recap.js`), /parseRecapQuery\(\(k\) => searchParams\.get\(k\)/);
+  assert.match(read(`${V}/soundings/index.js`), /searchParams\.get\('tab'\) === 'rekap'/);
 });

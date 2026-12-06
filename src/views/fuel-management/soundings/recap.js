@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -21,7 +22,7 @@ import Typography from '@mui/material/Typography';
 import { openNotification } from 'api/notification';
 import { downloadSoundingRecapXlsx, errorMessage, useSoundingRecap } from 'api/fuel-management';
 import { saveBlob } from '../purchase-orders/download';
-import { RECAP_CARDS, addDays, formatDate, formatNumber, normalizeRecap, operationalDay, recapCell, recapFilename, signedLiter, statusMeta, validateRecapFilter } from './utils';
+import { RECAP_CARDS, addDays, formatDate, formatNumber, normalizeRecap, operationalDay, parseRecapQuery, recapCell, recapFilename, signedLiter, statusMeta, validateRecapFilter } from './utils';
 import SoundingDetailDialog from './detail-dialog';
 
 const CELL_BG = { OK: 'success.lighter', SELISIH: 'error.lighter', BELUM: 'warning.lighter', TIDAK_WAJIB: 'action.hover', TIDAK_BERLAKU: 'action.hover' };
@@ -30,7 +31,8 @@ const notify = (color, message) => openNotification({ open: true, title: color, 
 // Sub-tab Rekap (PRD §5): filter, 4 kartu, matriks hari x tangki, rincian per sel, Unduh Excel.
 export default function RecapView() {
   const yesterday = addDays(operationalDay(), -1);
-  const [form, setForm] = useState({ dari: addDays(yesterday, -6), sampai: yesterday, tank_id: '', status: '' });
+  const searchParams = useSearchParams();
+  const [form, setForm] = useState(() => parseRecapQuery((k) => searchParams.get(k), { dari: addDays(yesterday, -6), sampai: yesterday, tank_id: '', status: '' }));
   const [applied, setApplied] = useState(form);
   const [filterError, setFilterError] = useState('');
   const [detailId, setDetailId] = useState(null);

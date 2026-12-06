@@ -400,3 +400,19 @@ export const settingsErrors = (err) => {
   const e = body(err)?.diagnostic?.errors || {};
   return { toleransiPersen: e.toleransi_persen || '', wajibMulai: e.wajib_mulai || '' };
 };
+
+// ---------- query awal Rekap (tautan dari Laporan Rekonsiliasi Sonding): ?view=rekap&tank_id=&dari=&sampai= ----------
+// Hanya nilai awal filter; nilai tidak valid diabaikan (default Rekap tetap).
+export const parseRecapQuery = (get, defaults) => {
+  const read = (k) => String(typeof get === 'function' ? get(k) ?? '' : get?.[k] ?? '').trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const out = { ...defaults };
+  if (/^\d+$/.test(read('tank_id'))) out.tank_id = read('tank_id');
+  const dari = date.test(read('dari')) ? read('dari') : '';
+  const sampai = date.test(read('sampai')) ? read('sampai') : '';
+  if (dari && sampai && !validateRecapFilter({ dari, sampai })) {
+    out.dari = dari;
+    out.sampai = sampai;
+  }
+  return out;
+};

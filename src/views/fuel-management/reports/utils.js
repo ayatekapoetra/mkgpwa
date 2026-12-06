@@ -265,3 +265,36 @@ export const truncationNote = (table) =>
     : '';
 
 export const reportYear = (f) => String(f?.sampai || '').slice(0, 4) || String(todayWita()).slice(0, 4);
+
+// ---------- tautan dari baris laporan ke halaman sumber (PRD-FUEL-006 v2 butir 3,4,8) ----------
+// Hanya dibentuk bila ID dari BE ada (bilangan bulat > 0); kalau tidak, sel tetap teks biasa. Tidak ada tebakan ID.
+const FUEL = '/fuel-management';
+const okId = (v) => (v !== null && v !== undefined && v !== '' && Number.isInteger(Number(v)) && Number(v) > 0 ? String(Number(v)) : '');
+const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '')).toString();
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+const rangeQuery = (f) => ({ dari: isDay(f?.dari) ? f.dari : '', sampai: isDay(f?.sampai) ? f.sampai : '' });
+
+// reportKey = kunci laporan (tab), tableKey = kunci tabel BE, colKey = kolom, filters = filter yang sedang diterapkan.
+export const reportLink = (reportKey, tableKey, colKey, row, filters) => {
+  if (!isObj(row)) return null;
+  const detail = (base, id) => (okId(id) ? `${FUEL}/${base}/${okId(id)}` : null);
+  switch (`${reportKey}/${tableKey}/${colKey}`) {
+    case 'purchases/daftar_po/nomor':
+    case 'receipts/daftar/po_nomor':
+      return detail('purchase-orders', row.po_id);
+    case 'receipts/daftar/nomor':
+      return detail('receipts', row.receipt_id);
+    case 'dispensing/rincian/nomor':
+      return detail('dispensing', row.id);
+    case 'partners/rincian/mitra':
+      return detail('transfers', row.transfer_id);
+    case 'stock-mutation/per_tangki/tangki':
+    case 'stock-mutation/harian/tangki':
+      return okId(row.tank_id) ? `${FUEL}/stock?${qs({ tank_id: okId(row.tank_id), ...rangeQuery(filters) })}` : null;
+    case 'soundings/per_tangki/tangki':
+    case 'soundings/rincian_harian/tangki':
+      return okId(row.tank_id) ? `${FUEL}/soundings?${qs({ tab: 'rekap', tank_id: okId(row.tank_id), ...rangeQuery(filters) })}` : null;
+    default:
+      return null;
+  }
+};
