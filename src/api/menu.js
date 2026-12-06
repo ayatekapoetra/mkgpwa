@@ -199,6 +199,33 @@ export const mergeFuelTransaksiMenu = (items) => {
   return result;
 };
 
+/**
+ * FUEL-006: item "Laporan" (submenu fuel-management-reports, url /fuel-management/reports) ditaruh
+ * tepat setelah "Transaksi" (Master | Transaksi | Laporan) dan aktif untuk semua sub-url laporan.
+ * Fungsi murni; node tanpa perubahan dikembalikan dengan referensi yang sama.
+ */
+export const FUEL_LAPORAN_URL = "/fuel-management/reports";
+export const mergeFuelLaporanMenu = (items) => {
+  if (!Array.isArray(items)) return items;
+  let changed = false;
+  const mapped = items.map((item) => {
+    if (!item || !Array.isArray(item.children)) return item;
+    const next = mergeFuelLaporanMenu(item.children);
+    if (next === item.children) return item;
+    changed = true;
+    return { ...item, children: next };
+  });
+  const idx = mapped.findIndex(
+    (item) => item && item.type !== "group" && item.type !== "collapse" && normalizePath(item.url) === FUEL_LAPORAN_URL,
+  );
+  if (idx < 0) return changed ? mapped : items;
+  const laporan = { ...mapped[idx], title: "Laporan", matchPrefixes: [FUEL_LAPORAN_URL] };
+  const rest = mapped.filter((_, i) => i !== idx);
+  const after = rest.findIndex((item) => item?.id === FUEL_TRANSAKSI_ID);
+  rest.splice(after >= 0 ? after + 1 : rest.length, 0, laporan);
+  return rest;
+};
+
 const menuIconsCache = new WeakMap();
 
 const transformMenuIcons = (menuItems) => {
@@ -326,7 +353,7 @@ export function useGetMenu() {
       dashboard: {
         ...source.dashboard,
         children: transformMenuIcons(
-          mergeFuelTransaksiMenu(source.dashboard.children),
+          mergeFuelLaporanMenu(mergeFuelTransaksiMenu(source.dashboard.children)),
         ),
       },
     };

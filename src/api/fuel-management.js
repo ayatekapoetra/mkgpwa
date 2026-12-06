@@ -543,3 +543,23 @@ export const fetchSoundingDay = async (dateOps) => {
     return null;
   }
 };
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-006 — Laporan Fuel Management. GET /fuel-management/reports/<endpoint>?dari&sampai&... -> { summary, tables, filters }.
+// format=xlsx|pdf -> unduhan blob. Kontrak masih ASUMSI PRD §4 sampai samples.json BE (T2b).
+// ---------------------------------------------------------------------------------------------
+export const REPORT_BASE = '/fuel-management/reports';
+export const useReportAccess = () => useAccessOf(REPORT_BASE);
+export const useReport = (endpoint, params, enabled = true) => {
+  const key = enabled && endpoint && params?.dari && params?.sampai ? `${REPORT_BASE}/${endpoint}${toQuery(params)}` : null;
+  const { data, isLoading, error, isValidating, mutate } = useSWR(key, fetcher, { ...swrOptions, keepPreviousData: false });
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+export const downloadReport = async (endpoint, params, format, filename) => {
+  try {
+    const res = await axiosServices.get(`${REPORT_BASE}/${endpoint}${toQuery({ ...params, format })}`, { responseType: 'blob', timeout: 180000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
