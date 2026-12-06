@@ -148,6 +148,9 @@ test('normalizeSoundingDetail (GET /:id & POST/PUT rows): rincian, transaksi, ri
   assert.equal(d.row.status, 'OK');
   assert.equal(d.editable, false);
   assert.deepEqual(d.transaksiBerikutnya, ['SK-2612-0033', 'TRF-2612-0011', 'TRF-2612-0012']);
+  const dl = u.normalizeSoundingDetail({ rows: { ...sample('GET /fuel-management/soundings/:id').rows, alasan_tidak_bisa_ubah: 'Tangki T02 sudah punya transaksi' } });
+  assert.equal(dl.lockedReason, 'Tangki T02 sudah punya transaksi');
+  assert.equal(d.lockedReason, '');
   assert.equal(d.periode, '02-12-2026 07.00 \u2013 03-12-2026 06.59 WITA');
   assert.equal(d.transaksi.length, 4);
   assert.deepEqual(d.transaksi.map((t) => t.liter), [-50, -100, 100, -60]);
@@ -360,6 +363,12 @@ test('integrasi file: rute, tab, API, UI pakai hasil BE, Terima Solar tidak dise
   assert.match(api, /SOUNDING_BASE = '\/fuel-management\/soundings'/);
   assert.match(api, /SOUNDING_SETTING_URL = '\/fuel-management\/settings\/sounding'/);
   const dv = read(`${V}/soundings/day-views.js`);
+  assert.ok(!/lockedReason/.test(dv), 'kolom Aksi/kartu HP tidak merender alasan terkunci (REV-2)');
+  assert.ok(!/Terkunci/.test(dv), 'tidak ada teks Terkunci di daftar (REV-2)');
+  const dd = read(`${V}/soundings/detail-dialog.js`);
+  assert.match(dd, /d\.lockedReason/);
+  assert.match(dd, /transaksiBerikutnya/);
+  assert.match(dd, /Terkunci/);
   assert.match(dv, /previewSounding/);
   assert.match(dv, /setTimeout/); // debounce preview
   const idx = read(`${V}/soundings/index.js`);

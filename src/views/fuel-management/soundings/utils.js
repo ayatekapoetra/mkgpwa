@@ -341,6 +341,7 @@ export const normalizeSoundingDetail = (payload) => {
     periode: r.periode ? `${formatOpsDateTime(r.periode.dari)} \u2013 ${formatOpsDateTime(r.periode.sampai)} WITA` : '',
     editable: r.bisa_ubah === true,
     stokBerubah: num(r.stok_berubah_sejak_simpan) ?? 0,
+    lockedReason: r.alasan_tidak_bisa_ubah || '',
     transaksiBerikutnya: asList(r.transaksi_hari_berikutnya),
     attachmentCount: num(r.jumlah_lampiran) ?? 0,
     transaksi: asList(r.transaksi).map((t) => ({
