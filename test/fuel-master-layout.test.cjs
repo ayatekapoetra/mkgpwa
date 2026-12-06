@@ -52,7 +52,7 @@ test('REV-1: tabel daftar Tangki tidak menampilkan kolom Nama (hanya di dialog E
   const t = fs.readFileSync(path.join(dir, 'master-tab.js'), 'utf8');
   const tk = t.slice(t.indexOf('tangki: ['), t.indexOf("'fuel-rate': ["));
   const ids = [...tk.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['kode', 'kapasitas', 'metode', 'tera']);
+  assert.deepEqual(ids, ['kode', 'kapasitas', 'metode', 'cabang']);
   const dlg = fs.readFileSync(path.join(dir, 'tank-dialog.js'), 'utf8');
   assert.match(dlg, /Nama tangki/);
 });

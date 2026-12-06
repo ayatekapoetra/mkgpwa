@@ -13,6 +13,7 @@ import MainCard from 'components/MainCard';
 import { useFuelAccess } from 'api/fuel-management';
 import { TABS, resolveTab } from './utils';
 import MasterTab from './master-tab';
+import BranchTab from './branch-tab'; // FUEL-008
 import SoundingSettingsCard from '../soundings/settings-card'; // FUEL-007
 
 // Ruang kanan agar tombol FAB tema tidak menimpa tepi tabel (pola PRESENTATION_FAB_SAFE_PX di production-monitoring).
@@ -56,8 +57,13 @@ function FuelMasterContent() {
           <Alert severity="warning">Anda tidak memiliki izin melihat Master Fuel Management.</Alert>
         ) : (
           <>
-            {tab === 'tangki' && <SoundingSettingsCard access={access} />}
-            <MasterTab key={tab} tab={tab} access={access} />
+            {tab === 'cabang' ? <BranchTab access={access} /> : <MasterTab key={tab} tab={tab} access={access} />}
+            {/* FUEL-008: Pengaturan Sonding dipindah ke BAWAH tabel tangki & panel kalibrasi (isi tidak berubah). */}
+            {tab === 'tangki' && (
+              <Box sx={{ mt: 2 }}>
+                <SoundingSettingsCard access={access} />
+              </Box>
+            )}
           </>
         )}
       </Box>

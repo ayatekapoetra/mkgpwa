@@ -143,7 +143,7 @@ export function ReportTable({ table, reportKey, filters }) {
   );
 }
 
-function ReportFilterBar({ tab, form, setForm, onApply, options, downloading, onDownload, disabled }) {
+function ReportFilterBar({ tab, form, setForm, onApply, options, downloading, onDownload, disabled, branches = [] }) {
   return (
     <Grid container spacing={1.5} sx={{ mb: 2 }} alignItems="center" data-testid="report-filter">
       <Grid item xs={6} md={2}>
@@ -152,6 +152,18 @@ function ReportFilterBar({ tab, form, setForm, onApply, options, downloading, on
       <Grid item xs={6} md={2}>
         <TextField type="date" size="small" fullWidth label="Sampai" value={form.sampai} onChange={(e) => setForm({ ...form, sampai: e.target.value })} InputLabelProps={{ shrink: true }} />
       </Grid>
+      {branches.length > 0 && (
+        <Grid item xs={6} md={2}>
+          <TextField select size="small" fullWidth label="Cabang" value={form.branch_id ?? ''} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} inputProps={{ 'data-testid': 'report-branch' }}>
+            <MenuItem value="">Semua</MenuItem>
+            {branches.map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.nama}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+      )}
       {tab.filters.map((f) => (
         <Grid item xs={6} md={2} key={f.key}>
           <TextField select size="small" fullWidth label={f.label} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}>
@@ -218,7 +230,7 @@ function useFilterOptions(tab) {
   }, [tab, master]);
 }
 
-function ReportBody({ tabKey }) {
+function ReportBody({ tabKey, branches }) {
   const tab = getReportTab(tabKey);
   const [form, setForm] = useState(() => defaultFilters(tabKey));
   const [applied, setApplied] = useState(form);
@@ -257,7 +269,7 @@ function ReportBody({ tabKey }) {
 
   return (
     <Box data-testid={`report-${tab.key}`}>
-      <ReportFilterBar tab={tab} form={form} setForm={setForm} onApply={apply} options={options} downloading={downloading} onDownload={download} disabled={loading || !!errText} />
+      <ReportFilterBar branches={branches} tab={tab} form={form} setForm={setForm} onApply={apply} options={options} downloading={downloading} onDownload={download} disabled={loading || !!errText} />
       {filterError && (
         <Alert severity="warning" sx={{ mb: 2 }}>
           {filterError}
@@ -336,7 +348,7 @@ export default function FuelReportsScreen() {
               ))}
             </Tabs>
           </Box>
-          <ReportBody key={tabKey} tabKey={tabKey} />
+          <ReportBody key={tabKey} tabKey={tabKey} branches={access.branches} />
         </>
       )}
     </Box>

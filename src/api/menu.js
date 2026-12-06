@@ -104,6 +104,10 @@ export async function clearUserMenuCaches() {
  * digabung di FE menjadi satu item "Transaksi" (data BE/izin/submenu tidak berubah).
  */
 export const FUEL_TRANSAKSI_ID = "fuel-transaksi";
+// FUEL-008: tab "Cabang" (tab PERTAMA) tanpa submenu BE (izin = Master Fuel, PRD R7); ditambahkan FE di depan tab Transaksi.
+export const FUEL_BRANCH_URL = "/fuel-management/branch";
+export const withFuelBranchTab = (tabs) =>
+  Array.isArray(tabs) && tabs.length ? [{ title: "Cabang", url: FUEL_BRANCH_URL }, ...tabs] : [];
 export const FUEL_TRANSAKSI_URLS = [
   "/fuel-management/purchase-orders",
   "/fuel-management/receipts",
@@ -188,7 +192,7 @@ export const mergeFuelTransaksiMenu = (items) => {
     url: tabs[0].url,
     icon: members[0].icon,
     tabs,
-    matchPrefixes: tabs.map((t) => t.url),
+    matchPrefixes: [FUEL_BRANCH_URL, ...tabs.map((t) => t.url)],
   };
 
   const result = [];

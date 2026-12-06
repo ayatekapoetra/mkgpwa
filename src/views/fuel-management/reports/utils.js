@@ -6,6 +6,7 @@
 import { formatNumber } from '../master/utils';
 import { formatDate, formatRp, todayWita } from '../purchase-orders/utils';
 import { addDays, operationalDay } from '../soundings/utils';
+import { reportBranchOptions } from '../branches/utils';
 
 export { formatNumber, formatDate, formatRp, addDays, operationalDay, todayWita };
 
@@ -149,7 +150,7 @@ export const resolveReportAccess = ({ data, error, loading } = {}) => {
   if (data?.diagnostic?.error || !isObj(rows) || rows.can_read !== true) return { status: 'denied', reports: [], message: data?.diagnostic?.message || 'Tidak memiliki akses membaca Laporan Fuel' };
   const reports = asList(rows.reports).filter((k) => REPORT_KEYS.includes(k));
   if (!reports.length) return { status: 'denied', reports: [], message: 'Tidak ada laporan yang boleh dibuka' };
-  return { status: 'ok', reports, message: '' };
+  return { status: 'ok', reports, message: '', branches: reportBranchOptions(rows) };
 };
 
 // ---------- rentang & filter ----------
@@ -161,7 +162,7 @@ export const defaultReportRange = (tabKey, now = new Date()) => {
   return { dari: monthStart(sampai), sampai };
 };
 export const defaultFilters = (tabKey, now = new Date()) => {
-  const f = { ...defaultReportRange(tabKey, now) };
+  const f = { ...defaultReportRange(tabKey, now), branch_id: '' }; // FUEL-008: filter Cabang ('' = Semua cabang yang diizinkan)
   getReportTab(tabKey).filters.forEach((x) => {
     f[x.key] = x.defaultValue !== undefined ? x.defaultValue : '';
   });

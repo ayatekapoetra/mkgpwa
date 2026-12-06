@@ -1,4 +1,4 @@
-import useSWR from 'swr';
+import useSWR, { mutate as globalMutate } from 'swr';
 import { useMemo } from 'react';
 import axiosServices, { fetcher } from 'utils/axios';
 import { filenameFromDisposition } from 'views/fuel-management/reports/utils';
@@ -15,8 +15,12 @@ export const toQuery = (params = {}) => {
   return qs ? `?${qs}` : '';
 };
 
-export const errorMessage = (err, fallback = 'Gagal mengirim data') =>
-  err?.response?.data?.diagnostic?.message || err?.diagnostic?.message || err?.message || fallback;
+export const errorMessage = (err, fallback = 'Gagal mengirim data') => {
+  // FUEL-008: BE menolak karena cabang aktif belum dipilih -> arahkan ke tab Cabang (interceptor me-reject body langsung).
+  const code = err?.rows?.code || err?.response?.data?.rows?.code;
+  if (code === 'CABANG_BELUM_DIPILIH') return 'Cabang belum dipilih. Buka tab Cabang (menu Transaksi › Cabang) lalu pilih cabang aktif.';
+  return err?.response?.data?.diagnostic?.message || err?.diagnostic?.message || err?.message || fallback;
+};
 
 // Detail error per kolom dari BE (diagnostic.errors / rows.errors) bila ada: { field: message }.
 export const fieldErrors = (err) => {
@@ -586,3 +590,38 @@ export const downloadReport = async (endpoint, params, format, fallbackName) => 
   }
   return { blob, filename: filenameFromDisposition(res.headers?.['content-disposition']) || fallbackName };
 };
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-008 — Cabang (PRD-FUEL-008 v4 §4). Kontrak SEMENTARA (fixture); wire-up ke kontrak BE asli = kartu T2b.
+// Penyaringan cabang untuk 6 tab Transaksi dilakukan BE berdasarkan cabang aktif user (tanpa param baru di FE).
+// ---------------------------------------------------------------------------------------------
+export const BRANCH_BASE = '/fuel-management/branches';
+
+export const useMyBranches = () => {
+  const { data, isLoading, error, mutate } = useSWR(`${BRANCH_BASE}/my`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { raw: data || null, loading: isLoading, error, mutate };
+};
+// Simpan pilihan cabang aktif, lalu revalidate semua data /fuel-management/* (tab lain tersaring cabang baru).
+export const revalidateFuelData = () => globalMutate((key) => typeof key === 'string' && key.startsWith('/fuel-management/'), undefined, { revalidate: true });
+export const saveMyBranch = async (branchId) => {
+  const res = unwrap(await axiosServices({ url: `${BRANCH_BASE}/my`, method: 'PUT', data: { branch_id: Number(branchId) }, ...json }));
+  await revalidateFuelData();
+  return res;
+};
+export const useBranchSummary = (branchId) => {
+  const { data, isLoading, error, isValidating, mutate } = useSWR(branchId ? `${BRANCH_BASE}/${branchId}/summary` : null, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { raw: data || null, loading: isLoading, error, validating: isValidating, mutate };
+};
+
+// Master Cabang (Master Fuel › Cabang)
+export const useBranchList = (params) => {
+  const { data, isLoading, error, isValidating, mutate } = useSWR(`${BRANCH_BASE}${toQuery(params)}`, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(() => ({ raw: data || null, list: normalizeList(data, Number(params?.perPage) || 25), loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate, params?.perPage]);
+};
+export const saveBranch = async (id, values) => unwrap(await axiosServices({ url: `${BRANCH_BASE}${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', data: values, ...json }));
+export const fetchBranchUsers = async (id) => unwrap(await axiosServices.get(`${BRANCH_BASE}/${id}/users`));
+export const saveBranchUsers = async (id, userIds) => unwrap(await axiosServices({ url: `${BRANCH_BASE}/${id}/users`, method: 'PUT', data: { user_ids: userIds.map(Number) }, ...json }));
+
+// Pindah cabang tangki + riwayat
+export const moveTankBranch = async (tankId, payload) => unwrap(await axiosServices({ url: `${FUEL_BASE}/tanks/${tankId}/move-branch`, method: 'POST', data: payload, ...json }));
+export const fetchTankBranchHistory = async (tankId) => unwrap(await axiosServices.get(`${FUEL_BASE}/tanks/${tankId}/branch-history`));

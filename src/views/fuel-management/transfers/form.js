@@ -20,6 +20,7 @@ import { openNotification } from 'api/notification';
 import { errorMessage, fetchPartnerOptions, fetchStockBalances, fetchTankOptions, fieldErrors, saveTransfer, useTransferAccess, useTransferDetail } from 'api/fuel-management';
 import { tankBalance } from '../dispensing/utils';
 import SoundingLockBox from '../soundings/lock-box';
+import CrossBranchNote from '../branches/cross-branch-note'; // FUEL-008
 import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 import {
   EMPTY_TRANSFER_FORM,
@@ -39,7 +40,7 @@ import {
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 const decimalProps = { inputMode: 'decimal', autoComplete: 'off' };
 
-function TankButtons({ label, tanks, value, onPick, error, balances }) {
+function TankButtons({ label, tanks, value, onPick, error, balances, extra }) {
   const saldo = tankBalance(value, balances);
   return (
     <Box>
@@ -61,6 +62,7 @@ function TankButtons({ label, tanks, value, onPick, error, balances }) {
           {error}
         </Typography>
       )}
+      {extra}
       {value && saldo !== null && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
           Saldo {value.kode} saat ini {formatNumber(saldo, 2, 2)} L
@@ -254,7 +256,7 @@ export default function TransferForm({ id }) {
                 )}
                 {t?.needTo && (
                   <Grid item md={6}>
-                    {pickRow('Tangki tujuan', tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id))), values.to, (k) => set('to', k), 'Tangki tujuan', errors.to, saldoInfo(values.to))}
+                    {pickRow('Tangki tujuan', tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id))), values.to, (k) => set('to', k), 'Tangki tujuan', errors.to, <>{saldoInfo(values.to)}<CrossBranchNote selected={values.to} /></>)}
                   </Grid>
                 )}
                 {t?.needPartner && (
@@ -350,7 +352,7 @@ export default function TransferForm({ id }) {
             </Stack>
 
             {t?.needFrom && <TankButtons label="Tangki asal" tanks={tanks} value={values.from} onPick={(k) => set('from', k)} error={errors.from} balances={balances} />}
-            {t?.needTo && <TankButtons label="Tangki tujuan" tanks={tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id)))} value={values.to} onPick={(k) => set('to', k)} error={errors.to} balances={balances} />}
+            {t?.needTo && <TankButtons label="Tangki tujuan" tanks={tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id)))} value={values.to} onPick={(k) => set('to', k)} error={errors.to} balances={balances} extra={<CrossBranchNote selected={values.to} />} />}
 
             {t?.needPartner && (
               <Box>

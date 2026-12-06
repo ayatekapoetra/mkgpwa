@@ -9,7 +9,9 @@ export const TABS = [
   { key: 'harga-periode', label: 'Harga Periode', addLabel: '+ Tambah Harga Periode' },
   { key: 'alamat-kirim', label: 'Alamat Kirim', addLabel: '+ Tambah Alamat Kirim' },
   // FUEL-005: mitra transfer solar (utang/piutang antar perusahaan)
-  { key: 'mitra-transfer', label: 'Mitra Transfer', addLabel: '+ Tambah Mitra' }
+  { key: 'mitra-transfer', label: 'Mitra Transfer', addLabel: '+ Tambah Mitra' },
+  // FUEL-008: daftar cabang khusus Fuel (tab ini memakai BranchTab sendiri, bukan MasterTab)
+  { key: 'cabang', label: 'Cabang', addLabel: '+ Cabang' }
 ];
 
 // Id baris per tab: kontrak BE supplier memakai pemasok_id, tab lain memakai id.
