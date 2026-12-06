@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Grid from '@mui/material/Grid';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import InputAdornment from '@mui/material/InputAdornment';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
@@ -68,6 +71,9 @@ function TankButtons({ label, tanks, value, onPick, error, balances }) {
 // Form Transfer: 3 jenis (tombol), field menyesuaikan jenis. Dipakai untuk Baru dan Ubah (admin, alasan wajib).
 export default function TransferForm({ id }) {
   const router = useRouter();
+  const theme = useTheme();
+  // REV-1: laptop (md ke atas) pakai tata letak lebar; di bawah md tampilan HP tidak berubah.
+  const wide = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
   const { access } = useTransferAccess();
   const { raw, loading: detailLoading, error: detailError } = useTransferDetail(id);
   const [values, setValues] = useState(EMPTY_TRANSFER_FORM());
@@ -134,6 +140,154 @@ export default function TransferForm({ id }) {
   };
 
   const field = (name, label, extra = {}) => ({ fullWidth: true, InputLabelProps: { shrink: true }, label, value: values[name], onChange: (e) => set(name, e.target.value), error: !!errors[name], helperText: errors[name] || ' ', ...extra });
+
+  if (wide) {
+    const sf = (name, label, extra = {}) => field(name, label, { size: 'small', ...extra });
+    const pickRow = (label, items, selected, onPick, ariaLabel, errorText, info) => (
+      <Box>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap role="group" aria-label={ariaLabel}>
+          <Typography variant="body2" sx={{ mr: 0.5 }}>
+            {label} *
+          </Typography>
+          {items.map((k) => {
+            const on = String(selected?.id) === String(k.id);
+            return (
+              <Button key={k.id} size="small" variant={on ? 'contained' : 'outlined'} aria-pressed={on} onClick={() => onPick(k)} sx={{ minWidth: 56 }}>
+                {k.kode}
+              </Button>
+            );
+          })}
+        </Stack>
+        {errorText && (
+          <Typography variant="caption" color="error" role="alert">
+            {errorText}
+          </Typography>
+        )}
+        {info}
+      </Box>
+    );
+    const saldoInfo = (tank) => {
+      const s = tankBalance(tank, balances);
+      return tank && s !== null ? (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+          Saldo {tank.kode} saat ini {formatNumber(s, 2, 2)} L
+        </Typography>
+      ) : null;
+    };
+    return (
+      <Box data-testid="transfer-form-wide">
+        <Typography variant="h4" component="h1" sx={{ mb: 0.5 }}>
+          {editing ? 'Ubah Transfer' : 'Transfer Solar'}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+          Fuel Management › Transfer › {editing ? 'Ubah' : 'Baru'}
+        </Typography>
+        {editing && detailLoading && <LinearProgress />}
+        {editing && detailError && <Alert severity="error">{errorMessage(detailError, 'Gagal memuat data')}</Alert>}
+        {(!editing || detail) && (
+          <MainCard>
+            <form noValidate onSubmit={(e) => e.preventDefault()}>
+              {optError && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {optError}
+                </Alert>
+              )}
+              {formError && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {formError}
+                </Alert>
+              )}
+              {!canSave && (
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                  Anda tidak memiliki izin {editing ? 'mengubah' : 'menambah'} Transfer.
+                </Alert>
+              )}
+
+              <Typography variant="h5" sx={{ mb: 1.5 }}>
+                Jenis transfer
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap role="group" aria-label="Jenis transfer">
+                {TRANSFER_TYPES.map((o) => {
+                  const on = values.jenis === o.value;
+                  return (
+                    <Button key={o.value} size="small" variant={on ? 'contained' : 'outlined'} aria-pressed={on} disabled={editing} onClick={() => setValues((v) => changeTransferType(v, o.value))}>
+                      {o.label}
+                    </Button>
+                  );
+                })}
+              </Stack>
+              {editing && (
+                <Typography variant="caption" color="text.secondary">
+                  Jenis tidak dapat diubah; hapus lalu buat baru bila salah jenis.
+                </Typography>
+              )}
+
+              <Typography variant="h5" sx={{ mt: 2, mb: 1.5 }}>
+                Detail
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item md={4}>
+                  <TextField {...sf('tanggal', 'Tanggal *', { type: 'date' })} />
+                </Grid>
+                <Grid item md={4}>
+                  <TextField {...sf('jam', 'Jam', { type: 'time' })} />
+                </Grid>
+                <Grid item md={4}>
+                  <TextField {...sf('jumlah', 'Jumlah *', { inputProps: decimalProps, InputProps: { endAdornment: <InputAdornment position="end">L</InputAdornment> } })} />
+                </Grid>
+                {t?.needFrom && (
+                  <Grid item md={6}>
+                    {pickRow('Tangki asal', tanks, values.from, (k) => set('from', k), 'Tangki asal', errors.from, saldoInfo(values.from))}
+                  </Grid>
+                )}
+                {t?.needTo && (
+                  <Grid item md={6}>
+                    {pickRow('Tangki tujuan', tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id))), values.to, (k) => set('to', k), 'Tangki tujuan', errors.to, saldoInfo(values.to))}
+                  </Grid>
+                )}
+                {t?.needPartner && (
+                  <Grid item md={6}>
+                    {pickRow('Mitra', partners, values.partner, (p) => set('partner', p), 'Mitra', errors.partner, !partners.length && !optError ? (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        Belum ada mitra aktif — tambahkan di Master Fuel › Mitra Transfer.
+                      </Typography>
+                    ) : null)}
+                  </Grid>
+                )}
+                {warn && (
+                  <Grid item md={12}>
+                    <Alert severity="warning">{warn}</Alert>
+                  </Grid>
+                )}
+                <Grid item md={editing ? 6 : 12}>
+                  <TextField {...sf('catatan', 'Catatan', { placeholder: '—', multiline: true, minRows: 2, inputProps: { maxLength: 255 } })} />
+                </Grid>
+                {editing && (
+                  <Grid item md={6}>
+                    <TextField {...sf('alasan', 'Alasan perubahan *', { value: alasan, onChange: (e) => setAlasan(e.target.value), multiline: true, minRows: 2, helperText: errors.alasan || 'Nilai lama → baru tercatat di Riwayat; kartu stok dikoreksi otomatis.', inputProps: { maxLength: 500 } })} />
+                  </Grid>
+                )}
+                <Grid item md={12}>
+                  <Alert severity="info" icon={false} data-testid="transfer-effect">
+                    {transferEffectText(values)}
+                  </Alert>
+                </Grid>
+              </Grid>
+
+              <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 2 }}>
+                <Button onClick={() => router.push(TRANSFER_LIST_PATH)} disabled={saving}>
+                  Batal
+                </Button>
+                <Button variant="contained" onClick={submit} disabled={saving || !canSave}>
+                  {saving ? 'Menyimpan…' : 'Simpan'}
+                </Button>
+              </Stack>
+            </form>
+          </MainCard>
+        )}
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
