@@ -369,3 +369,18 @@ export const bastLabel = (opt, receipt) => `${opt.label} (${fmtL(opt.value === '
 export const bastFilename = (receipt, dasar) => `BAST-${String(receipt?.po_nomor || receipt?.nomor || 'PO').replace(/[^A-Za-z0-9._-]+/g, '_')}-${receipt?.nomor || receipt?.id}-${dasar}.pdf`;
 
 export const listRowActions = (row) => ({ view: true, edit: ['DRAFT', 'DITOLAK'].includes(String(row?.status || '').toUpperCase()) });
+
+// REV-2: ringkasan global daftar Penerimaan. Respons BE: { diagnostic, rows: { dalam_perjalanan: {po, liter}, menunggu_verifikasi: {po, liter} } }.
+const summaryPart = (p) => {
+  const po = Number(p?.po);
+  const liter = Number(p?.liter);
+  return p && Number.isFinite(po) && Number.isFinite(liter) ? { po, liter } : null;
+};
+
+export const normalizeReceiptSummary = (raw) => {
+  if (!raw || raw.diagnostic?.error) return { dalam_perjalanan: null, menunggu_verifikasi: null };
+  return { dalam_perjalanan: summaryPart(raw.rows?.dalam_perjalanan), menunggu_verifikasi: summaryPart(raw.rows?.menunggu_verifikasi) };
+};
+
+// "2 PO, 20.000 L"; data tidak ada/gagal -> "-".
+export const summaryText = (part) => (part ? `${formatNumber(part.po, 0)} PO, ${formatNumber(part.liter, 2)} L` : '-');

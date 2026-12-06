@@ -272,6 +272,12 @@ export const useReceiptList = (params) => {
   );
 };
 
+// REV-2: ringkasan global (Dalam perjalanan / Menunggu verifikasi). Gagal tidak boleh mengganggu daftar.
+export const useReceiptSummary = () => {
+  const { data, error, isLoading, mutate } = useSWR(`${RECEIPT_BASE}/summary`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { summaryRaw: data || null, summaryError: error, summaryLoading: isLoading, summaryMutate: mutate };
+};
+
 export const useReceiptDetail = (id) => {
   const { data, isLoading, error, mutate } = useSWR(id ? `${RECEIPT_BASE}/${id}` : null, fetcher, swrOptions);
   return { receiptRaw: data || null, receiptLoading: isLoading, receiptError: error, receiptMutate: mutate };

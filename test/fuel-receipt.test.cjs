@@ -304,3 +304,30 @@ test('detail.js memakai normalizePoDetailSummary(detail.penerimaan); kartu menam
   const c = fs.readFileSync(path.join(root, R, 'PoReceiptCard.js'), 'utf8');
   assert.match(c, /formatDateTime\(summary\.ditutup_at\)/);
 });
+
+// REV-2 FUEL-005: panel ringkasan (fixture = respons BE asli staging 479c4d3).
+test('REV-2 summary: normalizer respons BE asli + teks "<po> PO, <liter> L"', async () => {
+  const u = await load();
+  const real = { diagnostic: { ver: 1, error: false }, rows: { dalam_perjalanan: { po: 0, liter: 0 }, menunggu_verifikasi: { po: 1, liter: 9986.4 } } };
+  const s = u.normalizeReceiptSummary(real);
+  assert.deepEqual(s.dalam_perjalanan, { po: 0, liter: 0 });
+  assert.equal(u.summaryText(s.dalam_perjalanan), '0 PO, 0 L');
+  assert.equal(u.summaryText(s.menunggu_verifikasi), '1 PO, 9.986,4 L');
+  const nz = u.normalizeReceiptSummary({ diagnostic: { ver: 1, error: false }, rows: { dalam_perjalanan: { po: 2, liter: 20000 }, menunggu_verifikasi: { po: 1, liter: 9995.16 } } });
+  assert.equal(u.summaryText(nz.dalam_perjalanan), '2 PO, 20.000 L');
+  assert.equal(u.summaryText(nz.menunggu_verifikasi), '1 PO, 9.995,16 L');
+});
+
+test('REV-2 summary: gagal/kosong -> "-"; index.js memakai hook & judul panel', async () => {
+  const u = await load();
+  for (const bad of [null, undefined, {}, { diagnostic: { error: true }, rows: {} }]) {
+    const s = u.normalizeReceiptSummary(bad);
+    assert.equal(u.summaryText(s.dalam_perjalanan), '-');
+    assert.equal(u.summaryText(s.menunggu_verifikasi), '-');
+  }
+  const idx = src(`${R}/index.js`);
+  assert.match(idx, /useReceiptSummary/);
+  assert.match(idx, /Dalam perjalanan/);
+  assert.match(idx, /Menunggu verifikasi/);
+  assert.match(src('src/api/fuel-management.js'), /RECEIPT_BASE\}\/summary/);
+});
