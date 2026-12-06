@@ -19,6 +19,8 @@ import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import { errorMessage, fetchPartnerOptions, fetchStockBalances, fetchTankOptions, fieldErrors, saveTransfer, useTransferAccess, useTransferDetail } from 'api/fuel-management';
 import { tankBalance } from '../dispensing/utils';
+import SoundingLockBox from '../soundings/lock-box';
+import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 import {
   EMPTY_TRANSFER_FORM,
   TRANSFER_LIST_PATH,
@@ -80,6 +82,7 @@ export default function TransferForm({ id }) {
   const [alasan, setAlasan] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [lock, setLock] = useState(null); // FUEL-007 kunci sonding
   const [tanks, setTanks] = useState([]);
   const [partners, setPartners] = useState([]);
   const [balances, setBalances] = useState(null);
@@ -120,6 +123,8 @@ export default function TransferForm({ id }) {
   const warn = sourceStockWarning(values, tankBalance(values.from, balances));
   const canSave = editing ? !!access?.update : access ? !!access.insert : true;
 
+  const locked = lockAppliesTo(lock, [values.from?.id, values.to?.id], values);
+
   const submit = async () => {
     const found = validateTransferForm(values, { reasonRequired: editing, alasan });
     setErrors(found);
@@ -131,6 +136,12 @@ export default function TransferForm({ id }) {
       notify('success', editing ? 'Transfer diperbarui.' : 'Transfer tersimpan.');
       router.push(TRANSFER_LIST_PATH);
     } catch (err) {
+      const sondingLock = parseSondingLock(err); // FUEL-007: 422 SONDING_BELUM
+      if (sondingLock) {
+        const t = [values.from, values.to].find((k) => String(k?.id) === String(sondingLock.tankId)) || values.from;
+        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? t?.id ?? null, kode: sondingLock.kode || t?.kode || '', stamp: lockStamp(values) });
+        return;
+      }
       const fe = fieldErrors(err);
       if (Object.keys(fe).length) setErrors((e) => ({ ...e, ...fe }));
       setFormError(errorMessage(err, 'Gagal menyimpan transfer'));
@@ -197,6 +208,7 @@ export default function TransferForm({ id }) {
                   {formError}
                 </Alert>
               )}
+              {locked && <SoundingLockBox lock={lock} tank={[values.from, values.to].find((k) => String(k?.id) === String(lock?.tankId))} />}
               {!canSave && (
                 <Alert severity="warning" sx={{ mb: 2 }}>
                   Anda tidak memiliki izin {editing ? 'mengubah' : 'menambah'} Transfer.
@@ -278,7 +290,7 @@ export default function TransferForm({ id }) {
                 <Button onClick={() => router.push(TRANSFER_LIST_PATH)} disabled={saving}>
                   Batal
                 </Button>
-                <Button variant="contained" onClick={submit} disabled={saving || !canSave}>
+                <Button variant="contained" onClick={submit} disabled={saving || !canSave || locked}>
                   {saving ? 'Menyimpan…' : 'Simpan'}
                 </Button>
               </Stack>
@@ -308,6 +320,7 @@ export default function TransferForm({ id }) {
           <Stack component="form" noValidate spacing={2} sx={{ p: { xs: 2, sm: 2.5 } }} onSubmit={(e) => e.preventDefault()}>
             {optError && <Alert severity="error">{optError}</Alert>}
             {formError && <Alert severity="error">{formError}</Alert>}
+            {locked && <SoundingLockBox lock={lock} tank={[values.from, values.to].find((k) => String(k?.id) === String(lock?.tankId))} large />}
             {!canSave && <Alert severity="warning">Anda tidak memiliki izin {editing ? 'mengubah' : 'menambah'} Transfer.</Alert>}
 
             <Box>
@@ -379,7 +392,7 @@ export default function TransferForm({ id }) {
             </Alert>
 
             <Box>
-              <Button fullWidth size="large" variant="contained" onClick={submit} disabled={saving || !canSave} sx={{ py: 1.6, fontSize: 17 }}>
+              <Button fullWidth size="large" variant="contained" onClick={submit} disabled={saving || !canSave || locked} sx={{ py: 1.6, fontSize: 17 }}>
                 {saving ? 'Menyimpan…' : 'Simpan'}
               </Button>
               <Button fullWidth onClick={() => router.push(TRANSFER_LIST_PATH)} disabled={saving} sx={{ mt: 0.5 }}>

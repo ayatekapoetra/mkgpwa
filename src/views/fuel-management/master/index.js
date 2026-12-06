@@ -13,6 +13,7 @@ import MainCard from 'components/MainCard';
 import { useFuelAccess } from 'api/fuel-management';
 import { TABS, resolveTab } from './utils';
 import MasterTab from './master-tab';
+import SoundingSettingsCard from '../soundings/settings-card'; // FUEL-007
 
 // Ruang kanan agar tombol FAB tema tidak menimpa tepi tabel (pola PRESENTATION_FAB_SAFE_PX di production-monitoring).
 const FAB_SAFE_PX = 80;
@@ -54,7 +55,10 @@ function FuelMasterContent() {
         {!accessLoading && access && !access.read ? (
           <Alert severity="warning">Anda tidak memiliki izin melihat Master Fuel Management.</Alert>
         ) : (
-          <MasterTab key={tab} tab={tab} access={access} />
+          <>
+            {tab === 'tangki' && <SoundingSettingsCard access={access} />}
+            <MasterTab key={tab} tab={tab} access={access} />
+          </>
         )}
       </Box>
     </MainCard>

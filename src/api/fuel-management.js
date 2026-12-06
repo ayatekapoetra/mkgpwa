@@ -473,3 +473,73 @@ export const downloadEquipmentLabelsPdf = async (ids, filename) => {
 
 // Mitra Transfer aktif untuk pilihan di form Transfer.
 export const fetchPartnerOptions = async () => normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/transfer-partners${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-007 — Sonding Tutup (kontrak PRD-FUEL-007 §4). Respons { diagnostic, rows }.
+// Normalisasi bentuk ada di views/fuel-management/soundings/utils.js.
+// ---------------------------------------------------------------------------------------------
+export const SOUNDING_BASE = '/fuel-management/soundings';
+export const SOUNDING_SETTING_URL = '/fuel-management/settings/sounding';
+// Izin Sonding Tutup: FAIL-CLOSED. GET /soundings/access gagal/403 = tanpa akses (tidak ada fallback izin penuh).
+export const useSoundingAccess = () => {
+  const { data, isLoading, error } = useSWR(`${SOUNDING_BASE}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => {
+    const r = data?.rows || null;
+    const denied = { read: false, insert: false, update: false, remove: false };
+    return {
+      access: r ? { read: r.can_read === true, insert: r.can_insert === true, update: r.can_update === true, remove: r.can_remove === true } : !isLoading && error ? denied : null,
+      accessLoading: isLoading,
+      accessError: !isLoading && !!error ? error : null
+    };
+  }, [data, isLoading, error]);
+};
+// Liter dari tinggi (cm) dihitung BE: POST /soundings/preview { tank_id, tinggi_cm } -> rows.liter.
+export const previewSounding = async (payload) => unwrap(await axiosServices({ url: `${SOUNDING_BASE}/preview`, method: 'POST', data: payload, ...json }));
+export const useSoundingDay = (dateOps) => {
+  const { data, isLoading, error, isValidating, mutate } = useSWR(dateOps ? `${SOUNDING_BASE}${toQuery({ date_ops: dateOps })}` : null, fetcher, swrOptions);
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+export const useSoundingRecap = (params) => {
+  const enabled = !!(params?.dari && params?.sampai);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(enabled ? `${SOUNDING_BASE}/recap${toQuery(params)}` : null, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+export const useSoundingDetail = (id) => useDetailOf(SOUNDING_BASE, id);
+export const saveSounding = (id, values) => saveTo(SOUNDING_BASE, id, values);
+export const uploadSoundingAttachment = async (id, file, onProgress) => {
+  const data = new FormData();
+  data.append('file', file, file.name);
+  const res = await axiosServices({
+    url: `${SOUNDING_BASE}/${id}/attachments`,
+    method: 'POST',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+    skipOfflineQueue: true,
+    skipRetry: true,
+    onUploadProgress: (e) => onProgress && e?.total && onProgress(Math.round((e.loaded * 100) / e.total))
+  });
+  return unwrap(res);
+};
+export const downloadSoundingRecapXlsx = async ({ dari, sampai, tank_id, status }, filename) => {
+  try {
+    const res = await axiosServices.get(`${SOUNDING_BASE}/recap${toQuery({ dari, sampai, tank_id, status, format: 'xlsx' })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
+export const useSoundingSettings = () => {
+  const { data, isLoading, error, mutate } = useSWR(SOUNDING_SETTING_URL, fetcher, swrOptions);
+  return { raw: data || null, loading: isLoading, error, mutate };
+};
+export const saveSoundingSettings = async (values) => unwrap(await axiosServices({ url: SOUNDING_SETTING_URL, method: 'PUT', data: values, ...json }));
+
+// FUEL-007 REV-1: baca satu hari tanpa SWR (untuk memilih tanggal default form Input Sonding). Gagal = null.
+export const fetchSoundingDay = async (dateOps) => {
+  try {
+    return unwrap(await axiosServices.get(`${SOUNDING_BASE}${toQuery({ date_ops: dateOps })}`));
+  } catch (err) {
+    return null;
+  }
+};

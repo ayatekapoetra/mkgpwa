@@ -49,6 +49,8 @@ import {
   validateDispensingForm,
   formatNumber
 } from './utils';
+import SoundingLockBox from '../soundings/lock-box';
+import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 const bigInput = { sx: { '& .MuiInputBase-input': { fontSize: 18, py: 1.4 } } };
@@ -66,6 +68,7 @@ export default function DispensingForm({ id }) {
   const [alasan, setAlasan] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [lock, setLock] = useState(null); // FUEL-007 kunci sonding
   const [tanks, setTanks] = useState([]);
   const [balances, setBalances] = useState(null);
   const [optError, setOptError] = useState('');
@@ -170,6 +173,8 @@ export default function DispensingForm({ id }) {
   const editing = !!id;
   const canSave = editing ? !!access?.update : access ? !!access.insert : true;
 
+  const locked = lockAppliesTo(lock, [values.tank?.id], values);
+
   const submit = async () => {
     const found = validateDispensingForm(values, { reasonRequired: editing, alasan });
     setErrors(found);
@@ -181,6 +186,11 @@ export default function DispensingForm({ id }) {
       notify('success', editing ? 'Solar Keluar diperbarui.' : 'Solar Keluar tersimpan.');
       router.push(DISPENSING_LIST_PATH);
     } catch (err) {
+      const sondingLock = parseSondingLock(err); // FUEL-007: 422 SONDING_BELUM
+      if (sondingLock) {
+        setLock({ ...sondingLock, tankId: sondingLock.tankId ?? values.tank?.id ?? null, kode: sondingLock.kode || values.tank?.kode || '', stamp: lockStamp(values) });
+        return;
+      }
       const fe = fieldErrors(err);
       if (Object.keys(fe).length) setErrors((e) => ({ ...e, ...fe }));
       setFormError(errorMessage(err, 'Gagal menyimpan Solar Keluar'));
@@ -216,6 +226,7 @@ export default function DispensingForm({ id }) {
                   {formError}
                 </Alert>
               )}
+              {locked && <SoundingLockBox lock={lock} tank={values.tank} />}
               {!canSave && (
                 <Alert severity="warning" sx={{ mb: 2 }}>
                   Anda tidak memiliki izin {editing ? 'mengubah' : 'menambah'} Solar Keluar.
@@ -393,7 +404,7 @@ export default function DispensingForm({ id }) {
                 <Button onClick={() => router.push(DISPENSING_LIST_PATH)} disabled={saving}>
                   Batal
                 </Button>
-                <Button variant="contained" onClick={submit} disabled={saving || !canSave}>
+                <Button variant="contained" onClick={submit} disabled={saving || !canSave || locked}>
                   {saving ? 'Menyimpan…' : 'Simpan'}
                 </Button>
               </Stack>
@@ -424,6 +435,7 @@ export default function DispensingForm({ id }) {
           <Stack component="form" noValidate spacing={2} sx={{ p: { xs: 2, sm: 2.5 } }} onSubmit={(e) => e.preventDefault()}>
             {optError && <Alert severity="error">{optError}</Alert>}
             {formError && <Alert severity="error">{formError}</Alert>}
+            {locked && <SoundingLockBox lock={lock} tank={values.tank} large />}
             {!canSave && <Alert severity="warning">Anda tidak memiliki izin {editing ? 'mengubah' : 'menambah'} Solar Keluar.</Alert>}
 
             <Box>
@@ -566,7 +578,7 @@ export default function DispensingForm({ id }) {
             )}
 
             <Box>
-              <Button fullWidth size="large" variant="contained" onClick={submit} disabled={saving || !canSave} sx={{ py: 1.6, fontSize: 17 }}>
+              <Button fullWidth size="large" variant="contained" onClick={submit} disabled={saving || !canSave || locked} sx={{ py: 1.6, fontSize: 17 }}>
                 {saving ? 'Menyimpan…' : 'Simpan'}
               </Button>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 0.75 }}>

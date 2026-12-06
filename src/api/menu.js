@@ -110,6 +110,7 @@ export const FUEL_TRANSAKSI_URLS = [
   "/fuel-management/dispensing",
   "/fuel-management/transfers",
   "/fuel-management/stock",
+  "/fuel-management/soundings", // FUEL-007: Sonding Tutup
 ];
 
 const normalizePath = (value) =>
