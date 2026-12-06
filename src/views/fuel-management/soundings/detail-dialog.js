@@ -38,9 +38,11 @@ export default function SoundingDetailDialog({ id, onClose }) {
                 Periode {d.periode}
               </Typography>
             )}
-            {!d.editable && d.transaksiBerikutnya.length > 0 && (
+            {!d.editable && (d.lockedReason || d.transaksiBerikutnya.length > 0) && (
               <Alert severity="info" sx={{ mb: 1.5 }}>
-                Terkunci: sudah ada transaksi hari berikutnya ({d.transaksiBerikutnya.slice(0, 5).join(', ')}).
+                {d.lockedReason
+                  ? `Terkunci: ${d.lockedReason}`
+                  : `Terkunci: sudah ada transaksi hari berikutnya (${d.transaksiBerikutnya.slice(0, 5).join(', ')}).`}
               </Alert>
             )}
             <Typography variant="body2" sx={{ mb: 1.5 }}>

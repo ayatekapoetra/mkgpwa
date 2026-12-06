@@ -171,11 +171,6 @@ export function SoundingTable(props) {
                         Ubah
                       </Button>
                     )}
-                    {t.soundingId && !t.editable && (
-                      <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
-                        {t.lockedReason || 'Terkunci'}
-                      </Typography>
-                    )}
                   </Stack>
                 </TableCell>
               </TableRow>
@@ -250,11 +245,6 @@ export function SoundingCards(props) {
                     </Button>
                   )}
                 </Stack>
-                {!t.editable && (
-                  <Typography variant="caption" color="text.secondary">
-                    {t.lockedReason || 'Terkunci: tangki sudah punya transaksi hari berikutnya.'}
-                  </Typography>
-                )}
               </Box>
             )}
           </Box>
