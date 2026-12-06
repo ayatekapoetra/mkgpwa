@@ -35,7 +35,7 @@ function usePreview(tank, input) {
         const res = await previewSounding(toPreviewPayload(tank, cm));
         if (!cancelled) setState({ key, liter: normalizePreview(res).liter, error: '' });
       } catch (err) {
-        if (!cancelled) setState({ key, liter: null, error: err?.response?.data?.diagnostic?.errors?.tinggi_cm || err?.response?.data?.diagnostic?.message || 'Gagal menghitung liter' });
+        if (!cancelled) setState({ key, liter: null, error: (err?.response?.data || err)?.diagnostic?.errors?.tinggi_cm || (err?.response?.data || err)?.diagnostic?.message || 'Gagal menghitung liter' });
       }
     }, 350);
     return () => {

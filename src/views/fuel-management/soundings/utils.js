@@ -19,7 +19,10 @@ const num = (v) => {
 };
 const asList = (v) => (Array.isArray(v) ? v : []);
 const ymd = (v) => (v ? String(v).slice(0, 10) : '');
-const body = (err) => err?.response?.data || null;
+// Interceptor axios (src/utils/axios.js) me-reject dengan BODY langsung (tanpa status); bentuk {response:{status,data}} tetap dikenali.
+const isBody = (e) => !!e && typeof e === 'object' && ('diagnostic' in e || 'rows' in e) && !('response' in e);
+const body = (err) => err?.response?.data || (isBody(err) ? err : null);
+const errCode = (d) => String(d?.rows?.code || d?.diagnostic?.code || d?.diagnostic?.errors?.code || '').toUpperCase();
 
 // ---------- hari operasional (hanya untuk tanggal default tampilan; aturan buka/tutup dari BE) ----------
 const witaParts = (now = new Date()) => {
@@ -192,14 +195,17 @@ export const soundingSaveError = (err, fallback = 'Gagal menyimpan sonding') => 
   const d = body(err);
   const errors = d?.diagnostic?.errors && typeof d.diagnostic.errors === 'object' ? d.diagnostic.errors : {};
   const field = FIELD_ORDER.find((k) => typeof errors[k] === 'string' && errors[k]);
-  const status = err?.response?.status || 0;
+  const code = errCode(d);
   const message = d?.diagnostic?.message || err?.message || fallback;
+  // 409 dikenali dari kode BE (SONDING_TERKUNCI) / pesan 'sudah ada' (POST 409 tanpa kode), bukan dari status HTTP.
+  const conflict = err?.response?.status === 409 || code === 'SONDING_TERKUNCI' || (!!d?.diagnostic?.error && /sudah ada/i.test(message));
+  const status = err?.response?.status || (conflict ? 409 : 0);
   return {
     status,
-    code: d?.rows?.code || d?.diagnostic?.code || '',
-    message: status === 409 ? message : field ? errors[field] : message,
+    code,
+    message: conflict ? message : field ? errors[field] : message,
     detail: message,
-    refresh: status === 409 // sudah ada / terkunci: data di server berubah, muat ulang
+    refresh: conflict // sudah ada / terkunci: data di server berubah, muat ulang
   };
 };
 
@@ -208,10 +214,9 @@ export const soundingSaveError = (err, fallback = 'Gagal menyimpan sonding') => 
 // date_ops dipakai apa adanya (JANGAN dikurangi sehari lagi).
 export const parseSondingLock = (err) => {
   const d = body(err);
-  if (!d || err?.response?.status !== 422) return null;
+  if (!d) return null;
   const rows = d.rows && typeof d.rows === 'object' ? d.rows : {};
-  const code = rows.code || d.diagnostic?.code || d.diagnostic?.errors?.code;
-  if (String(code || '').toUpperCase() !== 'SONDING_BELUM') return null;
+  if (errCode(d) !== 'SONDING_BELUM') return null; // dikenali dari kode BE, bukan status HTTP
   return {
     tankId: num(rows.tank_id),
     kode: rows.tank_kode || '',

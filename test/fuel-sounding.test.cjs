@@ -228,7 +228,8 @@ test('kunci 422 SONDING_BELUM (Solar Keluar & Transfer): rows.date_ops dipakai a
     assert.equal(u.lockLink(lock), '/fuel-management/soundings?date_ops=2026-12-02&tank_id=2');
   }
   // bukan 422 / bukan SONDING_BELUM / tanpa body -> null
-  assert.equal(u.parseSondingLock({ response: { status: 500, data: sample('POST /fuel-management/dispensing (422 SONDING_BELUM)') } }), null);
+  // kunci dikenali dari rows.code, bukan status HTTP (interceptor runtime tidak membawa status)
+  assert.ok(u.parseSondingLock({ response: { status: 500, data: sample('POST /fuel-management/dispensing (422 SONDING_BELUM)') } }));
   assert.equal(u.parseSondingLock(httpErr(422, 'POST /fuel-management/soundings (hari belum berakhir 422)')), null);
   assert.equal(u.parseSondingLock(new Error('x')), null);
   // bentuk karangan T2a (code di atas body) tidak lagi dikenali
@@ -367,4 +368,78 @@ test('integrasi file: rute, tab, API, UI pakai hasil BE, Terima Solar tidak dise
   for (const f of ['dispensing/form.js', 'transfers/form.js']) assert.match(read(`${V}/${f}`), /SoundingLockBox/, f);
   assert.ok(!/sounding/i.test(read(`${V}/receipts/form.js`)), 'Terima Solar tidak boleh disentuh');
   assert.match(read(`${V}/master/index.js`), /SoundingSettingsCard/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-007 FIX-1 (D-1): bentuk error RUNTIME. src/utils/axios.js me-reject dengan BODY langsung
+// (`Promise.reject(error.response.data)`), TANPA response/status. Tes meniru persis itu.
+// ---------------------------------------------------------------------------------------------
+const interceptorReject = async (key) => {
+  try {
+    await Promise.reject(sample(key)); // persis interceptor
+  } catch (err) {
+    return err;
+  }
+  return null;
+};
+
+test('FIX-1 runtime: Solar Keluar & Transfer 422 SONDING_BELUM (body langsung) -> kunci dikenali', async () => {
+  const u = await load();
+  for (const key of ['POST /fuel-management/dispensing (422 SONDING_BELUM)', 'POST /fuel-management/transfers (422 SONDING_BELUM)']) {
+    const err = await interceptorReject(key);
+    assert.equal(err.response, undefined, 'bentuk runtime tidak punya response');
+    const lock = u.parseSondingLock(err);
+    assert.ok(lock, key);
+    assert.equal(lock.tankId, 2);
+    assert.equal(lock.kode, 'T02');
+    assert.equal(lock.dateOps, '2026-12-02');
+    assert.equal(lock.tanggalTransaksi, '2026-12-03');
+    assert.equal(u.lockLink(lock), '/fuel-management/soundings?date_ops=2026-12-02&tank_id=2');
+    assert.equal(u.lockMessage(lock), 'Tangki T02 terkunci \u2014 sonding tutup 02-12-2026 belum diisi.');
+    const stamped = { ...lock, stamp: u.lockStamp({ tanggal: '2026-12-03', jam: '08:00' }) };
+    assert.equal(u.lockAppliesTo(stamped, [2], { tanggal: '2026-12-03', jam: '08:00' }), true); // Simpan nonaktif
+    assert.equal(u.lockAppliesTo(stamped, [2], { tanggal: '2026-12-04', jam: '08:00' }), false); // ganti tanggal -> aktif
+    assert.equal(u.lockAppliesTo(stamped, [1], { tanggal: '2026-12-03', jam: '08:00' }), false); // ganti tangki -> aktif
+  }
+  // bukan SONDING_BELUM / bukan body BE -> null
+  assert.equal(u.parseSondingLock(await interceptorReject('POST /fuel-management/soundings (hari belum berakhir 422)')), null);
+  assert.equal(u.parseSondingLock(await interceptorReject('POST /fuel-management/soundings (409 sudah ada)')), null);
+  assert.equal(u.parseSondingLock(await interceptorReject('PUT /fuel-management/soundings/:id (409 terkunci)')), null);
+  assert.equal(u.parseSondingLock(new Error('Network Error')), null);
+  assert.equal(u.parseSondingLock(null), null);
+});
+
+test('FIX-1 runtime: 409 terkunci/sudah ada (body langsung) -> pesan BE + muat ulang', async () => {
+  const u = await load();
+  const e1 = u.soundingSaveError(await interceptorReject('POST /fuel-management/soundings (409 sudah ada)'));
+  assert.equal(e1.refresh, true);
+  assert.equal(e1.status, 409);
+  assert.equal(e1.message, 'Sonding tutup T02 2026-12-02 sudah ada; gunakan ubah (PUT)');
+  const e2 = u.soundingSaveError(await interceptorReject('PUT /fuel-management/soundings/:id (409 terkunci)'));
+  assert.equal(e2.code, 'SONDING_TERKUNCI');
+  assert.equal(e2.refresh, true);
+  assert.match(e2.message, /terkunci: tangki sudah punya transaksi hari operasional 2026-12-03/);
+  // 422 hari berjalan (body langsung): pesan kolom BE, tanpa muat ulang
+  const e3 = u.soundingSaveError(await interceptorReject('POST /fuel-management/soundings (hari belum berakhir 422)'));
+  assert.equal(e3.refresh, false);
+  assert.equal(e3.message, 'Baru bisa diisi mulai 2026-12-07 06:00 WITA');
+  // kunci SONDING_BELUM bukan 409
+  assert.equal(u.soundingSaveError(await interceptorReject('POST /fuel-management/dispensing (422 SONDING_BELUM)')).refresh, false);
+  // galat jaringan tanpa body
+  const e4 = u.soundingSaveError(new Error('Network Error'));
+  assert.equal(e4.refresh, false);
+  assert.equal(e4.message, 'Network Error');
+});
+
+test('FIX-1: halaman Sonding & form memakai helper (409 -> pesan + mutate; form -> setLock + kotak kunci)', () => {
+  const idx = read(`${V}/soundings/index.js`);
+  assert.match(idx, /if \(e\.refresh\) \{[\s\S]*setFormError\(e\.message\);[\s\S]*mutate\(\)/);
+  for (const f of ['dispensing/form.js', 'transfers/form.js']) {
+    const s = read(`${V}/${f}`);
+    assert.match(s, /parseSondingLock\(err\)/, f);
+    assert.match(s, /setLock\(/, f);
+    assert.match(s, /SondingLockBox|lock-box/, f);
+  }
+  assert.match(read(`${V}/soundings/lock-box.js`), /sounding-lock-box/);
+  assert.match(read(`${V}/soundings/lock-box.js`), /Isi sonding/);
 });
