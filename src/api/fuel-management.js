@@ -1,6 +1,7 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 import axiosServices, { fetcher } from 'utils/axios';
+import { filenameFromDisposition } from 'views/fuel-management/reports/utils';
 
 // Fuel Management › Master (PRD-FUEL-001) — backend: /api/fuel-management/master/*
 // Respons: { diagnostic: { error, message }, rows }
@@ -545,21 +546,43 @@ export const fetchSoundingDay = async (dateOps) => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// FUEL-006 — Laporan Fuel Management. GET /fuel-management/reports/<endpoint>?dari&sampai&... -> { summary, tables, filters }.
-// format=xlsx|pdf -> unduhan blob. Kontrak masih ASUMSI PRD §4 sampai samples.json BE (T2b).
+// FUEL-006 — Laporan Fuel Management (kontrak BE asli 7c7a174).
+// GET /fuel-management/reports/access -> rows { can_read, reports:[kunci] }; GET /reports/:report?dari&sampai&... -> { diagnostic, rows }.
+// format=xlsx|pdf -> blob (nama file dari header Content-Disposition). Interceptor me-reject body error langsung (tanpa status):
+// 401 { message }, 403/422 { diagnostic:{message,errors}, rows:null }.
 // ---------------------------------------------------------------------------------------------
 export const REPORT_BASE = '/fuel-management/reports';
-export const useReportAccess = () => useAccessOf(REPORT_BASE);
+// Fail-closed: tidak ada fallback "akses terbuka" bila gagal; halaman memutuskan lewat resolveReportAccess.
+export const useReportAccess = () => {
+  const { data, isLoading, error } = useSWR(`${REPORT_BASE}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => ({ data: data || null, loading: isLoading, error: error || null }), [data, isLoading, error]);
+};
 export const useReport = (endpoint, params, enabled = true) => {
   const key = enabled && endpoint && params?.dari && params?.sampai ? `${REPORT_BASE}/${endpoint}${toQuery(params)}` : null;
-  const { data, isLoading, error, isValidating, mutate } = useSWR(key, fetcher, { ...swrOptions, keepPreviousData: false });
+  const { data, isLoading, error, isValidating, mutate } = useSWR(key, fetcher, { ...swrOptions, keepPreviousData: false, shouldRetryOnError: false });
   return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
 };
-export const downloadReport = async (endpoint, params, format, filename) => {
+// Kembalian { blob, filename }. Body JSON (error / bukan berkas) TIDAK pernah disimpan sebagai xlsx/pdf: dilempar sebagai error berpesan BE.
+export const downloadReport = async (endpoint, params, format, fallbackName) => {
+  let res;
   try {
-    const res = await axiosServices.get(`${REPORT_BASE}/${endpoint}${toQuery({ ...params, format })}`, { responseType: 'blob', timeout: 180000, skipOfflineQueue: true });
-    return { blob: res.data, filename };
+    res = await axiosServices.get(`${REPORT_BASE}/${endpoint}${toQuery({ ...params, format })}`, { responseType: 'blob', timeout: 180000, skipOfflineQueue: true });
   } catch (err) {
     throw await blobError(err);
   }
+  const blob = res.data;
+  const type = String(blob?.type || res.headers?.['content-type'] || '').toLowerCase();
+  const wanted = format === 'pdf' ? 'application/pdf' : 'spreadsheetml';
+  if (!(blob instanceof Blob) || !blob.size || !type.includes(wanted)) {
+    let diagnostic;
+    try {
+      diagnostic = JSON.parse(await blob.text())?.diagnostic;
+    } catch {
+      /* bukan JSON */
+    }
+    const e = new Error(diagnostic?.message || 'Server tidak mengirim berkas laporan');
+    e.diagnostic = diagnostic;
+    throw e;
+  }
+  return { blob, filename: filenameFromDisposition(res.headers?.['content-disposition']) || fallbackName };
 };

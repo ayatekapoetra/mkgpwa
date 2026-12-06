@@ -1,0 +1,4971 @@
+{
+  "GET reports/purchases tanpa token (401)": {
+    "message": "Missing or invalid Authorization header"
+  },
+  "GET reports/purchases tanpa izin (403)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tidak memiliki akses membaca Laporan Fuel"
+    },
+    "rows": null
+  },
+  "GET reports/access": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "can_read": true,
+      "reports": [
+        "purchases",
+        "receipts",
+        "dispensing",
+        "stock-mutation",
+        "partners",
+        "efficiency",
+        "pit-usage",
+        "soundings"
+      ]
+    }
+  },
+  "GET reports/dispensing rentang > 366 hari (422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Rentang maksimal 366 hari",
+      "errors": {
+        "sampai": "Maksimal 366 hari (rentang 705 hari)"
+      }
+    },
+    "rows": null
+  },
+  "GET reports/dispensing": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "dispensing",
+      "judul": "Laporan Solar Keluar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "tank_id": null,
+        "equipment_id": null,
+        "pekerjaan": null,
+        "kategori": null,
+        "mode": "harian"
+      },
+      "cards": [
+        {
+          "key": "total_liter",
+          "label": "Total Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "ab_liter",
+          "label": "AB (L)",
+          "type": "num"
+        },
+        {
+          "key": "dt_liter",
+          "label": "DT (L)",
+          "type": "num"
+        },
+        {
+          "key": "transaksi",
+          "label": "Transaksi",
+          "type": "int"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "total_liter": 8,
+          "ab_liter": 8,
+          "dt_liter": 0,
+          "transaksi": 4
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2876.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 521.25,
+          "transaksi": 30
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 542.25,
+          "transaksi": 33
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 542.25,
+          "transaksi": 33
+        }
+      },
+      "tables": {
+        "per_pekerjaan": {
+          "title": "Solar Keluar per pekerjaan",
+          "columns": [
+            {
+              "key": "pekerjaan",
+              "label": "Pekerjaan",
+              "type": "text"
+            },
+            {
+              "key": "ab_liter",
+              "label": "AB (L)",
+              "type": "num"
+            },
+            {
+              "key": "dt_liter",
+              "label": "DT (L)",
+              "type": "num"
+            },
+            {
+              "key": "total_liter",
+              "label": "Total (L)",
+              "type": "num"
+            },
+            {
+              "key": "transaksi",
+              "label": "Transaksi",
+              "type": "int"
+            }
+          ],
+          "rows": [
+            {
+              "pekerjaan": "Barging",
+              "ab_liter": 0,
+              "dt_liter": 400.25,
+              "total_liter": 400.25,
+              "transaksi": 1
+            },
+            {
+              "pekerjaan": "Eksplorasi",
+              "ab_liter": 8,
+              "dt_liter": 0,
+              "total_liter": 8,
+              "transaksi": 4
+            },
+            {
+              "pekerjaan": "Mining",
+              "ab_liter": 2347.5,
+              "dt_liter": 42,
+              "total_liter": 2389.5,
+              "transaksi": 27
+            },
+            {
+              "pekerjaan": "Operation",
+              "ab_liter": 0,
+              "dt_liter": 100,
+              "total_liter": 100,
+              "transaksi": 1
+            }
+          ],
+          "total": {
+            "pekerjaan": "Total",
+            "ab_liter": 2355.5,
+            "dt_liter": 542.25,
+            "total_liter": 2897.75,
+            "transaksi": 33
+          }
+        },
+        "per_tangki": {
+          "title": "Solar Keluar harian per tangki",
+          "columns": [
+            {
+              "key": "periode",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "ab_liter",
+              "label": "AB (L)",
+              "type": "num"
+            },
+            {
+              "key": "dt_liter",
+              "label": "DT (L)",
+              "type": "num"
+            },
+            {
+              "key": "total_liter",
+              "label": "Total (L)",
+              "type": "num"
+            },
+            {
+              "key": "transaksi",
+              "label": "Transaksi",
+              "type": "int"
+            }
+          ],
+          "rows": [
+            {
+              "periode": "2026-11-30",
+              "tangki": "FT01",
+              "ab_liter": 0,
+              "dt_liter": 21,
+              "total_liter": 21,
+              "transaksi": 3
+            },
+            {
+              "periode": "2026-12-01",
+              "tangki": "FT01",
+              "ab_liter": 0,
+              "dt_liter": 121,
+              "total_liter": 121,
+              "transaksi": 4
+            },
+            {
+              "periode": "2026-12-01",
+              "tangki": "T01",
+              "ab_liter": 200,
+              "dt_liter": 0,
+              "total_liter": 200,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-01",
+              "tangki": "T02",
+              "ab_liter": 131,
+              "dt_liter": 0,
+              "total_liter": 131,
+              "transaksi": 4
+            },
+            {
+              "periode": "2026-12-01",
+              "tangki": "TDN01",
+              "ab_liter": 25,
+              "dt_liter": 0,
+              "total_liter": 25,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-02",
+              "tangki": "FT01",
+              "ab_liter": 0,
+              "dt_liter": 400.25,
+              "total_liter": 400.25,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-02",
+              "tangki": "T01",
+              "ab_liter": 100,
+              "dt_liter": 0,
+              "total_liter": 100,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-02",
+              "tangki": "T02",
+              "ab_liter": 5,
+              "dt_liter": 0,
+              "total_liter": 5,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-02",
+              "tangki": "TDN01",
+              "ab_liter": 50,
+              "dt_liter": 0,
+              "total_liter": 50,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-03",
+              "tangki": "T01",
+              "ab_liter": 300.5,
+              "dt_liter": 0,
+              "total_liter": 300.5,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-03",
+              "tangki": "T02",
+              "ab_liter": 20,
+              "dt_liter": 0,
+              "total_liter": 20,
+              "transaksi": 3
+            },
+            {
+              "periode": "2026-12-03",
+              "tangki": "TDN01",
+              "ab_liter": 50,
+              "dt_liter": 0,
+              "total_liter": 50,
+              "transaksi": 5
+            },
+            {
+              "periode": "2026-12-04",
+              "tangki": "T02",
+              "ab_liter": 5,
+              "dt_liter": 0,
+              "total_liter": 5,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-04",
+              "tangki": "TDN01",
+              "ab_liter": 1456,
+              "dt_liter": 0,
+              "total_liter": 1456,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-05",
+              "tangki": "T02",
+              "ab_liter": 5,
+              "dt_liter": 0,
+              "total_liter": 5,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-06",
+              "tangki": "FT03",
+              "ab_liter": 3,
+              "dt_liter": 0,
+              "total_liter": 3,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12-06",
+              "tangki": "TDN01",
+              "ab_liter": 5,
+              "dt_liter": 0,
+              "total_liter": 5,
+              "transaksi": 3
+            }
+          ],
+          "total": {
+            "periode": "Total",
+            "ab_liter": 2355.5,
+            "dt_liter": 542.25,
+            "total_liter": 2897.75,
+            "transaksi": 33
+          }
+        },
+        "rincian": {
+          "title": "Rincian Solar Keluar",
+          "columns": [
+            {
+              "key": "ops_day",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "nomor",
+              "label": "Nomor",
+              "type": "text"
+            },
+            {
+              "key": "tanggal",
+              "label": "Tanggal",
+              "type": "date"
+            },
+            {
+              "key": "jam",
+              "label": "Jam",
+              "type": "text"
+            },
+            {
+              "key": "unit",
+              "label": "Unit",
+              "type": "text"
+            },
+            {
+              "key": "kategori",
+              "label": "AB/DT",
+              "type": "text"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "pekerjaan",
+              "label": "Pekerjaan",
+              "type": "text"
+            },
+            {
+              "key": "jumlah",
+              "label": "Liter",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0020",
+              "tanggal": "2026-12-01",
+              "jam": "01:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0016",
+              "tanggal": "2026-12-01",
+              "jam": "03:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0018",
+              "tanggal": "2026-12-01",
+              "jam": "05:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0015",
+              "tanggal": "2026-12-02",
+              "jam": "02:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0017",
+              "tanggal": "2026-12-02",
+              "jam": "04:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0038",
+              "tanggal": "2026-12-02",
+              "jam": "06:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0019",
+              "tanggal": "2026-12-02",
+              "jam": "06:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0037",
+              "tanggal": "2026-12-02",
+              "jam": "06:59",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 40
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0002",
+              "tanggal": "2026-12-01",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 200
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0036",
+              "tanggal": "2026-12-01",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 30
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0006",
+              "tanggal": "2026-12-01",
+              "jam": "12:00",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Operation",
+              "jumlah": 100
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0041",
+              "tanggal": "2026-12-01",
+              "jam": "20:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 11
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0012",
+              "tanggal": "2026-12-01",
+              "jam": "23:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 25
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0005",
+              "tanggal": "2026-12-03",
+              "jam": "06:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0043",
+              "tanggal": "2026-12-03",
+              "jam": "06:59",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0003",
+              "tanggal": "2026-12-02",
+              "jam": "08:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 100
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0004",
+              "tanggal": "2026-12-02",
+              "jam": "11:00",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Barging",
+              "jumlah": 400.25
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0040",
+              "tanggal": "2026-12-03",
+              "jam": "07:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0044",
+              "tanggal": "2026-12-03",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0001",
+              "tanggal": "2026-12-03",
+              "jam": "10:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 300.5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0008",
+              "tanggal": "2026-12-03",
+              "jam": "11:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0010",
+              "tanggal": "2026-12-03",
+              "jam": "12:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0042",
+              "tanggal": "2026-12-03",
+              "jam": "12:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0007",
+              "tanggal": "2026-12-03",
+              "jam": "13:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0011",
+              "tanggal": "2026-12-03",
+              "jam": "14:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0009",
+              "tanggal": "2026-12-03",
+              "jam": "15:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0045",
+              "tanggal": "2026-12-04",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0014",
+              "tanggal": "2026-12-04",
+              "jam": "10:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 1456
+            },
+            {
+              "ops_day": "2026-12-05",
+              "nomor": "SK-2612-0046",
+              "tanggal": "2026-12-05",
+              "jam": "09:30",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0047",
+              "tanggal": "2026-12-06",
+              "jam": "13:24",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 3
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0048",
+              "tanggal": "2026-12-06",
+              "jam": "13:26",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "FT03",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 3
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0049",
+              "tanggal": "2026-12-06",
+              "jam": "13:32",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 1
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0050",
+              "tanggal": "2026-12-06",
+              "jam": "13:32",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 1
+            }
+          ],
+          "total": {
+            "ops_day": "Total",
+            "jumlah": 2897.75
+          },
+          "total_baris": 33,
+          "terpotong": false
+        }
+      }
+    }
+  },
+  "GET reports/dispensing?mode=bulanan": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "dispensing",
+      "judul": "Laporan Solar Keluar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "tank_id": null,
+        "equipment_id": null,
+        "pekerjaan": null,
+        "kategori": null,
+        "mode": "bulanan"
+      },
+      "cards": [
+        {
+          "key": "total_liter",
+          "label": "Total Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "ab_liter",
+          "label": "AB (L)",
+          "type": "num"
+        },
+        {
+          "key": "dt_liter",
+          "label": "DT (L)",
+          "type": "num"
+        },
+        {
+          "key": "transaksi",
+          "label": "Transaksi",
+          "type": "int"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "total_liter": 8,
+          "ab_liter": 8,
+          "dt_liter": 0,
+          "transaksi": 4
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2876.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 521.25,
+          "transaksi": 30
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 542.25,
+          "transaksi": 33
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "ab_liter": 2355.5,
+          "dt_liter": 542.25,
+          "transaksi": 33
+        }
+      },
+      "tables": {
+        "per_pekerjaan": {
+          "title": "Solar Keluar per pekerjaan",
+          "columns": [
+            {
+              "key": "pekerjaan",
+              "label": "Pekerjaan",
+              "type": "text"
+            },
+            {
+              "key": "ab_liter",
+              "label": "AB (L)",
+              "type": "num"
+            },
+            {
+              "key": "dt_liter",
+              "label": "DT (L)",
+              "type": "num"
+            },
+            {
+              "key": "total_liter",
+              "label": "Total (L)",
+              "type": "num"
+            },
+            {
+              "key": "transaksi",
+              "label": "Transaksi",
+              "type": "int"
+            }
+          ],
+          "rows": [
+            {
+              "pekerjaan": "Barging",
+              "ab_liter": 0,
+              "dt_liter": 400.25,
+              "total_liter": 400.25,
+              "transaksi": 1
+            },
+            {
+              "pekerjaan": "Eksplorasi",
+              "ab_liter": 8,
+              "dt_liter": 0,
+              "total_liter": 8,
+              "transaksi": 4
+            },
+            {
+              "pekerjaan": "Mining",
+              "ab_liter": 2347.5,
+              "dt_liter": 42,
+              "total_liter": 2389.5,
+              "transaksi": 27
+            },
+            {
+              "pekerjaan": "Operation",
+              "ab_liter": 0,
+              "dt_liter": 100,
+              "total_liter": 100,
+              "transaksi": 1
+            }
+          ],
+          "total": {
+            "pekerjaan": "Total",
+            "ab_liter": 2355.5,
+            "dt_liter": 542.25,
+            "total_liter": 2897.75,
+            "transaksi": 33
+          }
+        },
+        "per_tangki": {
+          "title": "Solar Keluar bulanan per tangki",
+          "columns": [
+            {
+              "key": "periode",
+              "label": "Bulan",
+              "type": "text"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "ab_liter",
+              "label": "AB (L)",
+              "type": "num"
+            },
+            {
+              "key": "dt_liter",
+              "label": "DT (L)",
+              "type": "num"
+            },
+            {
+              "key": "total_liter",
+              "label": "Total (L)",
+              "type": "num"
+            },
+            {
+              "key": "transaksi",
+              "label": "Transaksi",
+              "type": "int"
+            }
+          ],
+          "rows": [
+            {
+              "periode": "2026-11",
+              "tangki": "FT01",
+              "ab_liter": 0,
+              "dt_liter": 21,
+              "total_liter": 21,
+              "transaksi": 3
+            },
+            {
+              "periode": "2026-12",
+              "tangki": "FT01",
+              "ab_liter": 0,
+              "dt_liter": 521.25,
+              "total_liter": 521.25,
+              "transaksi": 5
+            },
+            {
+              "periode": "2026-12",
+              "tangki": "FT03",
+              "ab_liter": 3,
+              "dt_liter": 0,
+              "total_liter": 3,
+              "transaksi": 1
+            },
+            {
+              "periode": "2026-12",
+              "tangki": "T01",
+              "ab_liter": 600.5,
+              "dt_liter": 0,
+              "total_liter": 600.5,
+              "transaksi": 3
+            },
+            {
+              "periode": "2026-12",
+              "tangki": "T02",
+              "ab_liter": 166,
+              "dt_liter": 0,
+              "total_liter": 166,
+              "transaksi": 10
+            },
+            {
+              "periode": "2026-12",
+              "tangki": "TDN01",
+              "ab_liter": 1586,
+              "dt_liter": 0,
+              "total_liter": 1586,
+              "transaksi": 11
+            }
+          ],
+          "total": {
+            "periode": "Total",
+            "ab_liter": 2355.5,
+            "dt_liter": 542.25,
+            "total_liter": 2897.75,
+            "transaksi": 33
+          }
+        },
+        "rincian": {
+          "title": "Rincian Solar Keluar",
+          "columns": [
+            {
+              "key": "ops_day",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "nomor",
+              "label": "Nomor",
+              "type": "text"
+            },
+            {
+              "key": "tanggal",
+              "label": "Tanggal",
+              "type": "date"
+            },
+            {
+              "key": "jam",
+              "label": "Jam",
+              "type": "text"
+            },
+            {
+              "key": "unit",
+              "label": "Unit",
+              "type": "text"
+            },
+            {
+              "key": "kategori",
+              "label": "AB/DT",
+              "type": "text"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "pekerjaan",
+              "label": "Pekerjaan",
+              "type": "text"
+            },
+            {
+              "key": "jumlah",
+              "label": "Liter",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0020",
+              "tanggal": "2026-12-01",
+              "jam": "01:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0016",
+              "tanggal": "2026-12-01",
+              "jam": "03:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-11-30",
+              "nomor": "SK-2612-0018",
+              "tanggal": "2026-12-01",
+              "jam": "05:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0015",
+              "tanggal": "2026-12-02",
+              "jam": "02:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0017",
+              "tanggal": "2026-12-02",
+              "jam": "04:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0038",
+              "tanggal": "2026-12-02",
+              "jam": "06:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0019",
+              "tanggal": "2026-12-02",
+              "jam": "06:30",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Mining",
+              "jumlah": 7
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0037",
+              "tanggal": "2026-12-02",
+              "jam": "06:59",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 40
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0002",
+              "tanggal": "2026-12-01",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 200
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0036",
+              "tanggal": "2026-12-01",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 30
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0006",
+              "tanggal": "2026-12-01",
+              "jam": "12:00",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Operation",
+              "jumlah": 100
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0041",
+              "tanggal": "2026-12-01",
+              "jam": "20:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 11
+            },
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "SK-2612-0012",
+              "tanggal": "2026-12-01",
+              "jam": "23:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 25
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0005",
+              "tanggal": "2026-12-03",
+              "jam": "06:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 50
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0043",
+              "tanggal": "2026-12-03",
+              "jam": "06:59",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0003",
+              "tanggal": "2026-12-02",
+              "jam": "08:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 100
+            },
+            {
+              "ops_day": "2026-12-02",
+              "nomor": "SK-2612-0004",
+              "tanggal": "2026-12-02",
+              "jam": "11:00",
+              "unit": "DT 800",
+              "kategori": "DT",
+              "tangki": "FT01",
+              "pekerjaan": "Barging",
+              "jumlah": 400.25
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0040",
+              "tanggal": "2026-12-03",
+              "jam": "07:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0044",
+              "tanggal": "2026-12-03",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0001",
+              "tanggal": "2026-12-03",
+              "jam": "10:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T01",
+              "pekerjaan": "Mining",
+              "jumlah": 300.5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0008",
+              "tanggal": "2026-12-03",
+              "jam": "11:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0010",
+              "tanggal": "2026-12-03",
+              "jam": "12:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0042",
+              "tanggal": "2026-12-03",
+              "jam": "12:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0007",
+              "tanggal": "2026-12-03",
+              "jam": "13:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0011",
+              "tanggal": "2026-12-03",
+              "jam": "14:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "SK-2612-0009",
+              "tanggal": "2026-12-03",
+              "jam": "15:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 10
+            },
+            {
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0045",
+              "tanggal": "2026-12-04",
+              "jam": "09:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-04",
+              "nomor": "SK-2612-0014",
+              "tanggal": "2026-12-04",
+              "jam": "10:00",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Mining",
+              "jumlah": 1456
+            },
+            {
+              "ops_day": "2026-12-05",
+              "nomor": "SK-2612-0046",
+              "tanggal": "2026-12-05",
+              "jam": "09:30",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "T02",
+              "pekerjaan": "Mining",
+              "jumlah": 5
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0047",
+              "tanggal": "2026-12-06",
+              "jam": "13:24",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 3
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0048",
+              "tanggal": "2026-12-06",
+              "jam": "13:26",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "FT03",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 3
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0049",
+              "tanggal": "2026-12-06",
+              "jam": "13:32",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 1
+            },
+            {
+              "ops_day": "2026-12-06",
+              "nomor": "SK-2612-0050",
+              "tanggal": "2026-12-06",
+              "jam": "13:32",
+              "unit": "PC 06",
+              "kategori": "AB",
+              "tangki": "TDN01",
+              "pekerjaan": "Eksplorasi",
+              "jumlah": 1
+            }
+          ],
+          "total": {
+            "ops_day": "Total",
+            "jumlah": 2897.75
+          },
+          "total_baris": 33,
+          "terpotong": false
+        }
+      }
+    }
+  },
+  "GET reports/purchases": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "purchases",
+      "judul": "Laporan Pembelian (PO) Solar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "pemasok_id": null,
+        "status": "DISETUJUI",
+        "jenis": null
+      },
+      "cards": [
+        {
+          "key": "jumlah_po",
+          "label": "Jumlah PO",
+          "type": "int"
+        },
+        {
+          "key": "volume_liter",
+          "label": "Volume (L)",
+          "type": "num"
+        },
+        {
+          "key": "nilai_rp",
+          "label": "Nilai (Rp)",
+          "type": "rp"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "jumlah_po": 0,
+          "volume_liter": 0,
+          "nilai_rp": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        }
+      },
+      "tables": {
+        "per_supplier": {
+          "title": "Pembelian per supplier",
+          "columns": [
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "jumlah_po",
+              "label": "Jumlah PO",
+              "type": "int"
+            },
+            {
+              "key": "po_cash",
+              "label": "PO Cash",
+              "type": "int"
+            },
+            {
+              "key": "po_kredit",
+              "label": "PO Kredit",
+              "type": "int"
+            },
+            {
+              "key": "volume_liter",
+              "label": "Volume (L)",
+              "type": "num"
+            },
+            {
+              "key": "nilai_rp",
+              "label": "Nilai (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "nilai_cash",
+              "label": "Nilai Cash (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "nilai_kredit",
+              "label": "Nilai Kredit (Rp)",
+              "type": "rp"
+            }
+          ],
+          "rows": [
+            {
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jumlah_po": 8,
+              "po_cash": 8,
+              "po_kredit": 0,
+              "volume_liter": 153000,
+              "nilai_rp": 3366000000,
+              "nilai_cash": 3366000000,
+              "nilai_kredit": 0
+            },
+            {
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "jumlah_po": 3,
+              "po_cash": 0,
+              "po_kredit": 3,
+              "volume_liter": 35000,
+              "nilai_rp": 770000000,
+              "nilai_cash": 0,
+              "nilai_kredit": 770000000
+            }
+          ],
+          "total": {
+            "pemasok_nama": "Total",
+            "jumlah_po": 11,
+            "po_cash": 8,
+            "po_kredit": 3,
+            "volume_liter": 188000,
+            "nilai_rp": 4136000000,
+            "nilai_cash": 3366000000,
+            "nilai_kredit": 770000000
+          }
+        },
+        "daftar_po": {
+          "title": "Daftar Purchase Order",
+          "columns": [
+            {
+              "key": "nomor",
+              "label": "Nomor PO",
+              "type": "text"
+            },
+            {
+              "key": "tanggal_po",
+              "label": "Tanggal",
+              "type": "date"
+            },
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "top_hari",
+              "label": "TOP (hari)",
+              "type": "int"
+            },
+            {
+              "key": "jenis",
+              "label": "Cash/Kredit",
+              "type": "text"
+            },
+            {
+              "key": "qty_liter",
+              "label": "Qty (L)",
+              "type": "num"
+            },
+            {
+              "key": "harga_per_liter",
+              "label": "Harga/L (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "total",
+              "label": "Total (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "status",
+              "label": "Persetujuan",
+              "type": "text"
+            },
+            {
+              "key": "status_terima",
+              "label": "Status terima",
+              "type": "text"
+            }
+          ],
+          "rows": [
+            {
+              "nomor": "5142-260185",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 10000,
+              "harga_per_liter": 22000,
+              "total": 220000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260186",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 10000,
+              "harga_per_liter": 22000,
+              "total": 220000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260187",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 13000,
+              "harga_per_liter": 22000,
+              "total": 286000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "nomor": "5142-260194",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 5000,
+              "harga_per_liter": 22000,
+              "total": 110000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260195",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "nomor": "5142-260196",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260198",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "nomor": "5142-260199",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 30000,
+              "harga_per_liter": 22000,
+              "total": 660000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260200",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260201",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "nomor": "5142-260202",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            }
+          ],
+          "total": {
+            "nomor": "Total",
+            "qty_liter": 188000,
+            "total": 4136000000
+          }
+        }
+      }
+    }
+  },
+  "GET reports/receipts": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "receipts",
+      "judul": "Laporan Penerimaan Solar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "pemasok_id": null,
+        "tank_id": null,
+        "include_menunggu": false
+      },
+      "cards": [
+        {
+          "key": "kedatangan",
+          "label": "Kedatangan terverifikasi",
+          "type": "int"
+        },
+        {
+          "key": "masuk_liter",
+          "label": "Masuk (L)",
+          "type": "num"
+        },
+        {
+          "key": "selisih_liter",
+          "label": "Selisih (L)",
+          "type": "num"
+        },
+        {
+          "key": "menunggu_verifikasi",
+          "label": "Menunggu verifikasi",
+          "type": "int"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "kedatangan": 0,
+          "masuk_liter": 0,
+          "selisih_liter": 0,
+          "menunggu_verifikasi": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "kedatangan": 48,
+          "masuk_liter": 250855.84,
+          "selisih_liter": -40644.16,
+          "menunggu_verifikasi": 0
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "kedatangan": 49,
+          "masuk_liter": 252607.84,
+          "selisih_liter": -43892.16,
+          "menunggu_verifikasi": 0
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "kedatangan": 49,
+          "masuk_liter": 252607.84,
+          "selisih_liter": -43892.16,
+          "menunggu_verifikasi": 0
+        }
+      },
+      "tables": {
+        "per_supplier": {
+          "title": "Penerimaan per supplier",
+          "columns": [
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "kedatangan",
+              "label": "Kedatangan",
+              "type": "int"
+            },
+            {
+              "key": "qty_surat_jalan",
+              "label": "Surat jalan (L)",
+              "type": "num"
+            },
+            {
+              "key": "masuk",
+              "label": "Masuk (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih",
+              "label": "Selisih (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "kedatangan": 44,
+              "qty_surat_jalan": 256500,
+              "masuk": 212585.96,
+              "selisih": -43914.04
+            },
+            {
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "kedatangan": 5,
+              "qty_surat_jalan": 40000,
+              "masuk": 40021.88,
+              "selisih": 21.88
+            }
+          ],
+          "total": {
+            "pemasok_nama": "Total",
+            "kedatangan": 49,
+            "qty_surat_jalan": 296500,
+            "masuk": 252607.84,
+            "selisih": -43892.16
+          }
+        },
+        "per_tangki": {
+          "title": "Penerimaan per tangki",
+          "columns": [
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "kedatangan",
+              "label": "Kedatangan",
+              "type": "int"
+            },
+            {
+              "key": "qty_surat_jalan",
+              "label": "Surat jalan (L)",
+              "type": "num"
+            },
+            {
+              "key": "masuk",
+              "label": "Masuk (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih",
+              "label": "Selisih (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "tangki": "T01",
+              "kedatangan": 27,
+              "qty_surat_jalan": 187000,
+              "masuk": 151867.84,
+              "selisih": -35132.16
+            },
+            {
+              "tangki": "T02",
+              "kedatangan": 22,
+              "qty_surat_jalan": 109500,
+              "masuk": 100740,
+              "selisih": -8760
+            }
+          ],
+          "total": {
+            "tangki": "Total",
+            "kedatangan": 49,
+            "qty_surat_jalan": 296500,
+            "masuk": 252607.84,
+            "selisih": -43892.16
+          }
+        },
+        "daftar": {
+          "title": "Daftar penerimaan",
+          "columns": [
+            {
+              "key": "tanggal",
+              "label": "Tanggal",
+              "type": "date"
+            },
+            {
+              "key": "nomor",
+              "label": "Nomor TR",
+              "type": "text"
+            },
+            {
+              "key": "po_nomor",
+              "label": "PO",
+              "type": "text"
+            },
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "transportir",
+              "label": "Transportir",
+              "type": "text"
+            },
+            {
+              "key": "no_plat",
+              "label": "Plat",
+              "type": "text"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "qty_surat_jalan",
+              "label": "Surat jalan (L)",
+              "type": "num"
+            },
+            {
+              "key": "masuk",
+              "label": "Masuk (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih",
+              "label": "Selisih (L)",
+              "type": "num"
+            },
+            {
+              "key": "status",
+              "label": "Status",
+              "type": "text"
+            }
+          ],
+          "rows": [
+            {
+              "tanggal": "2026-11-20",
+              "nomor": "TR-2611-0001",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1752,
+              "selisih": -3248,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-01",
+              "nomor": "TR-2612-0058",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5006 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 1000,
+              "masuk": 1927.2,
+              "selisih": 927.2,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-01",
+              "nomor": "TR-2612-0065",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5006 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 1000,
+              "masuk": 1927.2,
+              "selisih": 927.2,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-01",
+              "nomor": "TR-2612-0074",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 2628,
+              "selisih": -2372,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0057",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 5051.96,
+              "selisih": 51.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0059",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5007 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 1883.4,
+              "selisih": -3116.6,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0064",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 5051.96,
+              "selisih": 51.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0066",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5007 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 1883.4,
+              "selisih": -3116.6,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0072",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 5051.96,
+              "selisih": 51.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "nomor": "TR-2612-0075",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7007 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 1000,
+              "masuk": 876,
+              "selisih": -124,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0060",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 510 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1007.4,
+              "selisih": -3992.6,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0061",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 511 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1095,
+              "selisih": -3905,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0062",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 512 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1182.6,
+              "selisih": -3817.4,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0063",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 513 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1270.2,
+              "selisih": -3729.8,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0067",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 510 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1007.4,
+              "selisih": -3992.6,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0068",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 511 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1095,
+              "selisih": -3905,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0069",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 512 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1182.6,
+              "selisih": -3817.4,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0070",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 513 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1270.2,
+              "selisih": -3729.8,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "nomor": "TR-2612-0073",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 5005 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 5000,
+              "masuk": 1752,
+              "selisih": -3248,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-04",
+              "nomor": "TR-2612-0076",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7008 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 500,
+              "masuk": 438,
+              "selisih": -62,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0006",
+              "po_nomor": "5142-260185",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 4004 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10045.16,
+              "selisih": 45.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0013",
+              "po_nomor": "5142-260186",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 4004 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10045.16,
+              "selisih": 45.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0025",
+              "po_nomor": "5142-260195",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 3204 QA2",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10045.16,
+              "selisih": 45.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0027",
+              "po_nomor": "5142-260194",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "transportir": "PT Mitra Tangki Nusantara",
+              "no_plat": "DD 6004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0028",
+              "po_nomor": "5142-260194",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "transportir": "PT Mitra Tangki Nusantara",
+              "no_plat": "DD 6004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0030",
+              "po_nomor": "5142-260196",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Mitra Tangki Nusantara",
+              "no_plat": "DD 6004 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 9995.16,
+              "selisih": -4.84,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0031",
+              "po_nomor": "5142-260196",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Mitra Tangki Nusantara",
+              "no_plat": "DD 6004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 8000,
+              "masuk": 8015.4,
+              "selisih": 15.4,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0033",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0034",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0035",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0036",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0037",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0038",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0039",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0040",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0041",
+              "po_nomor": "5142-260199",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0042",
+              "po_nomor": "5142-260199",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0043",
+              "po_nomor": "5142-260199",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0044",
+              "po_nomor": "5142-260199",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0045",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DD 7004 QA",
+              "tangki": "T02",
+              "qty_surat_jalan": 5000,
+              "masuk": 5001.96,
+              "selisih": 1.96,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0046",
+              "po_nomor": "5142-260187",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 1500 QA UI",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10035.16,
+              "selisih": 35.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0047",
+              "po_nomor": "5142-260187",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 1500 QA UI",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10035.16,
+              "selisih": 35.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0048",
+              "po_nomor": "5142-260198",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 3204 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 9995.16,
+              "selisih": -4.84,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0050",
+              "po_nomor": "5142-260201",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 3204 QA",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 9995.16,
+              "selisih": -4.84,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0051",
+              "po_nomor": "5142-260187",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 1500 QA UI",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10035.16,
+              "selisih": 35.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0052",
+              "po_nomor": "5142-260187",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD 1500 QA UI",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 10035.16,
+              "selisih": 35.16,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0053",
+              "po_nomor": "5142-260200",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "transportir": "PT Transportir Sepanjang Masa",
+              "no_plat": "DW 8775 GY",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 9995.16,
+              "selisih": -4.84,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0055",
+              "po_nomor": "5142-260202",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DD1111XX",
+              "tangki": "T01",
+              "qty_surat_jalan": 10000,
+              "masuk": 9986.4,
+              "selisih": -13.6,
+              "status": "TERVERIFIKASI"
+            },
+            {
+              "tanggal": "2026-12-05",
+              "nomor": "TR-2612-0056",
+              "po_nomor": "5142-260202",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "transportir": "CV Angkut Solar Sulsel",
+              "no_plat": "DW2222XY",
+              "tangki": "T02",
+              "qty_surat_jalan": 10000,
+              "masuk": 9986.4,
+              "selisih": -13.6,
+              "status": "TERVERIFIKASI"
+            }
+          ],
+          "total": {
+            "tanggal": "Total",
+            "qty_surat_jalan": 296500,
+            "masuk": 252607.84,
+            "selisih": -43892.16
+          }
+        }
+      }
+    }
+  },
+  "GET reports/stock-mutation": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "stock-mutation",
+      "judul": "Laporan Mutasi Stok Solar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "tank_id": null,
+        "mode": "ringkas"
+      },
+      "cards": [
+        {
+          "key": "penerimaan",
+          "label": "Penerimaan (L)",
+          "type": "num"
+        },
+        {
+          "key": "solar_keluar",
+          "label": "Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "stok_akhir",
+          "label": "Stok akhir (L)",
+          "type": "num"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "penerimaan": 10,
+          "solar_keluar": 8,
+          "stok_akhir": 24943.01
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "penerimaan": 9276.46,
+          "solar_keluar": 2876.75,
+          "stok_akhir": 24943.01
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "penerimaan": 9276.46,
+          "solar_keluar": 2897.75,
+          "stok_akhir": 24943.01
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "penerimaan": 9276.46,
+          "solar_keluar": 2897.75,
+          "stok_akhir": 24943.01
+        }
+      },
+      "tables": {
+        "per_tangki": {
+          "title": "Mutasi Stok per tangki",
+          "columns": [
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "awal",
+              "label": "Stok awal (L)",
+              "type": "num"
+            },
+            {
+              "key": "penerimaan",
+              "label": "Penerimaan",
+              "type": "num"
+            },
+            {
+              "key": "transfer_masuk",
+              "label": "Transfer masuk",
+              "type": "num"
+            },
+            {
+              "key": "terima_mitra",
+              "label": "Terima mitra",
+              "type": "num"
+            },
+            {
+              "key": "solar_keluar",
+              "label": "Solar Keluar",
+              "type": "num"
+            },
+            {
+              "key": "transfer_keluar",
+              "label": "Transfer keluar",
+              "type": "num"
+            },
+            {
+              "key": "supply_mitra",
+              "label": "Supply mitra",
+              "type": "num"
+            },
+            {
+              "key": "lainnya",
+              "label": "Saldo awal/koreksi lain",
+              "type": "num"
+            },
+            {
+              "key": "akhir",
+              "label": "Stok akhir (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "tank_id": 3,
+              "tangki": "FT01",
+              "nama": "Fuel Truck FT01",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 314.5,
+              "terima_mitra": 700,
+              "solar_keluar": 542.25,
+              "transfer_keluar": 1,
+              "supply_mitra": 0,
+              "lainnya": 1700,
+              "akhir": 2171.25
+            },
+            {
+              "tank_id": 4,
+              "tangki": "FT02",
+              "nama": "Fuel Truck FT02",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 3,
+              "supply_mitra": 0,
+              "lainnya": 300,
+              "akhir": 297
+            },
+            {
+              "tank_id": 5,
+              "tangki": "FT03",
+              "nama": "Fuel Truck FT03",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 38,
+              "terima_mitra": 0,
+              "solar_keluar": 3,
+              "transfer_keluar": 2,
+              "supply_mitra": 0,
+              "lainnya": 3500,
+              "akhir": 3533
+            },
+            {
+              "tank_id": 6,
+              "tangki": "FT04",
+              "nama": "Fuel Truck FT04",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 0
+            },
+            {
+              "tank_id": 1,
+              "tangki": "T01",
+              "nama": "Tangki T01",
+              "awal": 0,
+              "penerimaan": 6803.96,
+              "transfer_masuk": 7,
+              "terima_mitra": 15,
+              "solar_keluar": 600.5,
+              "transfer_keluar": 317.5,
+              "supply_mitra": 513,
+              "lainnya": 4204.8,
+              "akhir": 9599.76
+            },
+            {
+              "tank_id": 2,
+              "tangki": "T02",
+              "nama": "Tangki T02",
+              "awal": 0,
+              "penerimaan": 1314,
+              "transfer_masuk": 4,
+              "terima_mitra": 0,
+              "solar_keluar": 166,
+              "transfer_keluar": 38,
+              "supply_mitra": 0,
+              "lainnya": 8760,
+              "akhir": 9874
+            },
+            {
+              "tank_id": 7,
+              "tangki": "TDN01",
+              "nama": "Tandon 01",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 80,
+              "solar_keluar": 1586,
+              "transfer_keluar": 2,
+              "supply_mitra": 0,
+              "lainnya": 976,
+              "akhir": -532
+            }
+          ],
+          "total": {
+            "tangki": "Total",
+            "awal": 0,
+            "penerimaan": 8117.96,
+            "transfer_masuk": 363.5,
+            "terima_mitra": 795,
+            "solar_keluar": 2897.75,
+            "transfer_keluar": 363.5,
+            "supply_mitra": 513,
+            "lainnya": 19440.8,
+            "akhir": 24943.01
+          }
+        }
+      }
+    }
+  },
+  "GET reports/stock-mutation?mode=harian": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "stock-mutation",
+      "judul": "Laporan Mutasi Stok Solar",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-12-01",
+        "sampai": "2026-12-03",
+        "hari": 3,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "tank_id": null,
+        "mode": "harian"
+      },
+      "cards": [
+        {
+          "key": "penerimaan",
+          "label": "Penerimaan (L)",
+          "type": "num"
+        },
+        {
+          "key": "solar_keluar",
+          "label": "Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "stok_akhir",
+          "label": "Stok akhir (L)",
+          "type": "num"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "penerimaan": 10,
+          "solar_keluar": 8,
+          "stok_akhir": 24943.01
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "penerimaan": 9276.46,
+          "solar_keluar": 2876.75,
+          "stok_akhir": 24943.01
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "penerimaan": 9276.46,
+          "solar_keluar": 2897.75,
+          "stok_akhir": 24943.01
+        },
+        "rentang": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-03",
+          "penerimaan": 8795.96,
+          "solar_keluar": 1402.75,
+          "stok_akhir": 25976.51
+        }
+      },
+      "tables": {
+        "per_tangki": {
+          "title": "Mutasi Stok per tangki",
+          "columns": [
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "awal",
+              "label": "Stok awal (L)",
+              "type": "num"
+            },
+            {
+              "key": "penerimaan",
+              "label": "Penerimaan",
+              "type": "num"
+            },
+            {
+              "key": "transfer_masuk",
+              "label": "Transfer masuk",
+              "type": "num"
+            },
+            {
+              "key": "terima_mitra",
+              "label": "Terima mitra",
+              "type": "num"
+            },
+            {
+              "key": "solar_keluar",
+              "label": "Solar Keluar",
+              "type": "num"
+            },
+            {
+              "key": "transfer_keluar",
+              "label": "Transfer keluar",
+              "type": "num"
+            },
+            {
+              "key": "supply_mitra",
+              "label": "Supply mitra",
+              "type": "num"
+            },
+            {
+              "key": "lainnya",
+              "label": "Saldo awal/koreksi lain",
+              "type": "num"
+            },
+            {
+              "key": "akhir",
+              "label": "Stok akhir (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "tank_id": 3,
+              "tangki": "FT01",
+              "nama": "Fuel Truck FT01",
+              "awal": -21,
+              "penerimaan": 0,
+              "transfer_masuk": 300,
+              "terima_mitra": 700,
+              "solar_keluar": 521.25,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 1700,
+              "akhir": 2157.75
+            },
+            {
+              "tank_id": 4,
+              "tangki": "FT02",
+              "nama": "Fuel Truck FT02",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 300,
+              "akhir": 300
+            },
+            {
+              "tank_id": 5,
+              "tangki": "FT03",
+              "nama": "Fuel Truck FT03",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 36,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 3500,
+              "akhir": 3536
+            },
+            {
+              "tank_id": 6,
+              "tangki": "FT04",
+              "nama": "Fuel Truck FT04",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 0
+            },
+            {
+              "tank_id": 1,
+              "tangki": "T01",
+              "nama": "Tangki T01",
+              "awal": 0,
+              "penerimaan": 6803.96,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 600.5,
+              "transfer_keluar": 300,
+              "supply_mitra": 500.5,
+              "lainnya": 4204.8,
+              "akhir": 9607.76
+            },
+            {
+              "tank_id": 2,
+              "tangki": "T02",
+              "nama": "Tangki T02",
+              "awal": 0,
+              "penerimaan": 876,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 156,
+              "transfer_keluar": 36,
+              "supply_mitra": 0,
+              "lainnya": 8760,
+              "akhir": 9444
+            },
+            {
+              "tank_id": 7,
+              "tangki": "TDN01",
+              "nama": "Tandon 01",
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 80,
+              "solar_keluar": 125,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 976,
+              "akhir": 931
+            }
+          ],
+          "total": {
+            "tangki": "Total",
+            "awal": -21,
+            "penerimaan": 7679.96,
+            "transfer_masuk": 336,
+            "terima_mitra": 780,
+            "solar_keluar": 1402.75,
+            "transfer_keluar": 336,
+            "supply_mitra": 500.5,
+            "lainnya": 19440.8,
+            "akhir": 25976.51
+          }
+        },
+        "harian": {
+          "title": "Mutasi Stok harian",
+          "columns": [
+            {
+              "key": "hari",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "awal",
+              "label": "Stok awal (L)",
+              "type": "num"
+            },
+            {
+              "key": "penerimaan",
+              "label": "Penerimaan",
+              "type": "num"
+            },
+            {
+              "key": "transfer_masuk",
+              "label": "Transfer masuk",
+              "type": "num"
+            },
+            {
+              "key": "terima_mitra",
+              "label": "Terima mitra",
+              "type": "num"
+            },
+            {
+              "key": "solar_keluar",
+              "label": "Solar Keluar",
+              "type": "num"
+            },
+            {
+              "key": "transfer_keluar",
+              "label": "Transfer keluar",
+              "type": "num"
+            },
+            {
+              "key": "supply_mitra",
+              "label": "Supply mitra",
+              "type": "num"
+            },
+            {
+              "key": "lainnya",
+              "label": "Saldo awal/koreksi lain",
+              "type": "num"
+            },
+            {
+              "key": "akhir",
+              "label": "Stok akhir (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "hari": "2026-12-01",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "awal": -21,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 700,
+              "solar_keluar": 121,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 1700,
+              "akhir": 2258
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 300,
+              "akhir": 300
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 3500,
+              "akhir": 3500
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "FT04",
+              "tank_id": 6,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 0
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "T01",
+              "tank_id": 1,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 200,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 4204.8,
+              "akhir": 4004.8
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "T02",
+              "tank_id": 2,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 131,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 8760,
+              "akhir": 8629
+            },
+            {
+              "hari": "2026-12-01",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 25,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 976,
+              "akhir": 951
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "awal": 2258,
+              "penerimaan": 0,
+              "transfer_masuk": 300,
+              "terima_mitra": 0,
+              "solar_keluar": 400.25,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 2157.75
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "awal": 300,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 300
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "awal": 3500,
+              "penerimaan": 0,
+              "transfer_masuk": 23,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 3523
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "FT04",
+              "tank_id": 6,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 0
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "T01",
+              "tank_id": 1,
+              "awal": 4004.8,
+              "penerimaan": 5051.96,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 100,
+              "transfer_keluar": 300,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 8656.76
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "T02",
+              "tank_id": 2,
+              "awal": 8629,
+              "penerimaan": 876,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 5,
+              "transfer_keluar": 23,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 9477
+            },
+            {
+              "hari": "2026-12-02",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "awal": 951,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 50,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 901
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "awal": 2157.75,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 2157.75
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "awal": 300,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 300
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "awal": 3523,
+              "penerimaan": 0,
+              "transfer_masuk": 13,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 3536
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "FT04",
+              "tank_id": 6,
+              "awal": 0,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 0,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 0
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "T01",
+              "tank_id": 1,
+              "awal": 8656.76,
+              "penerimaan": 1752,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 300.5,
+              "transfer_keluar": 0,
+              "supply_mitra": 500.5,
+              "lainnya": 0,
+              "akhir": 9607.76
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "T02",
+              "tank_id": 2,
+              "awal": 9477,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 0,
+              "solar_keluar": 20,
+              "transfer_keluar": 13,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 9444
+            },
+            {
+              "hari": "2026-12-03",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "awal": 901,
+              "penerimaan": 0,
+              "transfer_masuk": 0,
+              "terima_mitra": 80,
+              "solar_keluar": 50,
+              "transfer_keluar": 0,
+              "supply_mitra": 0,
+              "lainnya": 0,
+              "akhir": 931
+            }
+          ],
+          "total": null
+        }
+      }
+    }
+  },
+  "GET reports/partners": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "partners",
+      "judul": "Laporan Utang/Piutang Mitra",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "mitra_id": null
+      },
+      "cards": [
+        {
+          "key": "terima_liter",
+          "label": "Terima dari mitra (L)",
+          "type": "num"
+        },
+        {
+          "key": "supply_liter",
+          "label": "Supply ke mitra (L)",
+          "type": "num"
+        },
+        {
+          "key": "bersih_liter",
+          "label": "Bersih (L)",
+          "type": "num"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "terima_liter": 0,
+          "supply_liter": 0,
+          "bersih_liter": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "terima_liter": 795,
+          "supply_liter": 513,
+          "bersih_liter": -282
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "terima_liter": 795,
+          "supply_liter": 513,
+          "bersih_liter": -282
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "terima_liter": 795,
+          "supply_liter": 513,
+          "bersih_liter": -282
+        }
+      },
+      "tables": {
+        "per_mitra": {
+          "title": "Utang/Piutang per mitra",
+          "columns": [
+            {
+              "key": "kode",
+              "label": "Kode",
+              "type": "text"
+            },
+            {
+              "key": "nama",
+              "label": "Mitra",
+              "type": "text"
+            },
+            {
+              "key": "terima_liter",
+              "label": "Terima / utang (L)",
+              "type": "num"
+            },
+            {
+              "key": "supply_liter",
+              "label": "Supply / piutang (L)",
+              "type": "num"
+            },
+            {
+              "key": "bersih_liter",
+              "label": "Bersih (L)",
+              "type": "num"
+            },
+            {
+              "key": "posisi",
+              "label": "Posisi",
+              "type": "text"
+            }
+          ],
+          "rows": [
+            {
+              "mitra_id": 2,
+              "kode": "IMN",
+              "nama": "IMN",
+              "terima_liter": 80,
+              "supply_liter": 0,
+              "bersih_liter": -80,
+              "posisi": "Utang (MTK berutang ke mitra)"
+            },
+            {
+              "mitra_id": 1,
+              "kode": "MPR",
+              "nama": "MPR",
+              "terima_liter": 715,
+              "supply_liter": 513,
+              "bersih_liter": -202,
+              "posisi": "Utang (MTK berutang ke mitra)"
+            },
+            {
+              "mitra_id": 19,
+              "kode": "QA5",
+              "nama": "Mitra QA FUEL-005 UI",
+              "terima_liter": 0,
+              "supply_liter": 0,
+              "bersih_liter": 0,
+              "posisi": "Seimbang"
+            }
+          ],
+          "total": {
+            "kode": "Total",
+            "terima_liter": 795,
+            "supply_liter": 513,
+            "bersih_liter": -282
+          }
+        },
+        "rincian": {
+          "title": "Rincian transaksi mitra",
+          "columns": [
+            {
+              "key": "ops_day",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "nomor",
+              "label": "Nomor",
+              "type": "text"
+            },
+            {
+              "key": "mitra",
+              "label": "Mitra",
+              "type": "text"
+            },
+            {
+              "key": "arah",
+              "label": "Arah",
+              "type": "text"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "jumlah",
+              "label": "Liter",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "ops_day": "2026-12-01",
+              "nomor": "TRF-2612-0003",
+              "mitra": "MPR",
+              "arah": "Terima dari mitra",
+              "tangki": "FT01",
+              "jumlah": 700
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "TRF-2612-0002",
+              "mitra": "MPR",
+              "arah": "Supply ke mitra",
+              "tangki": "T01",
+              "jumlah": 500.5
+            },
+            {
+              "ops_day": "2026-12-03",
+              "nomor": "TRF-2612-0004",
+              "mitra": "IMN",
+              "arah": "Terima dari mitra",
+              "tangki": "TDN01",
+              "jumlah": 80
+            },
+            {
+              "ops_day": "2026-12-05",
+              "nomor": "TRF-2612-0007",
+              "mitra": "MPR",
+              "arah": "Supply ke mitra",
+              "tangki": "T01",
+              "jumlah": 12.5
+            },
+            {
+              "ops_day": "2026-12-05",
+              "nomor": "TRF-2612-0008",
+              "mitra": "MPR",
+              "arah": "Terima dari mitra",
+              "tangki": "T01",
+              "jumlah": 15
+            }
+          ],
+          "total": {
+            "ops_day": "Total",
+            "jumlah": 1308
+          }
+        }
+      }
+    }
+  },
+  "GET reports/efficiency": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "efficiency",
+      "judul": "Laporan Efisiensi Unit",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "equipment_id": null,
+        "kategori": null
+      },
+      "cards": [
+        {
+          "key": "solar_liter",
+          "label": "Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "tidak_efektif_liter",
+          "label": "Solar tidak efektif (L)",
+          "type": "num"
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "type": "int"
+        },
+        {
+          "key": "unit_tanpa_standar",
+          "label": "Unit tanpa standar/pembanding",
+          "type": "int"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "solar_liter": 8,
+          "tidak_efektif_liter": 0,
+          "unit": 1,
+          "unit_tanpa_standar": 1
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "solar_liter": 2876.75,
+          "tidak_efektif_liter": 0,
+          "unit": 2,
+          "unit_tanpa_standar": 2
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "solar_liter": 2897.75,
+          "tidak_efektif_liter": 0,
+          "unit": 2,
+          "unit_tanpa_standar": 2
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "solar_liter": 2897.75,
+          "tidak_efektif_liter": 0,
+          "unit": 2,
+          "unit_tanpa_standar": 2
+        }
+      },
+      "tables": {
+        "alat_berat": {
+          "title": "Efisiensi Alat Berat (AB)",
+          "columns": [
+            {
+              "key": "unit",
+              "label": "Unit",
+              "type": "text"
+            },
+            {
+              "key": "model",
+              "label": "Model",
+              "type": "text"
+            },
+            {
+              "key": "pengisian",
+              "label": "Pengisian",
+              "type": "int"
+            },
+            {
+              "key": "solar_liter",
+              "label": "Solar (L)",
+              "type": "num"
+            },
+            {
+              "key": "hm_min",
+              "label": "HM/KM awal",
+              "type": "num"
+            },
+            {
+              "key": "hm_max",
+              "label": "HM/KM akhir",
+              "type": "num"
+            },
+            {
+              "key": "jam_atau_km",
+              "label": "Jam/KM pakai",
+              "type": "num"
+            },
+            {
+              "key": "satuan",
+              "label": "Satuan",
+              "type": "text"
+            },
+            {
+              "key": "aktual",
+              "label": "Aktual",
+              "type": "num"
+            },
+            {
+              "key": "standar",
+              "label": "Standar",
+              "type": "num"
+            },
+            {
+              "key": "efektivitas_pct",
+              "label": "Efektivitas (%)",
+              "type": "pct"
+            },
+            {
+              "key": "tidak_efektif_liter",
+              "label": "Solar tidak efektif (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "equipment_id": 1,
+              "unit": "PC 06",
+              "nama": "Excavator",
+              "model": "336D",
+              "kategori": "AB",
+              "pengisian": 25,
+              "solar_liter": 2355.5,
+              "hm_min": 2001,
+              "hm_max": 92001,
+              "jam_atau_km": 90000,
+              "ritase": null,
+              "satuan": "L/jam",
+              "aktual": 0.03,
+              "standar": null,
+              "efektivitas_pct": null,
+              "tidak_efektif_liter": null
+            }
+          ],
+          "total": {
+            "unit": "Total",
+            "pengisian": 25,
+            "solar_liter": 2355.5,
+            "tidak_efektif_liter": 0
+          }
+        },
+        "dump_truck": {
+          "title": "Efisiensi Dump Truck (DT)",
+          "columns": [
+            {
+              "key": "unit",
+              "label": "Unit",
+              "type": "text"
+            },
+            {
+              "key": "model",
+              "label": "Model",
+              "type": "text"
+            },
+            {
+              "key": "pengisian",
+              "label": "Pengisian",
+              "type": "int"
+            },
+            {
+              "key": "solar_liter",
+              "label": "Solar (L)",
+              "type": "num"
+            },
+            {
+              "key": "ritase",
+              "label": "Ritase",
+              "type": "int"
+            },
+            {
+              "key": "satuan",
+              "label": "Satuan",
+              "type": "text"
+            },
+            {
+              "key": "aktual",
+              "label": "Aktual (L/ritase)",
+              "type": "num"
+            },
+            {
+              "key": "standar",
+              "label": "Standar (L/ritase)",
+              "type": "num"
+            },
+            {
+              "key": "efektivitas_pct",
+              "label": "Efektivitas (%)",
+              "type": "pct"
+            },
+            {
+              "key": "tidak_efektif_liter",
+              "label": "Solar tidak efektif (L)",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "equipment_id": 295,
+              "unit": "DT 800",
+              "nama": "Dump Truck",
+              "model": "FN527",
+              "kategori": "DT",
+              "pengisian": 8,
+              "solar_liter": 542.25,
+              "hm_min": 19000,
+              "hm_max": 30006,
+              "jam_atau_km": null,
+              "ritase": 0,
+              "satuan": "L/ritase",
+              "aktual": null,
+              "standar": null,
+              "efektivitas_pct": null,
+              "tidak_efektif_liter": null
+            }
+          ],
+          "total": {
+            "unit": "Total",
+            "pengisian": 8,
+            "solar_liter": 542.25,
+            "ritase": 0,
+            "tidak_efektif_liter": 0
+          }
+        }
+      },
+      "catatan": [
+        "Standar = Master Fuel Rate (fuel_rates) per model: AB = liter/jam, DT = liter/ritase.",
+        "AB: aktual = solar ÷ (HM maks − HM min pengisian dalam rentang); DT: aktual = solar ÷ ritase produksi.",
+        "Unit tanpa standar, selisih HM 0 atau ritase 0 ditampilkan \"—\" (solar tetap masuk total)."
+      ]
+    }
+  },
+  "GET reports/pit-usage": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "pit-usage",
+      "judul": "Laporan Pemakaian Solar per Pit/Material",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-11-01",
+        "sampai": "2026-12-06",
+        "hari": 36,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "material": null,
+        "pit_id": null
+      },
+      "cards": [
+        {
+          "key": "total_liter",
+          "label": "Total Solar Keluar (L)",
+          "type": "num"
+        },
+        {
+          "key": "teralokasi_liter",
+          "label": "Teralokasi ke material/pit (L)",
+          "type": "num"
+        },
+        {
+          "key": "tanpa_ritase_liter",
+          "label": "Tanpa ritase (L)",
+          "type": "num"
+        },
+        {
+          "key": "ritase",
+          "label": "Ritase",
+          "type": "int"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "total_liter": 8,
+          "teralokasi_liter": 0,
+          "tanpa_ritase_liter": 8,
+          "ritase": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2876.75,
+          "teralokasi_liter": 0,
+          "tanpa_ritase_liter": 2876.75,
+          "ritase": 0
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "teralokasi_liter": 0,
+          "tanpa_ritase_liter": 2897.75,
+          "ritase": 0
+        },
+        "rentang": {
+          "dari": "2026-11-01",
+          "sampai": "2026-12-06",
+          "total_liter": 2897.75,
+          "teralokasi_liter": 0,
+          "tanpa_ritase_liter": 2897.75,
+          "ritase": 0
+        }
+      },
+      "tables": {
+        "per_material": {
+          "title": "Pemakaian solar per material",
+          "columns": [
+            {
+              "key": "material",
+              "label": "Material",
+              "type": "text"
+            },
+            {
+              "key": "dt_liter",
+              "label": "DT (L)",
+              "type": "num"
+            },
+            {
+              "key": "ab_liter",
+              "label": "AB (L)",
+              "type": "num"
+            },
+            {
+              "key": "total_liter",
+              "label": "Total (L)",
+              "type": "num"
+            },
+            {
+              "key": "ritase_dt",
+              "label": "Ritase DT",
+              "type": "int"
+            },
+            {
+              "key": "liter_per_ritase_dt",
+              "label": "L/ritase DT",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "material": "Tanpa ritase",
+              "dt_liter": 542.25,
+              "ab_liter": 2355.5,
+              "total_liter": 2897.75,
+              "ritase_dt": 0,
+              "liter_per_ritase_dt": null
+            }
+          ],
+          "total": {
+            "material": "Total",
+            "dt_liter": 542.25,
+            "ab_liter": 2355.5,
+            "total_liter": 2897.75,
+            "ritase_dt": 0
+          }
+        },
+        "per_pit": {
+          "title": "Pemakaian solar per material × pit",
+          "columns": [
+            {
+              "key": "material",
+              "label": "Material",
+              "type": "text"
+            },
+            {
+              "key": "pit",
+              "label": "Pit",
+              "type": "text"
+            },
+            {
+              "key": "kategori",
+              "label": "AB/DT",
+              "type": "text"
+            },
+            {
+              "key": "liter",
+              "label": "Solar (L)",
+              "type": "num"
+            },
+            {
+              "key": "ritase",
+              "label": "Ritase",
+              "type": "int"
+            },
+            {
+              "key": "liter_per_ritase",
+              "label": "L/ritase",
+              "type": "num"
+            }
+          ],
+          "rows": [
+            {
+              "material": "Tanpa ritase",
+              "pit_id": null,
+              "pit": "-",
+              "kategori": "AB",
+              "liter": 2355.5,
+              "ritase": 0,
+              "liter_per_ritase": null
+            },
+            {
+              "material": "Tanpa ritase",
+              "pit_id": null,
+              "pit": "-",
+              "kategori": "DT",
+              "liter": 542.25,
+              "ritase": 0,
+              "liter_per_ritase": null
+            }
+          ],
+          "total": {
+            "material": "Total",
+            "liter": 2897.75,
+            "ritase": 0
+          }
+        }
+      },
+      "catatan": [
+        "Solar per unit per hari operasional dibagi ke (material, pit) sebanding ritase produksi unit hari itu (DT = dumptruck, AB = excavator).",
+        "Material: 7-8 Saprolite, 9-10 Limonite, 11 OB, lainnya = Lainnya. Hari tanpa ritase masuk baris \"Tanpa ritase\". Σ alokasi + Tanpa ritase = total Solar Keluar."
+      ]
+    }
+  },
+  "GET reports/soundings": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "soundings",
+      "judul": "Laporan Rekonsiliasi Sonding",
+      "dibuat_wita": "2026-12-06 17:21",
+      "periode": {
+        "dari": "2026-12-01",
+        "sampai": "2026-12-05",
+        "hari": 5,
+        "hari_ini": "2026-12-05"
+      },
+      "filters": {
+        "tank_id": null,
+        "status": null
+      },
+      "cards": [
+        {
+          "key": "hari_wajib",
+          "label": "Hari wajib",
+          "type": "int"
+        },
+        {
+          "key": "ok",
+          "label": "OK",
+          "type": "int"
+        },
+        {
+          "key": "selisih",
+          "label": "SELISIH",
+          "type": "int"
+        },
+        {
+          "key": "belum",
+          "label": "Belum sonding",
+          "type": "int"
+        },
+        {
+          "key": "selisih_bersih_liter",
+          "label": "Selisih bersih (L)",
+          "type": "num"
+        },
+        {
+          "key": "persen_ok",
+          "label": "% OK",
+          "type": "pct"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-05",
+          "sampai": "2026-12-05",
+          "hari_wajib": 6,
+          "ok": 0,
+          "selisih": 6,
+          "belum": 0,
+          "selisih_bersih_liter": -2095.41,
+          "persen_ok": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-05",
+          "hari_wajib": 30,
+          "ok": 1,
+          "selisih": 12,
+          "belum": 17,
+          "selisih_bersih_liter": -5268.32,
+          "persen_ok": 3.33
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-05",
+          "hari_wajib": 30,
+          "ok": 1,
+          "selisih": 12,
+          "belum": 17,
+          "selisih_bersih_liter": -5268.32,
+          "persen_ok": 3.33
+        },
+        "rentang": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-05",
+          "hari_wajib": 30,
+          "ok": 1,
+          "selisih": 12,
+          "belum": 17,
+          "selisih_bersih_liter": -5268.32,
+          "persen_ok": 3.33
+        }
+      },
+      "tables": {
+        "per_tangki": {
+          "title": "Rekonsiliasi Sonding per tangki",
+          "columns": [
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "hari_wajib",
+              "label": "Hari wajib",
+              "type": "int"
+            },
+            {
+              "key": "ok",
+              "label": "OK",
+              "type": "int"
+            },
+            {
+              "key": "selisih",
+              "label": "SELISIH",
+              "type": "int"
+            },
+            {
+              "key": "belum",
+              "label": "Belum sonding",
+              "type": "int"
+            },
+            {
+              "key": "selisih_bersih_liter",
+              "label": "Selisih bersih (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih_terbesar_liter",
+              "label": "Selisih terbesar (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih_terbesar_tanggal",
+              "label": "Tanggal selisih terbesar",
+              "type": "date"
+            },
+            {
+              "key": "persen_ok",
+              "label": "% OK",
+              "type": "pct"
+            }
+          ],
+          "rows": [
+            {
+              "tank_id": 3,
+              "tangki": "FT01",
+              "hari_wajib": 5,
+              "ok": 0,
+              "selisih": 2,
+              "belum": 3,
+              "selisih_bersih_liter": -1727,
+              "selisih_terbesar_liter": -1257.75,
+              "selisih_terbesar_tanggal": "2026-12-03",
+              "persen_ok": 0
+            },
+            {
+              "tank_id": 4,
+              "tangki": "FT02",
+              "hari_wajib": 5,
+              "ok": 0,
+              "selisih": 2,
+              "belum": 3,
+              "selisih_bersih_liter": 2001,
+              "selisih_terbesar_liter": 1401,
+              "selisih_terbesar_tanggal": "2026-12-05",
+              "persen_ok": 0
+            },
+            {
+              "tank_id": 5,
+              "tangki": "FT03",
+              "hari_wajib": 5,
+              "ok": 1,
+              "selisih": 2,
+              "belum": 2,
+              "selisih_bersih_liter": 703,
+              "selisih_terbesar_liter": 764,
+              "selisih_terbesar_tanggal": "2026-12-03",
+              "persen_ok": 20
+            },
+            {
+              "tank_id": 1,
+              "tangki": "T01",
+              "hari_wajib": 5,
+              "ok": 0,
+              "selisih": 2,
+              "belum": 3,
+              "selisih_bersih_liter": -721.92,
+              "selisih_terbesar_liter": -847.76,
+              "selisih_terbesar_tanggal": "2026-12-03",
+              "persen_ok": 0
+            },
+            {
+              "tank_id": 2,
+              "tangki": "T02",
+              "hari_wajib": 5,
+              "ok": 0,
+              "selisih": 3,
+              "belum": 2,
+              "selisih_bersih_liter": -7024.4,
+              "selisih_terbesar_liter": -4616,
+              "selisih_terbesar_tanggal": "2026-12-05",
+              "persen_ok": 0
+            },
+            {
+              "tank_id": 7,
+              "tangki": "TDN01",
+              "hari_wajib": 5,
+              "ok": 0,
+              "selisih": 1,
+              "belum": 4,
+              "selisih_bersih_liter": 1501,
+              "selisih_terbesar_liter": 1501,
+              "selisih_terbesar_tanggal": "2026-12-05",
+              "persen_ok": 0
+            }
+          ],
+          "total": {
+            "tangki": "Total",
+            "hari_wajib": 30,
+            "ok": 1,
+            "selisih": 12,
+            "belum": 17,
+            "selisih_bersih_liter": -5268.32,
+            "persen_ok": 3.33
+          }
+        },
+        "rincian_harian": {
+          "title": "Rincian harian Sonding Tutup",
+          "columns": [
+            {
+              "key": "tanggal",
+              "label": "Hari operasional",
+              "type": "date"
+            },
+            {
+              "key": "tangki",
+              "label": "Tangki",
+              "type": "text"
+            },
+            {
+              "key": "tinggi_cm",
+              "label": "Sonding (cm)",
+              "type": "num"
+            },
+            {
+              "key": "liter_sonding",
+              "label": "Sonding (L)",
+              "type": "num"
+            },
+            {
+              "key": "stok_sistem",
+              "label": "Stok sistem (L)",
+              "type": "num"
+            },
+            {
+              "key": "selisih",
+              "label": "Selisih (L)",
+              "type": "num"
+            },
+            {
+              "key": "toleransi",
+              "label": "Toleransi (L)",
+              "type": "num"
+            },
+            {
+              "key": "status",
+              "label": "Status",
+              "type": "text"
+            },
+            {
+              "key": "petugas",
+              "label": "Petugas",
+              "type": "text"
+            },
+            {
+              "key": "catatan",
+              "label": "Catatan",
+              "type": "text"
+            }
+          ],
+          "rows": [
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 2258,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 300,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 3500,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "T01",
+              "tank_id": 1,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 4004.8,
+              "selisih": null,
+              "toleransi": 100,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "T02",
+              "tank_id": 2,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 8629,
+              "selisih": null,
+              "toleransi": 100,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-01",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 951,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 2157.75,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 300,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "tinggi_cm": 50,
+              "liter_sonding": 3500,
+              "stok_sistem": 3523,
+              "selisih": -23,
+              "toleransi": 25,
+              "status": "OK",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "T01",
+              "tank_id": 1,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 8656.76,
+              "selisih": null,
+              "toleransi": 100,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "T02",
+              "tank_id": 2,
+              "tinggi_cm": 98.5,
+              "liter_sonding": 8628.6,
+              "stok_sistem": 9477,
+              "selisih": -848.4,
+              "toleransi": 100,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": "QA FUEL-007"
+            },
+            {
+              "tanggal": "2026-12-02",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 901,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "tinggi_cm": 20,
+              "liter_sonding": 900,
+              "stok_sistem": 2157.75,
+              "selisih": -1257.75,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": "QA FUEL-007 T3b"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "tinggi_cm": 20,
+              "liter_sonding": 900,
+              "stok_sistem": 300,
+              "selisih": 600,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": "QA FUEL-007 T3b"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "tinggi_cm": 62,
+              "liter_sonding": 4300,
+              "stok_sistem": 3536,
+              "selisih": 764,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": "QA FUEL-007 ubah"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "T01",
+              "tank_id": 1,
+              "tinggi_cm": 100,
+              "liter_sonding": 8760,
+              "stok_sistem": 9607.76,
+              "selisih": -847.76,
+              "toleransi": 100,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": "QA FUEL-007 T3b"
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "T02",
+              "tank_id": 2,
+              "tinggi_cm": 90,
+              "liter_sonding": 7884,
+              "stok_sistem": 9444,
+              "selisih": -1560,
+              "toleransi": 100,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-03",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 931,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 2156.75,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 299,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 3538,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "T01",
+              "tank_id": 1,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 9607.76,
+              "selisih": null,
+              "toleransi": 100,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "T02",
+              "tank_id": 2,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": 9877,
+              "selisih": null,
+              "toleransi": 100,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-04",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "tinggi_cm": null,
+              "liter_sonding": null,
+              "stok_sistem": -525,
+              "selisih": null,
+              "toleransi": 25,
+              "status": "BELUM",
+              "petugas": null,
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "FT01",
+              "tank_id": 3,
+              "tinggi_cm": 30,
+              "liter_sonding": 1700,
+              "stok_sistem": 2169.25,
+              "selisih": -469.25,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "FT02",
+              "tank_id": 4,
+              "tinggi_cm": 30,
+              "liter_sonding": 1700,
+              "stok_sistem": 299,
+              "selisih": 1401,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "FT03",
+              "tank_id": 5,
+              "tinggi_cm": 50,
+              "liter_sonding": 3500,
+              "stok_sistem": 3538,
+              "selisih": -38,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "T01",
+              "tank_id": 1,
+              "tinggi_cm": 111,
+              "liter_sonding": 9723.6,
+              "stok_sistem": 9597.76,
+              "selisih": 125.84,
+              "toleransi": 100,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "T02",
+              "tank_id": 2,
+              "tinggi_cm": 60,
+              "liter_sonding": 5256,
+              "stok_sistem": 9872,
+              "selisih": -4616,
+              "toleransi": 100,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            },
+            {
+              "tanggal": "2026-12-05",
+              "tangki": "TDN01",
+              "tank_id": 7,
+              "tinggi_cm": 20,
+              "liter_sonding": 976,
+              "stok_sistem": -525,
+              "selisih": 1501,
+              "toleransi": 25,
+              "status": "SELISIH",
+              "petugas": "QA E2E Staging",
+              "catatan": null
+            }
+          ],
+          "total": null
+        }
+      },
+      "pengaturan": {
+        "toleransi_persen": 0.5,
+        "wajib_mulai": null,
+        "wajib_aktif": false,
+        "label": "(wajib belum aktif)"
+      }
+    }
+  },
+  "GET reports/purchases?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-purchases-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 26780
+  },
+  "GET reports/purchases?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-purchases-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 104151
+  },
+  "GET reports/receipts?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-receipts-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 46521
+  },
+  "GET reports/receipts?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-receipts-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 121206
+  },
+  "GET reports/dispensing?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-dispensing-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 38605
+  },
+  "GET reports/dispensing?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-dispensing-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 113122
+  },
+  "GET reports/stock-mutation?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-stock-mutation-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 22011
+  },
+  "GET reports/stock-mutation?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-stock-mutation-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 100940
+  },
+  "GET reports/partners?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-partners-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 23255
+  },
+  "GET reports/partners?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-partners-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 101006
+  },
+  "GET reports/efficiency?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-efficiency-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 24044
+  },
+  "GET reports/efficiency?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-efficiency-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 102910
+  },
+  "GET reports/pit-usage?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-pit-usage-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 22704
+  },
+  "GET reports/pit-usage?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-pit-usage-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 101210
+  },
+  "GET reports/soundings?format=xlsx (meta)": {
+    "status": 200,
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_disposition": "attachment; filename=\"laporan-fuel-soundings-2026-11-01_2026-12-06.xlsx\"",
+    "bytes": 34079
+  },
+  "GET reports/soundings?format=pdf (meta)": {
+    "status": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "attachment; filename=\"laporan-fuel-soundings-2026-11-01_2026-12-06.pdf\"",
+    "bytes": 111400
+  }
+}

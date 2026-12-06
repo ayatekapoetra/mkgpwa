@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import NextLink from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
@@ -23,32 +22,32 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { openNotification } from 'api/notification';
-import { downloadReport, errorMessage, fetchPartnerOptions, fetchSupplierOptions, fetchTankOptions, useReport } from 'api/fuel-management';
+import { downloadReport, fetchPartnerOptions, fetchSupplierOptions, fetchTankOptions, useReport, useReportAccess } from 'api/fuel-management';
 import { saveBlob } from '../purchase-orders/download';
 import {
-  REPORT_TABS,
+  buildCards,
   buildReportParams,
   cellTone,
   defaultFilters,
-  filterDetailRows,
   formatCell,
   formatTotalCell,
   getReportTab,
   isNumericCol,
   normalizeReport,
-  normalizeTable,
+  reportErrorMessage,
   reportFilename,
-  reportYear,
+  resolveReportAccess,
   resolveReportTab,
-  responseOptions,
-  validateReportFilter
+  truncationNote,
+  validateReportFilter,
+  visibleReportTabs
 } from './utils';
 
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 const cardSx = { p: 1.5, borderRadius: 1.5, border: 1, borderColor: 'divider', bgcolor: 'background.paper', height: 1 };
 const headSx = { fontWeight: 700, whiteSpace: 'nowrap', bgcolor: 'action.hover' };
 
-// ---------- komponen generik ----------
+// ---------- komponen generik (kartu & kolom dibaca dari metadata BE) ----------
 export function SummaryCards({ cards }) {
   return (
     <Grid container spacing={1.5} sx={{ mb: 2 }} data-testid="report-cards">
@@ -58,14 +57,16 @@ export function SummaryCards({ cards }) {
             <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.3 }}>
               {c.label}
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>
-              {c.value}
-            </Typography>
-            {c.sub && (
-              <Typography variant="caption" color="text.secondary">
-                {c.sub}
-              </Typography>
-            )}
+            {c.values.map((v) => (
+              <Stack key={v.key} direction="row" justifyContent="space-between" alignItems="baseline" spacing={1} data-testid={`card-${c.key}-${v.key}`}>
+                <Typography variant="caption" color="text.secondary" title={v.range}>
+                  {v.label}
+                </Typography>
+                <Typography variant={v.key === 'rentang' ? 'h6' : 'body1'} sx={{ fontWeight: v.key === 'rentang' ? 700 : 500, wordBreak: 'break-word', textAlign: 'right' }}>
+                  {v.value}
+                </Typography>
+              </Stack>
+            ))}
           </Box>
         </Grid>
       ))}
@@ -73,13 +74,19 @@ export function SummaryCards({ cards }) {
   );
 }
 
-export function ReportTable({ title, table, ctx, onRowClick, activeKey, rowKeyOf }) {
+export function ReportTable({ table }) {
   const { columns, rows, total } = table;
+  const note = truncationNote(table);
   return (
-    <Box sx={{ ...cardSx, p: 0, overflow: 'hidden' }} data-testid={`report-table-${title}`}>
+    <Box sx={{ ...cardSx, p: 0, overflow: 'hidden' }} data-testid={`report-table-${table.key}`}>
       <Typography variant="subtitle1" sx={{ fontWeight: 700, px: 1.5, pt: 1.25, pb: 0.75 }}>
-        {title}
+        {table.title}
       </Typography>
+      {note && (
+        <Alert severity="warning" sx={{ mx: 1.5, mb: 1 }} data-testid="report-truncated">
+          {note}
+        </Alert>
+      )}
       {!rows.length ? (
         <Alert severity="info" sx={{ m: 1.5 }}>
           Tidak ada data pada rentang ini.
@@ -97,32 +104,19 @@ export function ReportTable({ title, table, ctx, onRowClick, activeKey, rowKeyOf
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row, i) => {
-                const rk = rowKeyOf ? rowKeyOf(row) : i;
-                return (
-                  <TableRow key={`${rk}-${i}`} hover selected={!!activeKey && activeKey === rk} onClick={onRowClick ? () => onRowClick(row) : undefined} sx={{ cursor: onRowClick ? 'pointer' : 'default' }}>
-                    {columns.map((c) => {
-                      const text = formatCell(c, row);
-                      const href = c.link ? c.link(row, ctx) : null;
-                      return (
-                        <TableCell key={c.key} align={isNumericCol(c) ? 'right' : 'left'} sx={{ color: cellTone(c, row), whiteSpace: 'nowrap' }}>
-                          {href && text !== '\u2014' ? (
-                            <NextLink href={href} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'underline' }}>
-                              {text}
-                            </NextLink>
-                          ) : (
-                            text
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })}
+              {rows.map((row, i) => (
+                <TableRow key={i} hover>
+                  {columns.map((c) => (
+                    <TableCell key={c.key} align={isNumericCol(c) ? 'right' : 'left'} sx={{ color: cellTone(c, row[c.key]), whiteSpace: 'nowrap' }}>
+                      {formatCell(c, row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
               {total && (
                 <TableRow data-testid="report-total-row" sx={{ '& td': { fontWeight: 700, borderTop: 2, borderColor: 'divider' } }}>
                   {columns.map((c, i) => (
-                    <TableCell key={c.key} align={isNumericCol(c) ? 'right' : 'left'} sx={{ color: i === 0 ? undefined : cellTone({ ...c, get: undefined }, { [c.key]: total.values[c.key] }) }}>
+                    <TableCell key={c.key} align={isNumericCol(c) ? 'right' : 'left'}>
                       {formatTotalCell(c, total, i)}
                     </TableCell>
                   ))}
@@ -159,7 +153,7 @@ function ReportFilterBar({ tab, form, setForm, onApply, options, downloading, on
       ))}
       <Grid item xs={12} md="auto">
         <Typography variant="caption" color="text.secondary">
-          Hari operasional 07.00 {'\u2013'} 06.59
+          Hari operasional 07.00 {'\u2013'} 06.59 WITA
         </Typography>
       </Grid>
       <Grid item xs={12} md>
@@ -179,8 +173,8 @@ function ReportFilterBar({ tab, form, setForm, onApply, options, downloading, on
   );
 }
 
-// Opsi pilihan filter: tangki/supplier/mitra diambil dari master, sisanya statis atau dari respons BE.
-function useFilterOptions(tab, filtersFromReport) {
+// Opsi pilihan filter: tangki/supplier/mitra dari master, sisanya statis.
+function useFilterOptions(tab) {
   const [master, setMaster] = useState({ tanks: [], suppliers: [], partners: [] });
   const needs = useMemo(() => new Set(tab.filters.map((f) => f.source)), [tab]);
   useEffect(() => {
@@ -205,10 +199,10 @@ function useFilterOptions(tab, filtersFromReport) {
       else if (f.source === 'tanks') out[f.key] = master.tanks.map((t) => [String(t.id), t.kode || t.nama]);
       else if (f.source === 'suppliers') out[f.key] = master.suppliers.map((s) => [String(s.pemasok_id ?? s.id), s.nama || s.kode]);
       else if (f.source === 'partners') out[f.key] = master.partners.map((p) => [String(p.id), p.nama || p.kode]);
-      else out[f.key] = responseOptions(filtersFromReport, f.key);
+      else out[f.key] = [];
     });
     return out;
-  }, [tab, master, filtersFromReport]);
+  }, [tab, master]);
 }
 
 function ReportBody({ tabKey }) {
@@ -217,19 +211,17 @@ function ReportBody({ tabKey }) {
   const [applied, setApplied] = useState(form);
   const [filterError, setFilterError] = useState('');
   const [downloading, setDownloading] = useState('');
-  const [detailDate, setDetailDate] = useState('');
   const params = useMemo(() => buildReportParams(applied), [applied]);
   const { raw, loading, error } = useReport(tab.endpoint, params);
-  const report = useMemo(() => normalizeReport(raw), [raw]);
-  const options = useFilterOptions(tab, report.filters);
+  // `expected` menolak respons laporan lain (tab berganti cepat / data usang).
+  const report = useMemo(() => normalizeReport(raw, tab.key), [raw, tab.key]);
+  const cards = useMemo(() => (report.ok ? buildCards(report) : []), [report]);
+  const options = useFilterOptions(tab);
 
   const apply = () => {
     const found = validateReportFilter(form);
     setFilterError(found);
-    if (!found) {
-      setApplied(form);
-      setDetailDate('');
-    }
+    if (!found) setApplied(form);
   };
 
   const download = useCallback(
@@ -237,10 +229,10 @@ function ReportBody({ tabKey }) {
       if (downloading) return;
       setDownloading(format);
       try {
-        const { blob, filename } = await downloadReport(tab.endpoint, params, format, reportFilename(tab.key, applied, format));
+        const { blob, filename } = await downloadReport(tab.endpoint, params, format, reportFilename(tab.endpoint, applied, format));
         saveBlob(blob, filename);
       } catch (err) {
-        notify('error', errorMessage(err, format === 'pdf' ? 'Gagal membuat PDF' : 'Gagal mengunduh Excel'));
+        notify('error', reportErrorMessage(err, format === 'pdf' ? 'Gagal membuat PDF' : 'Gagal mengunduh Excel'));
       } finally {
         setDownloading('');
       }
@@ -248,58 +240,46 @@ function ReportBody({ tabKey }) {
     [downloading, tab, params, applied]
   );
 
-  const ctx = { dari: applied.dari, sampai: applied.sampai };
-  const cards = tab.cards(report.summary, reportYear(applied));
-  const tables = tab.tables.map((spec) => ({ spec, table: normalizeTable(spec, report.tables[spec.key], applied) }));
-  const detailSpec = tab.detail;
-  const detail = detailSpec ? normalizeTable({ ...detailSpec, columns: detailSpec.columns }, report.tables[detailSpec.key], applied) : null;
-  const detailRows = detail ? filterDetailRows(detail.rows, detailSpec.dateKey, detailDate) : [];
-
-  const body = [];
-  for (let i = 0; i < tables.length; i += 1) {
-    const { spec, table } = tables[i];
-    const next = tables[i + 1];
-    if (spec.half && next?.spec.half) {
-      body.push(
-        <Grid container spacing={1.5} key={spec.key} sx={{ mb: 1.5 }}>
-          {[tables[i], next].map(({ spec: s, table: t }) => (
-            <Grid item xs={12} md={6} key={s.key} sx={{ minWidth: 0 }}>
-              <ReportTable title={s.title} table={t} ctx={ctx} onRowClick={s.selectable ? (row) => setDetailDate(String(row[s.dateKey] || '') === detailDate ? '' : String(row[s.dateKey] || '')) : undefined} activeKey={s.selectable ? detailDate : undefined} rowKeyOf={s.selectable ? (row) => String(row[s.dateKey] || '') : undefined} />
-            </Grid>
-          ))}
-        </Grid>
-      );
-      i += 1;
-    } else {
-      body.push(
-        <Box key={spec.key} sx={{ mb: 1.5 }}>
-          <ReportTable title={spec.title} table={table} ctx={ctx} />
-        </Box>
-      );
-    }
-  }
+  const errText = error ? reportErrorMessage(error, 'Gagal memuat laporan') : !loading && raw && !report.ok ? report.message : '';
 
   return (
     <Box data-testid={`report-${tab.key}`}>
-      <ReportFilterBar tab={tab} form={form} setForm={setForm} onApply={apply} options={options} downloading={downloading} onDownload={download} disabled={loading || !!error} />
+      <ReportFilterBar tab={tab} form={form} setForm={setForm} onApply={apply} options={options} downloading={downloading} onDownload={download} disabled={loading || !!errText} />
       {filterError && (
         <Alert severity="warning" sx={{ mb: 2 }}>
           {filterError}
         </Alert>
       )}
       {loading && <LinearProgress sx={{ mb: 1 }} />}
-      {error && !loading && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {errorMessage(error, 'Gagal memuat laporan')}
+      {errText && !loading && (
+        <Alert severity="error" sx={{ mb: 2 }} data-testid="report-error">
+          {errText}
         </Alert>
       )}
-      {!error && (
+      {report.ok && !loading && !error && (
         <>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+            {report.judul}
+            {report.dibuat ? ` \u00b7 dibuat ${report.dibuat} WITA` : ''}
+          </Typography>
+          {report.pengaturan?.label && (
+            <Alert severity="info" sx={{ mb: 1.5 }} data-testid="report-pengaturan">
+              {`Sonding: ${report.pengaturan.label}`}
+            </Alert>
+          )}
           <SummaryCards cards={cards} />
-          {body}
-          {detail && detailDate && detailRows.length > 0 && (
-            <Box sx={{ mb: 1.5 }}>
-              <ReportTable title={`${detailSpec.title} \u2014 ${detailDate}`} table={{ ...detail, rows: detailRows, total: null }} ctx={ctx} />
+          {report.tables.map((t) => (
+            <Box key={t.key} sx={{ mb: 1.5 }}>
+              <ReportTable table={t} />
+            </Box>
+          ))}
+          {report.catatan.length > 0 && (
+            <Box sx={{ mb: 1.5 }} data-testid="report-catatan">
+              {report.catatan.map((c) => (
+                <Typography key={c} variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  {c}
+                </Typography>
+              ))}
             </Box>
           )}
         </>
@@ -308,12 +288,14 @@ function ReportBody({ tabKey }) {
   );
 }
 
-// Halaman Laporan: 8 tab (geser di HP), ?tab=<kunci>.
+// Halaman Laporan: tab hanya yang diizinkan BE (reports/access, fail-closed), ?tab=<kunci>.
 export default function FuelReportsScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tabKey = resolveReportTab(searchParams.get('tab'));
+  const access = resolveReportAccess(useReportAccess());
+  const tabs = visibleReportTabs(access.reports);
+  const tabKey = resolveReportTab(searchParams.get('tab'), access.reports);
 
   const onChange = (_e, value) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -326,14 +308,24 @@ export default function FuelReportsScreen() {
       <Typography variant="h4" sx={{ mb: 0.5 }}>
         Laporan Fuel Management
       </Typography>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2, maxWidth: '100%' }} data-testid="fuel-reports-tabs">
-        <Tabs value={tabKey} onChange={onChange} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Jenis laporan">
-          {REPORT_TABS.map((t) => (
-            <Tab key={t.key} value={t.key} label={t.label} sx={{ textTransform: 'none' }} />
-          ))}
-        </Tabs>
-      </Box>
-      <ReportBody key={tabKey} tabKey={tabKey} />
+      {access.status === 'loading' && <LinearProgress sx={{ my: 2 }} />}
+      {access.status === 'denied' && (
+        <Alert severity="error" sx={{ my: 2 }} data-testid="report-denied">
+          {access.message}
+        </Alert>
+      )}
+      {access.status === 'ok' && tabKey && (
+        <>
+          <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2, maxWidth: '100%' }} data-testid="fuel-reports-tabs">
+            <Tabs value={tabKey} onChange={onChange} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Jenis laporan">
+              {tabs.map((t) => (
+                <Tab key={t.key} value={t.key} label={t.label} sx={{ textTransform: 'none' }} />
+              ))}
+            </Tabs>
+          </Box>
+          <ReportBody key={tabKey} tabKey={tabKey} />
+        </>
+      )}
     </Box>
   );
 }

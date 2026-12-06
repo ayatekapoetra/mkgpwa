@@ -75,238 +75,303 @@ test('menu: Laporan tanpa Transaksi tetap muncul di akhir', async () => {
   assert.deepEqual(out[0].children.map((k) => k.title), ['Master', 'Laporan']);
 });
 
-test('8 tab sesuai PRD, rute dan resolve tab', async () => {
+
+// ===== FUEL-006 T2b: kontrak BE asli (fixture byte-identik samples.json BE 7c7a174) =====
+const FIXTURE_SHA256 = '0cb7733a75cfe9122ddf6024e94b2f181d2296e982c0a164fd4ff3cde46736a1';
+const fixtureRaw = () => fs.readFileSync(path.join(root, 'test/fixtures/fuel-006-be-samples.json'));
+const S = () => JSON.parse(fixtureRaw().toString('utf8'));
+const KEYS = ['purchases', 'receipts', 'dispensing', 'stock-mutation', 'partners', 'efficiency', 'pit-usage', 'soundings'];
+const sample = (name) => S()[name];
+
+test('fixture = samples.json BE byte-identik (sha256)', () => {
+  const crypto = require('node:crypto');
+  assert.equal(crypto.createHash('sha256').update(fixtureRaw()).digest('hex'), FIXTURE_SHA256);
+});
+
+test('8 tab = kunci rute BE persis; tab tampil hanya yang ada di access (fail-closed)', async () => {
   const u = await load();
+  assert.deepEqual(u.REPORT_TABS.map((t) => t.key), KEYS);
+  assert.deepEqual(u.REPORT_TABS.map((t) => t.endpoint), KEYS);
   assert.deepEqual(u.REPORT_TABS.map((t) => t.label), ['Pembelian', 'Penerimaan', 'Solar Keluar', 'Mutasi Stok', 'Utang/Piutang Mitra', 'Efisiensi Unit', 'Pemakaian per Pit', 'Rekonsiliasi Sonding']);
-  assert.equal(u.REPORT_TABS.length, 8);
-  assert.equal(u.resolveReportTab('pit'), 'pit');
-  assert.equal(u.resolveReportTab('ngawur'), 'pembelian');
-  assert.equal(u.resolveReportTab(null), 'pembelian');
-  assert.deepEqual(u.REPORT_TABS.map((t) => t.endpoint), ['purchases', 'receipts', 'dispensing', 'stock-mutation', 'partners', 'efficiency', 'pit-usage', 'soundings']);
+  const acc = u.resolveReportAccess({ data: sample('GET reports/access') });
+  assert.equal(acc.status, 'ok');
+  assert.deepEqual(acc.reports, KEYS);
+  assert.equal(u.visibleReportTabs(acc.reports).length, 8);
+  // subset
+  const sub = u.resolveReportAccess({ data: { diagnostic: { error: false }, rows: { can_read: true, reports: ['receipts', 'pit-usage', 'tidak-dikenal'] } } });
+  assert.deepEqual(u.visibleReportTabs(sub.reports).map((t) => t.key), ['receipts', 'pit-usage']);
+  assert.equal(u.resolveReportTab('purchases', sub.reports), 'receipts');
+  assert.equal(u.resolveReportTab('pit-usage', sub.reports), 'pit-usage');
+  assert.equal(u.resolveReportTab('x', []), '');
 });
 
-test('format angka Indonesia + tanda minus', async () => {
+test('akses fail-closed: 403 (body), 401 (body), error jaringan, can_read=false/hilang, daftar kosong, loading', async () => {
   const u = await load();
-  assert.equal(u.fmtL(20711.2), '20.711,20');
-  assert.equal(u.fmtL0(31840), '31.840');
-  assert.equal(u.fmtRp(1596000000), 'Rp 1.596.000.000');
-  assert.equal(u.fmtNeg(-525), '\u2212525,00');
-  assert.equal(u.fmtSigned(95.84), '+95,84');
-  assert.equal(u.fmtSigned(-4), '\u22124,00');
-  assert.equal(u.fmtL(null), '\u2014');
-  assert.equal(u.fmtTop(0), 'Cash');
-  assert.equal(u.fmtTop(14), '14 hr');
+  const forbidden = sample('GET reports/purchases tanpa izin (403)');
+  const unauth = sample('GET reports/purchases tanpa token (401)');
+  // interceptor me-reject body TANPA status
+  const r403 = u.resolveReportAccess({ error: forbidden });
+  assert.equal(r403.status, 'denied');
+  assert.equal(r403.message, 'Tidak memiliki akses membaca Laporan Fuel');
+  assert.deepEqual(r403.reports, []);
+  assert.equal(u.resolveReportAccess({ error: unauth }).message, 'Missing or invalid Authorization header');
+  assert.equal(u.resolveReportAccess({ error: new Error('Network Error') }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ data: forbidden }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ data: null }).status, 'denied'); // belum ada data & tak loading
+  assert.equal(u.resolveReportAccess({ data: { rows: { can_read: false, reports: KEYS } } }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ data: { rows: { reports: KEYS } } }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ data: { rows: { can_read: true, reports: [] } } }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ data: { rows: { can_read: 'true', reports: KEYS } } }).status, 'denied');
+  assert.equal(u.resolveReportAccess({ loading: true }).status, 'loading');
 });
 
-test('rentang: default MTD, Sonding sampai kemarin, validasi 366 hari', async () => {
+test('error 401/403/422 dibaca dari body yang di-reject (Promise.reject(body)), tanpa status', async () => {
+  const u = await load();
+  for (const [name, expected] of [
+    ['GET reports/purchases tanpa token (401)', 'Missing or invalid Authorization header'],
+    ['GET reports/purchases tanpa izin (403)', 'Tidak memiliki akses membaca Laporan Fuel'],
+    ['GET reports/dispensing rentang > 366 hari (422)', 'Rentang maksimal 366 hari (Maksimal 366 hari (rentang 705 hari))']
+  ]) {
+    const caught = await Promise.reject(sample(name)).catch((e) => e);
+    assert.equal(caught.response, undefined);
+    assert.equal(u.reportErrorMessage(caught), expected);
+  }
+  assert.equal(u.reportErrorMessage(null, 'cadangan'), 'cadangan');
+  assert.equal(u.reportErrorMessage({}, 'cadangan'), 'cadangan');
+  // bentuk unduhan blob (blobError mengisi err.diagnostic) dan bentuk {response:{data}}
+  assert.equal(u.reportErrorMessage({ diagnostic: { message: 'format harus xlsx atau pdf' } }), 'format harus xlsx atau pdf');
+  assert.equal(u.reportErrorMessage({ response: { data: sample('GET reports/purchases tanpa izin (403)') } }), 'Tidak memiliki akses membaca Laporan Fuel');
+});
+
+test('normalizeReport: 8 laporan fixture asli -> kartu dari cards BE, tabel dari columns BE, total = total BE', async () => {
+  const u = await load();
+  const names = {
+    purchases: 'GET reports/purchases', receipts: 'GET reports/receipts', dispensing: 'GET reports/dispensing', 'stock-mutation': 'GET reports/stock-mutation',
+    partners: 'GET reports/partners', efficiency: 'GET reports/efficiency', 'pit-usage': 'GET reports/pit-usage', soundings: 'GET reports/soundings'
+  };
+  for (const key of KEYS) {
+    const raw = sample(names[key]);
+    const rep = u.normalizeReport(raw, key);
+    assert.equal(rep.ok, true, key);
+    assert.equal(rep.report, key);
+    assert.equal(rep.cards.length, raw.rows.cards.length);
+    const cards = u.buildCards(rep);
+    assert.equal(cards.length, raw.rows.cards.length);
+    cards.forEach((c, i) => {
+      assert.equal(c.label, raw.rows.cards[i].label);
+      assert.deepEqual(c.values.map((v) => v.key), ['hari_ini', 'mtd', 'ytd', 'rentang']);
+    });
+    assert.equal(rep.tables.length, Object.keys(raw.rows.tables).length);
+    rep.tables.forEach((t) => {
+      const src = raw.rows.tables[t.key];
+      assert.deepEqual(t.columns, src.columns);
+      assert.equal(t.rows.length, src.rows.length);
+      assert.equal(t.title, src.title);
+      assert.deepEqual(t.total, src.total || null);
+    });
+    // setiap sel baris terformat tanpa error; kolom BE dipakai apa adanya (tak ada kolom asumsi)
+    rep.tables.forEach((t) => t.rows.forEach((r) => t.columns.forEach((c) => assert.equal(typeof u.formatCell(c, r), 'string'))));
+  }
+});
+
+test('kartu: 4 jendela Hari ini/MTD/YTD/Rentang dari summary BE (bukan dihitung FE); angka id-ID', async () => {
+  const u = await load();
+  const rep = u.normalizeReport(sample('GET reports/purchases'), 'purchases');
+  const [po, vol, rp] = u.buildCards(rep);
+  assert.equal(po.label, 'Jumlah PO');
+  assert.deepEqual(po.values.map((v) => v.value), ['0', '11', '11', '11']);
+  assert.equal(vol.values[3].value, '188.000');
+  assert.equal(rp.values[3].value, 'Rp 4.136.000.000');
+  assert.equal(po.values[3].range, '01-11-2026 s/d 06-12-2026');
+  assert.equal(po.values[0].range, '06-12-2026');
+  const disp = u.buildCards(u.normalizeReport(sample('GET reports/dispensing'), 'dispensing'));
+  assert.equal(disp[0].values[1].value, '2.876,75'); // MTD
+  assert.equal(disp[0].values[3].value, '2.897,75'); // rentang
+  // jendela hilang -> strip
+  const noWin = u.buildCards({ cards: [{ key: 'a', label: 'A', type: 'num' }], summary: {} });
+  assert.deepEqual(noWin[0].values.map((v) => v.value), ['\u2014', '\u2014', '\u2014', '\u2014']);
+});
+
+test('nol/kosong/negatif: format angka & sel null', async () => {
+  const u = await load();
+  assert.equal(u.fmtNum(0), '0');
+  assert.equal(u.fmtNum(-43892.16), '\u221243.892,16');
+  assert.equal(u.fmtNum(null), '\u2014');
+  assert.equal(u.fmtInt(1234567), '1.234.567');
+  assert.equal(u.fmtRp(0), 'Rp 0');
+  assert.equal(u.fmtPct(3.33), '3,33%');
+  assert.equal(u.fmtDay('2026-11'), '11-2026');
+  assert.equal(u.fmtDay('2026-12-06'), '06-12-2026');
+  assert.equal(u.formatByType('text', null), '\u2014');
+  // unit tanpa standar (efisiensi): aktual/standar/efektivitas null -> strip, tidak diubah jadi 0
+  const eff = u.normalizeReport(sample('GET reports/efficiency'), 'efficiency');
+  const ab = eff.tables.find((t) => t.key === 'alat_berat');
+  const row = ab.rows[0];
+  assert.equal(row.standar, null);
+  assert.equal(u.formatCell(ab.columns.find((c) => c.key === 'standar'), row), '\u2014');
+  assert.equal(u.formatCell(ab.columns.find((c) => c.key === 'efektivitas_pct'), row), '\u2014');
+});
+
+test('total tabel = objek total BE (global), baris total tidak dihitung dari baris tampil', async () => {
+  const u = await load();
+  const rep = u.normalizeReport(sample('GET reports/dispensing'), 'dispensing');
+  const rin = rep.tables.find((t) => t.key === 'rincian');
+  assert.equal(rin.total.jumlah, 2897.75);
+  const col = rin.columns.find((c) => c.key === 'jumlah');
+  assert.equal(u.formatTotalCell(col, rin.total, 8), '2.897,75');
+  assert.equal(u.formatTotalCell(rin.columns[0], rin.total, 0), 'Total'); // total.ops_day = 'Total' dari BE
+  // total palsu lebih besar dari jumlah baris -> FE menampilkan angka BE
+  const fake = { ...sample('GET reports/dispensing') };
+  fake.rows = JSON.parse(JSON.stringify(fake.rows));
+  fake.rows.tables.rincian.rows = fake.rows.tables.rincian.rows.slice(0, 2);
+  fake.rows.tables.rincian.total = { ops_day: 'Total', jumlah: 99999.5 };
+  const t2 = u.normalizeReport(fake, 'dispensing').tables.find((t) => t.key === 'rincian');
+  assert.equal(u.formatTotalCell(col, t2.total, 8), '99.999,5');
+  // BE tanpa total (null) -> tidak ada baris total
+  const harian = u.normalizeReport(sample('GET reports/stock-mutation?mode=harian'), 'stock-mutation').tables.find((t) => t.key === 'harian');
+  assert.equal(harian.total, null);
+  assert.equal(u.formatTotalCell(col, null, 8), '');
+});
+
+test('Rincian Solar Keluar terpotong: catatan tampil hanya bila terpotong=true; total tetap global', async () => {
+  const u = await load();
+  const rin = u.normalizeReport(sample('GET reports/dispensing'), 'dispensing').tables.find((t) => t.key === 'rincian');
+  assert.equal(rin.truncated, null);
+  assert.equal(u.truncationNote(rin), '');
+  const cut = JSON.parse(JSON.stringify(sample('GET reports/dispensing')));
+  cut.rows.tables.rincian.terpotong = true;
+  cut.rows.tables.rincian.total_baris = 5321;
+  cut.rows.tables.rincian.total = { ops_day: 'Total', jumlah: 123456.75 };
+  const t = u.normalizeReport(cut, 'dispensing').tables.find((x) => x.key === 'rincian');
+  assert.deepEqual(t.truncated, { shown: 33, total: 5321 });
+  const note = u.truncationNote(t);
+  assert.match(note, /33 dari 5\.321 baris/);
+  assert.match(note, /Excel\/PDF/);
+  assert.equal(t.total.jumlah, 123456.75);
+});
+
+test('mode dispensing harian/bulanan dan stock-mutation harian mengikuti kolom BE', async () => {
+  const u = await load();
+  const h = u.normalizeReport(sample('GET reports/dispensing'), 'dispensing').tables.find((t) => t.key === 'per_tangki');
+  const b = u.normalizeReport(sample('GET reports/dispensing?mode=bulanan'), 'dispensing').tables.find((t) => t.key === 'per_tangki');
+  assert.equal(h.columns[0].label, 'Hari operasional');
+  assert.equal(u.formatCell(h.columns[0], h.rows[0]), '30-11-2026');
+  assert.equal(b.columns[0].label, 'Bulan');
+  assert.equal(u.formatCell(b.columns[0], b.rows[0]), '2026-11'); // BE bertipe text untuk bulan
+  const sm = u.normalizeReport(sample('GET reports/stock-mutation?mode=harian'), 'stock-mutation');
+  assert.deepEqual(sm.tables.map((t) => t.key), ['per_tangki', 'harian']);
+  assert.equal(sm.filters.mode, 'harian');
+  const tab = u.getReportTab('dispensing');
+  assert.deepEqual(tab.filters.find((f) => f.key === 'mode').options.map((o) => o[0]), ['harian', 'bulanan']);
+  assert.deepEqual(u.getReportTab('stock-mutation').filters.find((f) => f.key === 'mode').options.map((o) => o[0]), ['ringkas', 'harian']);
+});
+
+test('catatan & pengaturan sonding dari BE tampil; sonding parsial tidak disebut lengkap', async () => {
+  const u = await load();
+  const s = u.normalizeReport(sample('GET reports/soundings'), 'soundings');
+  assert.equal(s.pengaturan.label, '(wajib belum aktif)');
+  assert.equal(s.periode.sampai, '2026-12-05');
+  const rentang = u.buildCards(s).find((c) => c.key === 'hari_wajib').values[3];
+  assert.equal(rentang.value, '30');
+  const ok = u.buildCards(s).find((c) => c.key === 'ok').values[3].value;
+  const selisih = u.buildCards(s).find((c) => c.key === 'selisih').values[3].value;
+  const belum = u.buildCards(s).find((c) => c.key === 'belum').values[3].value;
+  assert.deepEqual([ok, selisih, belum], ['1', '12', '17']);
+  assert.ok(u.normalizeReport(sample('GET reports/efficiency'), 'efficiency').catatan.length >= 3);
+  assert.ok(u.normalizeReport(sample('GET reports/pit-usage'), 'pit-usage').catatan.length >= 2);
+  // warna status sonding
+  const st = s.tables.find((t) => t.key === 'rincian_harian').columns.find((c) => c.key === 'status');
+  assert.equal(u.cellTone(st, 'SELISIH'), 'error.main');
+  assert.equal(u.cellTone(st, 'OK'), 'success.main');
+  assert.equal(u.cellTone({ key: 'ok' }, 'OK'), undefined);
+});
+
+test('respons usang / salah tab / error / bentuk aneh ditolak (rapid filter & tab change)', async () => {
+  const u = await load();
+  assert.equal(u.normalizeReport(sample('GET reports/receipts'), 'purchases').ok, false); // respons tab lain
+  assert.equal(u.normalizeReport(sample('GET reports/purchases tanpa izin (403)'), 'purchases').ok, false);
+  assert.equal(u.normalizeReport(sample('GET reports/purchases tanpa izin (403)'), 'purchases').message, 'Tidak memiliki akses membaca Laporan Fuel');
+  assert.equal(u.normalizeReport(null, 'purchases').ok, false);
+  assert.equal(u.normalizeReport({ rows: null }, 'purchases').ok, false);
+  assert.equal(u.normalizeReport({ diagnostic: { error: false }, rows: { report: 'purchases' } }, 'purchases').ok, false);
+  const src = read(`${V}/reports/index.js`);
+  assert.match(src, /normalizeReport\(raw, tab\.key\)/);
+  assert.match(src, /key=\{tabKey\}/); // ReportBody dipasang ulang per tab
+  assert.match(read('src/api/fuel-management.js'), /keepPreviousData: false, shouldRetryOnError: false/);
+});
+
+test('rentang >366 hari: validasi FE + pesan 422 BE; param ke BE; default rentang', async () => {
   const u = await load();
   const now = new Date('2026-12-06T09:00:00+08:00');
-  assert.deepEqual(u.defaultReportRange('solar-keluar', now), { dari: '2026-12-01', sampai: '2026-12-06' });
-  assert.deepEqual(u.defaultReportRange('sonding', now), { dari: '2026-12-01', sampai: '2026-12-05' });
-  // jam < 07.00 masih hari operasional kemarin
-  assert.equal(u.defaultReportRange('pembelian', new Date('2026-12-06T06:59:00+08:00')).sampai, '2026-12-05');
-  assert.equal(u.validateReportFilter({ dari: '2026-12-01', sampai: '2026-12-06' }), '');
-  assert.match(u.validateReportFilter({ dari: '2026-12-07', sampai: '2026-12-06' }), /tidak boleh/);
-  assert.match(u.validateReportFilter({ dari: '2025-01-01', sampai: '2026-12-06' }), /366/);
+  assert.deepEqual(u.defaultReportRange('dispensing', now), { dari: '2026-12-01', sampai: '2026-12-06' });
+  assert.deepEqual(u.defaultReportRange('soundings', now), { dari: '2026-12-01', sampai: '2026-12-05' });
+  assert.equal(u.defaultReportRange('purchases', new Date('2026-12-06T06:59:00+08:00')).sampai, '2026-12-05');
   assert.equal(u.validateReportFilter({ dari: '2026-01-01', sampai: '2026-12-31' }), '');
+  assert.match(u.validateReportFilter({ dari: '2025-01-01', sampai: '2026-12-06' }), /366/);
+  assert.match(u.validateReportFilter({ dari: '2026-12-07', sampai: '2026-12-06' }), /tidak boleh/);
   assert.match(u.validateReportFilter({ dari: '', sampai: '' }), /Isi tanggal/);
+  assert.equal(u.defaultFilters('purchases', now).status, 'DISETUJUI');
+  assert.equal(u.defaultFilters('dispensing', now).mode, 'harian');
+  assert.equal(u.defaultFilters('stock-mutation', now).mode, 'ringkas');
+  assert.deepEqual(u.buildReportParams({ dari: 'a', sampai: 'b', tank_id: '', mode: 'harian', include_menunggu: '0' }), { dari: 'a', sampai: 'b', mode: 'harian' });
+  assert.deepEqual(u.buildReportParams({ dari: 'a', sampai: 'b', include_menunggu: '1' }), { dari: 'a', sampai: 'b', include_menunggu: '1' });
+  // nama filter FE = nama filter BE (filters di fixture)
+  const be = (n) => Object.keys(sample(n).rows.filters);
+  const fe = (k) => u.getReportTab(k).filters.map((f) => f.key);
+  assert.ok(fe('purchases').every((k) => be('GET reports/purchases').includes(k)));
+  assert.ok(fe('receipts').every((k) => be('GET reports/receipts').includes(k)));
+  assert.ok(fe('dispensing').every((k) => be('GET reports/dispensing').includes(k)));
+  assert.ok(fe('stock-mutation').every((k) => be('GET reports/stock-mutation').includes(k)));
+  assert.ok(fe('partners').every((k) => be('GET reports/partners').includes(k)));
+  assert.ok(fe('efficiency').every((k) => be('GET reports/efficiency').includes(k)));
+  assert.ok(fe('soundings').every((k) => be('GET reports/soundings').includes(k)));
+  assert.ok(fe('pit-usage').every((k) => be('GET reports/pit-usage').includes(k)));
 });
 
-test('default filter tab: Pembelian=DISETUJUI, Penerimaan=TERVERIFIKASI; param kosong dibuang', async () => {
+test('unduhan: nama file dari Content-Disposition, cadangan pola BE; error JSON tidak disimpan sebagai berkas', async () => {
   const u = await load();
-  const now = new Date('2026-12-06T09:00:00+08:00');
-  assert.equal(u.defaultFilters('pembelian', now).status, 'DISETUJUI');
-  assert.equal(u.defaultFilters('penerimaan', now).status, 'TERVERIFIKASI');
-  assert.deepEqual(u.buildReportParams({ dari: 'a', sampai: 'b', tank_id: '', status: 'OK' }), { dari: 'a', sampai: 'b', status: 'OK' });
-  assert.equal(u.reportFilename('pit', { dari: '2026-12-01', sampai: '2026-12-06' }, 'pdf'), 'laporan-fuel-pit-2026-12-01_2026-12-06.pdf');
-  assert.equal(u.reportFilename('pit', { dari: '2026-12-01', sampai: '2026-12-06' }, 'xlsx').endsWith('.xlsx'), true);
-});
-
-test('Pembelian: kartu, total dihitung dari baris, tautan PO -> Detail PO, warna status', async () => {
-  const u = await load();
-  const tab = u.getReportTab('pembelian');
-  const cards = tab.cards({ hari_ini: { tanggal: '2026-12-06', po: 0, nilai: 0, liter: 0 }, mtd: { po: 4, liter: 73000, nilai: 1596000000 }, ytd: { po: 186, liter: 3912000, nilai: 85420000000 }, rentang: { po: 4, liter: 73000, nilai: 1596000000, cash_nilai: 716000000, kredit_nilai: 880000000 } }, '2026');
-  assert.equal(cards.length, 4);
-  assert.equal(cards[0].label, 'Hari ini (06-12)');
-  assert.equal(cards[1].value, '4 PO \u00b7 73.000 L');
-  assert.equal(cards[3].sub, 'Cash Rp 716.000.000 \u00b7 Kredit Rp 880.000.000');
-  const sup = u.normalizeTable(tab.tables[0], [{ supplier_nama: 'A', po: 2, cash_liter: 0, cash_nilai: 0, kredit_liter: 40000, kredit_nilai: 880000000, total_liter: 40000, total_nilai: 880000000 }, { supplier_nama: 'B', po: 1, cash_liter: 20000, cash_nilai: 430000000, kredit_liter: 0, kredit_nilai: 0, total_liter: 20000, total_nilai: 430000000 }]);
-  assert.equal(sup.total.values.po, 3);
-  assert.equal(u.formatTotalCell(sup.columns[0], sup.total, 0), 'Total');
-  assert.equal(u.formatTotalCell(sup.columns[7], sup.total, 7), 'Rp 1.310.000.000');
-  const daftar = u.normalizeTable(tab.tables[1], [{ po_id: 12, nomor: '5142-260183', tanggal: '2026-12-01', top: 14, qty_liter: 20000, harga: 22000, total: 440000000, persetujuan: 'Disetujui', status_terima: 'Sebagian' }]);
-  const [nomor, , , top, , harga, , pers, terima] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => daftar.columns[i]);
-  const row = daftar.rows[0];
-  assert.equal(nomor.link(row, {}), '/fuel-management/purchase-orders/12');
-  assert.equal(u.formatCell(top, row), '14 hr');
-  assert.equal(u.formatCell(harga, row), 'Rp 22.000');
-  assert.equal(u.cellTone(pers, row), 'success.main');
-  assert.equal(u.cellTone(terima, row), 'info.main');
-  assert.equal(daftar.total, null);
-});
-
-test('Penerimaan: selisih negatif oranye, tautan tangki -> Kartu Stok, kartu Menunggu', async () => {
-  const u = await load();
-  const tab = u.getReportTab('penerimaan');
-  const cards = tab.cards({ hari_ini: { liter: 0, kedatangan: 0 }, mtd: { liter: 19990.32, kedatangan: 2, selisih: -9.68 }, ytd: { liter: 2104886.4, kedatangan: 211 }, menunggu: { po: 1, liter: 9986.4 } }, '2026');
-  assert.equal(cards.length, 4);
-  assert.equal(cards[1].sub, '2 kedatangan \u00b7 selisih \u22129,68 L');
-  assert.equal(cards[3].value, '1 PO \u00b7 9.986,40 L');
-  const t = u.normalizeTable(tab.tables[0], [{ tanggal: '2026-12-01', nomor: 'TR-1', po_nomor: 'P', po_id: 3, supplier_nama: 'S', transportir_nama: 'PT. Katana', plat: 'DW 8775 GY', tangki_kode: 'T01', tank_id: 1, surat_jalan: 10000, masuk: 9995.16, selisih: -4.84 }]);
-  const r = t.rows[0];
-  assert.equal(u.formatCell(t.columns[4], r), 'PT. Katana \u00b7 DW 8775 GY');
-  assert.equal(u.cellTone(t.columns[8], r), 'warning.main');
-  assert.equal(u.formatCell(t.columns[8], r), '\u22124,84');
-  assert.match(t.columns[5].link(r, { dari: '2026-12-01', sampai: '2026-12-06' }), /^\/fuel-management\/stock\?tank_id=1/);
-});
-
-test('Solar Keluar: kolom harian per tangki dinamis, total, AB/DT', async () => {
-  const u = await load();
-  const tab = u.getReportTab('solar-keluar');
-  const t = u.normalizeTable(tab.tables[1], { tanks: ['T01', 'FT02'], rows: [{ tanggal: '2026-12-01', tangki: { T01: 1210, FT02: 2840 }, total: 4050 }, { tanggal: '2026-12-02', tangki: { T01: 980, FT02: 0 }, total: 980 }] }, { kelompok: 'harian' });
-  assert.deepEqual(t.columns.map((c) => c.label), ['Tgl operasional', 'T01', 'FT02', 'Total']);
-  assert.equal(u.formatCell(t.columns[1], t.rows[0]), '1.210');
-  assert.equal(t.total.values['tangki.T01'], 2190);
-  assert.equal(u.formatTotalCell(t.columns[3], t.total, 3), '5.030');
-  const bulanan = u.normalizeTable(tab.tables[1], { tanks: ['T01'], rows: [] }, { kelompok: 'bulanan' });
-  assert.equal(bulanan.columns[0].label, 'Bulan');
-  assert.equal(u.fmtDay('2026-12'), '12-2026');
-  // total dari BE dipakai bila ada
-  const given = u.normalizeTable(tab.tables[0], { rows: [{ pekerjaan: 'Mining', ab: 1, dt: 2, total: 3, persen: 100 }], total: { pekerjaan: 'Total', ab: 10, dt: 20, total: 30, persen: 100 } });
-  assert.equal(given.total.values.total, 30);
-  const cards = tab.cards({ hari_ini: { tanggal: '2026-12-06', liter: 5379, ab: 3112, dt: 2267, transaksi: 55 }, mtd: { liter: 31840, ab: 18071, dt: 13769 }, ytd: { liter: 412905, ab: 229380, dt: 183525 }, rentang: { liter: 31840, ab: 18071, dt: 13769, transaksi: 312, unit: 186 } }, '2026');
-  assert.equal(cards[0].sub, 'AB 3.112 \u00b7 DT 2.267 \u00b7 55 transaksi');
-  assert.equal(cards[3].sub, 'AB 18.071 \u00b7 DT 13.769 \u00b7 312 transaksi \u00b7 186 unit');
-  const detail = u.filterDetailRows([{ tanggal: '2026-12-01', jumlah: 1 }, { tanggal: '2026-12-02', jumlah: 2 }], 'tanggal', '2026-12-02');
-  assert.equal(detail.length, 1);
-});
-
-test('Mutasi Stok: merah untuk keluar & stok minus, hijau untuk masuk, tautan Kartu Stok, mode Harian menambah kolom tanggal', async () => {
-  const u = await load();
-  const tab = u.getReportTab('mutasi-stok');
-  const t = u.normalizeTable(tab.tables[0], [{ tank_id: 9, tangki_kode: 'TDN01', awal: 976, penerimaan: 0, transfer_masuk: 0, terima_mitra: 0, solar_keluar: 1501, transfer_keluar: 0, supply_mitra: 0, akhir: -525 }], { kelompok: 'ringkasan' });
-  const r = t.rows[0];
-  assert.equal(u.formatCell(t.columns[8], r), '\u2212525,00');
-  assert.equal(u.cellTone(t.columns[8], r), 'error.main');
-  assert.equal(u.cellTone(t.columns[5], r), 'error.main');
-  assert.equal(u.cellTone(t.columns[3], r), undefined);
-  assert.equal(t.columns.length, 9);
-  assert.equal(t.columns[0].link(r, { dari: 'a', sampai: 'b' }), '/fuel-management/stock?tank_id=9&dari=a&sampai=b');
-  const harian = u.normalizeTable(tab.tables[0], [], { kelompok: 'harian' });
-  assert.equal(harian.columns[0].label, 'Tgl operasional');
-  assert.equal(harian.columns.length, 10);
-  const cards = tab.cards({ rentang: { dari: '2026-12-01', sampai: '2026-12-06', awal: 7180.8, masuk: 45507.57, keluar: 38728.95, akhir: 13959.42 } });
-  assert.deepEqual(cards.map((c) => c.value), ['7.180,80 L', '45.507,57 L', '38.728,95 L', '13.959,42 L']);
-  assert.equal(cards[0].label, 'Stok awal (01-12 07.00)');
-});
-
-test('Utang/Piutang: posisi Utang/Piutang pada kartu dan warna status', async () => {
-  const u = await load();
-  const tab = u.getReportTab('mitra');
-  const cards = tab.cards({ rentang: { terima: 8000, terima_transaksi: 1, supply: 500.5, supply_transaksi: 1, bersih: 7499.5 }, ytd: { bersih: 7499.5 } });
-  assert.equal(cards[2].value, 'Utang 7.499,50 L');
-  assert.equal(cards[3].value, 'Utang 7.499,50 L');
-  const neg = tab.cards({ rentang: { bersih: -10 }, ytd: { bersih: 0 } });
-  assert.equal(neg[2].value, 'Piutang 10,00 L');
-  assert.equal(neg[3].value, 'Lunas 0,00 L');
-  const rin = u.normalizeTable(tab.tables[1], [{ status: 'Utang' }, { status: 'Piutang' }]);
-  assert.equal(u.cellTone(rin.columns[6], rin.rows[0]), 'error.main');
-  assert.equal(u.cellTone(rin.columns[6], rin.rows[1]), 'success.main');
-});
-
-test('Efisiensi: unit tanpa standar tampil "— (belum ada)", efektivitas hijau/oranye, tidak efektif merah', async () => {
-  const u = await load();
-  const tab = u.getReportTab('efisiensi');
-  const t = u.normalizeTable(tab.tables[0], [
-    { unit: 'M 34', kategori: 'HE', solar: 1680, hm_km: 106.2, satuan_hm_km: 'HM', ritase: 412, aktual: 15.8, satuan_aktual: 'L/jam', standar: 14, satuan_standar: 'L/jam', efektivitas: 88.6, tidak_efektif: 193.2 },
-    { unit: 'RIG 17', kategori: 'RIG', solar: 380, hm_km: 41, satuan_hm_km: 'HM', ritase: 0, aktual: 9.3, satuan_aktual: 'L/jam', standar: null, efektivitas: null, tidak_efektif: null }
-  ]);
-  const [a, b] = t.rows;
-  const c = Object.fromEntries(t.columns.map((x) => [x.key, x]));
-  assert.equal(u.formatCell(c.hm_km, a), '106,2 HM');
-  assert.equal(u.formatCell(c.aktual, a), '15,8 L/jam');
-  assert.equal(u.formatCell(c.standar, b), '\u2014 (belum ada)');
-  assert.equal(u.formatCell(c.efektivitas, b), '\u2014');
-  assert.equal(u.formatCell(c.efektivitas, a), '88,6%');
-  assert.equal(u.cellTone(c.efektivitas, a), 'warning.main');
-  assert.equal(u.cellTone(c.efektivitas, { efektivitas: 100 }), 'success.main');
-  assert.equal(u.cellTone(c.tidak_efektif, a), 'error.main');
-  assert.equal(u.cellTone(c.tidak_efektif, { tidak_efektif: 0 }), undefined);
-  const cards = tab.cards({ rentang: { solar: 31840, unit: 186, sesuai_standar: 27112, sesuai_persen: 85.2, tidak_efektif: 4728, unit_tanpa_standar: 41 } });
-  assert.equal(cards[1].sub, '85,2%');
-  assert.equal(cards[3].value, '41 unit');
-});
-
-test('Pemakaian per Pit: total, baris Tanpa ritase, L/ritase tidak dijumlah', async () => {
-  const u = await load();
-  const tab = u.getReportTab('pit');
-  const t = u.normalizeTable(tab.tables[0], [
-    { material: 'OB', pit: '2C1', dt: 60, ab: 6269, total: 6329, ritase: 1240, l_per_ritase: 5.1 },
-    { material: 'Tanpa ritase', pit: null, dt: null, ab: null, total: 9749.2, ritase: null, l_per_ritase: null }
-  ]);
-  assert.equal(u.formatCell(t.columns[1], t.rows[1]), '\u2014');
-  assert.equal(u.formatTotalCell(t.columns[4], t.total, 4), '16.078,20');
-  assert.equal(u.formatTotalCell(t.columns[5], t.total, 5), '1.240');
-  assert.equal(u.formatTotalCell(t.columns[6], t.total, 6), '');
-  const cards = tab.cards({ rentang: { solar: 20711.2, teralokasi: 10962, teralokasi_persen: 52.9, ritase: 1982, tanpa_ritase: 9749.2, l_per_ritase: 5.53 } });
-  assert.equal(cards[0].value, '20.711,20 L');
-  assert.equal(cards[1].sub, '52,9% \u00b7 1.982 ritase');
-  assert.equal(cards[3].value, '5,53');
-});
-
-test('Rekonsiliasi Sonding: kartu, label wajib belum aktif, selisih terbesar, tautan Rekap Sonding', async () => {
-  const u = await load();
-  const tab = u.getReportTab('sonding');
-  const cards = tab.cards({ hari_ini: { tanggal: '2026-12-05', ok: 4, selisih: 2, belum: 1, belum_tangki: ['TDN01'] }, mtd: { ok: 22, wajib: 35, persen_ok: 62.9, selisih_bersih: -301.16 }, ytd: { ok: 30, wajib: 49 }, rentang: { ok: 30, selisih: 11, belum: 8, wajib: 49 } }, '2026');
-  assert.equal(cards[0].label, 'Hari ini (05-12 ditutup)');
-  assert.equal(cards[0].value, '4 OK \u00b7 2 SELISIH');
-  assert.equal(cards[0].sub, '1 belum sonding (TDN01)');
-  assert.equal(cards[1].value, '22 OK dari 35');
-  assert.equal(cards[1].sub, '62,9% \u00b7 bersih \u2212301,16 L');
-  assert.equal(cards[3].value, '30 / 11 / 8');
-  const t = u.normalizeTable(tab.tables[0], [{ tank_id: 3, tangki_kode: 'FT01', kapasitas: 5000, toleransi: 25, hari_wajib: 7, wajib_belum_aktif: true, ok: 4, selisih: 3, belum: 0, selisih_bersih: -218, selisih_terbesar: -85, selisih_terbesar_tanggal: '2026-12-02', persen_ok: 57.1 }]);
-  const r = t.rows[0];
-  const c = Object.fromEntries(t.columns.map((x) => [x.key, x]));
-  assert.equal(u.formatCell(c.toleransi, r), '\u00b125');
-  assert.equal(u.formatCell(c.hari_wajib, r), '7 (wajib belum aktif)');
-  assert.equal(u.formatCell(c.selisih_terbesar, r), '\u221285,00 (02-12)');
-  assert.equal(u.cellTone(c.selisih, r), 'error.main');
-  assert.equal(u.cellTone(c.selisih_bersih, r), 'error.main');
-  assert.equal(c.tangki_kode.link(r, { dari: '2026-11-29', sampai: '2026-12-05' }), '/fuel-management/soundings?view=rekap&tank_id=3&dari=2026-11-29&sampai=2026-12-05');
-});
-
-test('normalizeReport: bentuk langsung & dibungkus rows; kosong aman', async () => {
-  const u = await load();
-  assert.deepEqual(u.normalizeReport(null), { summary: {}, tables: {}, filters: {} });
-  const body = { summary: { a: 1 }, tables: { t: [] }, filters: { f: 1 } };
-  assert.deepEqual(u.normalizeReport(body), body);
-  assert.deepEqual(u.normalizeReport({ diagnostic: {}, rows: body }), body);
-  const e = u.normalizeTable(u.getReportTab('pit').tables[0], undefined);
-  assert.equal(e.rows.length, 0);
-  assert.equal(e.total, null);
-});
-
-test('API & halaman: endpoint laporan, unduh blob xlsx/pdf, rute, tab geser, tombol hijau/merah', () => {
+  assert.equal(u.filenameFromDisposition('attachment; filename="laporan-fuel-purchases-2026-11-01_2026-12-06.pdf"'), 'laporan-fuel-purchases-2026-11-01_2026-12-06.pdf');
+  assert.equal(u.filenameFromDisposition('attachment; filename=laporan.xlsx'), 'laporan.xlsx');
+  assert.equal(u.filenameFromDisposition("attachment; filename*=UTF-8''laporan%20a.pdf"), 'laporan a.pdf');
+  assert.equal(u.filenameFromDisposition('attachment; filename="../../etc/x.pdf"'), '.._.._etc_x.pdf');
+  assert.equal(u.filenameFromDisposition(undefined), '');
+  assert.equal(u.reportFilename('pit-usage', { dari: '2026-12-01', sampai: '2026-12-06' }, 'pdf'), 'laporan-fuel-pit-usage-2026-12-01_2026-12-06.pdf');
+  assert.equal(u.reportFilename('receipts', { dari: '2026-12-01', sampai: '2026-12-06' }, 'xlsx'), 'laporan-fuel-receipts-2026-12-01_2026-12-06.xlsx');
+  // meta BE di fixture: header nama file cocok pola cadangan FE
+  const meta = sample('GET reports/receipts?format=pdf (meta)');
+  assert.equal(u.filenameFromDisposition(meta.content_disposition), u.reportFilename('receipts', { dari: '2026-11-01', sampai: '2026-12-06' }, 'pdf'));
   const api = read('src/api/fuel-management.js');
-  assert.match(api, /REPORT_BASE = '\/fuel-management\/reports'/);
-  assert.match(api, /downloadReport[\s\S]*format[\s\S]*responseType: 'blob'/);
+  assert.match(api, /responseType: 'blob'/);
   assert.match(api, /toQuery\(\{ \.\.\.params, format \}\)/);
-  const page = read('src/app/(dashboard)/fuel-management/reports/page.js');
-  assert.match(page, /views\/fuel-management\/reports/);
+  assert.match(api, /filenameFromDisposition\(res\.headers\?\.\['content-disposition'\]\) \|\| fallbackName/);
+  assert.match(api, /type\.includes\(wanted\)/); // body JSON bukan xlsx/pdf -> error
+  assert.match(api, /throw await blobError\(err\)/);
   const ui = read(`${V}/reports/index.js`);
+  assert.match(ui, /reportErrorMessage\(err, format === 'pdf'/); // error unduh ditampilkan
+  assert.match(ui, /if \(downloading\) return/); // anti klik ganda
+});
+
+test('halaman: fail-closed (denied tanpa tab), tab geser, tombol hijau/merah, tanpa tautan baru ke halaman terlindungi', () => {
+  const ui = read(`${V}/reports/index.js`);
+  assert.match(ui, /useReportAccess/);
+  assert.match(ui, /access\.status === 'denied'/);
+  assert.match(ui, /access\.status === 'ok' && tabKey/);
   assert.match(ui, /variant="scrollable"/);
-  assert.match(ui, /color="success"[\s\S]{0,200}Unduh Excel|Unduh Excel/);
+  assert.match(ui, /color="success"/);
   assert.match(ui, /color="error"/);
   assert.match(ui, /Cetak PDF/);
-  assert.match(ui, /downloading/); // anti klik ganda
-  assert.match(ui, /searchParams\.get\('tab'\)/);
-  assert.match(ui, /xs=\{12\} sm=\{6\} md=\{3\}/); // kartu bertumpuk di HP
-  assert.match(ui, /overflowX: 'auto'/); // tabel scroll di dalam kartu
+  assert.match(ui, /xs=\{12\} sm=\{6\} md=\{3\}/);
+  assert.match(ui, /overflowX: 'auto'/);
+  assert.doesNotMatch(ui, /NextLink|href=/); // deep-link T2a dihapus: BE tidak mengirim id & halaman tujuan tidak membaca dari/sampai
+  const api = read('src/api/fuel-management.js');
+  assert.doesNotMatch(api, /useReportAccess = \(\) => useAccessOf/); // tidak ada fallback "akses terbuka"
+  const page = read('src/app/(dashboard)/fuel-management/reports/page.js');
+  assert.match(page, /views\/fuel-management\/reports/);
 });
 
-test('halaman Transaksi/Master/Sonding tidak disentuh (cek dari git)', () => {
+test('halaman Transaksi/Master/Sonding dan axios.js tidak disentuh (cek dari git)', () => {
   const { execFileSync } = require('node:child_process');
   const base = '52d1628';
-  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'transfers', 'stock', 'purchase-orders', 'soundings', 'master'].map((d) => `${V}/${d}`)], { cwd: root, encoding: 'utf8' });
+  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'transfers', 'stock', 'purchase-orders', 'soundings', 'master'].map((d) => `${V}/${d}`), 'src/utils/axios.js'], { cwd: root, encoding: 'utf8' });
   assert.equal(out.trim(), '');
 });
