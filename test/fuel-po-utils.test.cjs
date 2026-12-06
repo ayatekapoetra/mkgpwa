@@ -163,7 +163,7 @@ test('integrasi file: tab baru, API tambahan, route, PDF blob', () => {
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const mu = read('src/views/fuel-management/master/utils.js');
   const keys = [...mu.slice(mu.indexOf('export const TABS'), mu.indexOf('];')).matchAll(/key: '([\w-]+)', label/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ['supplier', 'transportir', 'tangki', 'fuel-rate', 'harga-periode', 'alamat-kirim']);
+  assert.deepEqual(keys, ['supplier', 'transportir', 'tangki', 'fuel-rate', 'harga-periode', 'alamat-kirim', 'mitra-transfer']);
   const api = read('src/api/fuel-management.js');
   assert.match(api, /'harga-periode': 'price-periods'/);
   assert.match(api, /'alamat-kirim': 'delivery-addresses'/);

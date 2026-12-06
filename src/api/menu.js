@@ -99,6 +99,105 @@ export async function clearUserMenuCaches() {
   await mutate(USER_MENU_SWR_KEY, undefined, { revalidate: false });
 }
 
+/**
+ * FUEL-005 REV-3: menu Purchase Order, Penerimaan, Solar Keluar, Transfer dan Stok Solar
+ * digabung di FE menjadi satu item "Transaksi" (data BE/izin/submenu tidak berubah).
+ */
+export const FUEL_TRANSAKSI_ID = "fuel-transaksi";
+export const FUEL_TRANSAKSI_URLS = [
+  "/fuel-management/purchase-orders",
+  "/fuel-management/receipts",
+  "/fuel-management/dispensing",
+  "/fuel-management/transfers",
+  "/fuel-management/stock",
+];
+
+const normalizePath = (value) =>
+  typeof value === "string" ? value.split(/[?#]/)[0].replace(/\/+$/, "") : "";
+
+/** true bila pathname sama dengan prefix atau berada di bawahnya (/new, /[id], /edit). */
+export const pathMatchesPrefix = (pathname, prefix) => {
+  const path = normalizePath(pathname);
+  const base = normalizePath(prefix);
+  if (!path || !base) return false;
+  return path === base || path.startsWith(`${base}/`);
+};
+
+/** Aktif: url persis, atau (khusus Transaksi) salah satu url tab beserta sub-url-nya. */
+export const isMenuItemActive = (item, pathname) => {
+  if (!item) return false;
+  if (item.url && item.url === pathname) return true;
+  if (Array.isArray(item.matchPrefixes)) {
+    return item.matchPrefixes.some((prefix) => pathMatchesPrefix(pathname, prefix));
+  }
+  return false;
+};
+
+/** Tab aktif (url) berdasarkan prefix pathname; null bila tidak ada. */
+export const getActiveFuelTabUrl = (tabs, pathname) => {
+  const found = (tabs || []).find((tab) => pathMatchesPrefix(pathname, tab.url));
+  return found ? found.url : null;
+};
+
+/** Cari item Transaksi (hasil mergeFuelTransaksiMenu) di pohon menu; kembalikan daftar tab-nya. */
+export const findFuelTransaksiTabs = (items) => {
+  if (!Array.isArray(items)) return [];
+  for (const item of items) {
+    if (item?.id === FUEL_TRANSAKSI_ID && Array.isArray(item.tabs)) return item.tabs;
+    const nested = findFuelTransaksiTabs(item?.children);
+    if (nested.length) return nested;
+  }
+  return [];
+};
+
+const fuelTabIndex = (url) => FUEL_TRANSAKSI_URLS.indexOf(normalizePath(url));
+
+/**
+ * Fungsi murni. Gabungkan anak menu berurl 5 halaman Transaksi menjadi satu item
+ * (type item, url = tab pertama yang dimiliki user). Node tanpa perubahan dikembalikan
+ * dengan referensi yang sama sehingga menu non-fuel identik.
+ */
+export const mergeFuelTransaksiMenu = (items) => {
+  if (!Array.isArray(items)) return items;
+  let changed = false;
+
+  const mapped = items.map((item) => {
+    if (!item || !Array.isArray(item.children)) return item;
+    const next = mergeFuelTransaksiMenu(item.children);
+    if (next === item.children) return item;
+    changed = true;
+    return { ...item, children: next };
+  });
+
+  const members = mapped.filter(
+    (item) => item && item.type !== "group" && item.type !== "collapse" && fuelTabIndex(item.url) >= 0,
+  );
+
+  if (!members.length) return changed ? mapped : items;
+
+  const tabs = [...members]
+    .sort((a, b) => fuelTabIndex(a.url) - fuelTabIndex(b.url))
+    .map((m) => ({ title: m.title, url: normalizePath(m.url) }));
+
+  const first = mapped.indexOf(members[0]);
+  const transaksi = {
+    id: FUEL_TRANSAKSI_ID,
+    title: "Transaksi",
+    type: "item",
+    url: tabs[0].url,
+    icon: members[0].icon,
+    tabs,
+    matchPrefixes: tabs.map((t) => t.url),
+  };
+
+  const result = [];
+  mapped.forEach((item, index) => {
+    if (index === first) result.push(transaksi);
+    if (!members.includes(item)) result.push(item);
+  });
+  return result;
+};
+
 const menuIconsCache = new WeakMap();
 
 const transformMenuIcons = (menuItems) => {
@@ -225,7 +324,9 @@ export function useGetMenu() {
       ...source,
       dashboard: {
         ...source.dashboard,
-        children: transformMenuIcons(source.dashboard.children),
+        children: transformMenuIcons(
+          mergeFuelTransaksiMenu(source.dashboard.children),
+        ),
       },
     };
   }, [data, offlineMenu, error, hasOfflineCache, isAuthenticated, isKeyMatched]);

@@ -57,6 +57,8 @@ import {
 } from './utils';
 
 const FAB_SAFE_PX = 80;
+// HP: tombol aksi lebar penuh & mudah disentuh; desktop (sm ke atas) tidak berubah.
+const BTN_XS = { width: { xs: 1, sm: 'auto' }, minHeight: { xs: 44, sm: 'auto' } };
 const notify = (color, message) => openNotification({ open: true, title: color, message, alert: { color } });
 
 export default function ReceiptForm({ id }) {
@@ -367,7 +369,7 @@ export default function ReceiptForm({ id }) {
               {tanks.map((t) => {
                 const on = String(values.tank?.id) === String(t.id);
                 return (
-                  <Button key={t.id} size="small" variant={on ? 'contained' : 'outlined'} aria-pressed={on} disabled={!editable} onClick={() => set('tank', t)} sx={{ minWidth: 56 }}>
+                  <Button key={t.id} size="small" variant={on ? 'contained' : 'outlined'} aria-pressed={on} disabled={!editable} onClick={() => set('tank', t)} sx={{ minWidth: { xs: 72, md: 56 }, minHeight: { xs: 44, md: 'auto' }, fontSize: { xs: '1rem', md: 'inherit' } }}>
                     {t.kode}
                   </Button>
                 );
@@ -472,18 +474,18 @@ export default function ReceiptForm({ id }) {
             )}
             <AttachmentChips items={atts} readOnly={!editable} onOpen={onOpenAtt} onRemove={onRemoveAtt} onRetry={onRetryAtt} />
 
-            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
-              {editable && <AttachButton disabled={saving} onPick={onPickFiles} />}
-              <Box sx={{ flexGrow: 1 }} />
-              <Button onClick={() => router.push(targetId ? `${RECEIPT_LIST_PATH}/${targetId}` : RECEIPT_LIST_PATH)} disabled={saving}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} useFlexGap sx={{ mt: 2, flexWrap: { sm: 'wrap' } }} data-testid="receipt-actions">
+              {editable && <AttachButton disabled={saving} onPick={onPickFiles} camera fullWidthXs />}
+              <Box sx={{ flexGrow: 1, display: { xs: 'none', sm: 'block' } }} />
+              <Button sx={BTN_XS} onClick={() => router.push(targetId ? `${RECEIPT_LIST_PATH}/${targetId}` : RECEIPT_LIST_PATH)} disabled={saving}>
                 Batal
               </Button>
               {editable && (
                 <>
-                  <Button variant="outlined" color="secondary" onClick={() => save(false)} disabled={saving}>
+                  <Button sx={BTN_XS} variant="outlined" color="secondary" onClick={() => save(false)} disabled={saving}>
                     {saving ? 'Menyimpan…' : 'Simpan Draft'}
                   </Button>
-                  <Button variant="contained" onClick={() => save(true)} disabled={saving}>
+                  <Button sx={BTN_XS} variant="contained" onClick={() => save(true)} disabled={saving}>
                     {saving ? 'Memproses…' : 'Ajukan Verifikasi'}
                   </Button>
                 </>

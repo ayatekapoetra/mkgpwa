@@ -1,0 +1,1044 @@
+{
+  "GET /fuel-management/master/transfer-partners": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": [
+      {
+        "id": 2,
+        "kode": "IMN",
+        "nama": "IMN",
+        "aktif": 1,
+        "created_at": "2026-12-05T14:48:27.000Z",
+        "updated_at": "2026-12-05T14:48:27.000Z"
+      },
+      {
+        "id": 1,
+        "kode": "MPR",
+        "nama": "MPR",
+        "aktif": 1,
+        "created_at": "2026-12-05T14:48:27.000Z",
+        "updated_at": "2026-12-05T14:48:27.000Z"
+      }
+    ]
+  },
+  "POST /fuel-management/master/transfer-partners": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 17,
+      "kode": "QA1",
+      "nama": "Mitra QA FUEL-005",
+      "aktif": 1,
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:50.000Z"
+    }
+  },
+  "GET /fuel-management/equipment/lookup?q=": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": [
+      {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "identity": "PRF00953",
+        "kategori": "HE",
+        "model": "336D",
+        "tipe": "excavator",
+        "uom": "HM",
+        "aktif": "Y",
+        "qr": "MKG-EQ:1:PC 06",
+        "terakhir": null,
+        "hm_km_terakhir": null,
+        "isi_terakhir_liter": null
+      }
+    ]
+  },
+  "GET /fuel-management/equipment/by-qr (belum ada riwayat)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 1,
+      "kode": "PC 06",
+      "nama": "Excavator",
+      "identity": "PRF00953",
+      "kategori": "HE",
+      "model": "336D",
+      "tipe": "excavator",
+      "uom": "HM",
+      "aktif": "Y",
+      "qr": "MKG-EQ:1:PC 06",
+      "terakhir": null,
+      "hm_km_terakhir": null,
+      "isi_terakhir_liter": null
+    }
+  },
+  "POST /fuel-management/dispensing": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 102,
+      "nomor": "SK-2612-0001",
+      "tanggal": "2026-12-02",
+      "jam": "07:30",
+      "unit": {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "kategori": "HE"
+      },
+      "tank": {
+        "id": 1,
+        "kode": "T01",
+        "nama": "Tangki T01 (QA FUEL-001)"
+      },
+      "equipment_id": 1,
+      "tank_id": 1,
+      "hm_km": 1000,
+      "hm_sebelumnya": 0,
+      "selisih_hm": 0,
+      "uom": "HM",
+      "jumlah": 100,
+      "pekerjaan": "Mining",
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:50.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 143,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "07:30:00",
+            "uom": "HM",
+            "hm_km": 1000,
+            "nomor": "SK-2612-0001",
+            "jumlah": 100,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "GET /fuel-management/equipment/by-qr (sesudah pengisian)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 1,
+      "kode": "PC 06",
+      "nama": "Excavator",
+      "identity": "PRF00953",
+      "kategori": "HE",
+      "model": "336D",
+      "tipe": "excavator",
+      "uom": "HM",
+      "aktif": "Y",
+      "qr": "MKG-EQ:1:PC 06",
+      "terakhir": {
+        "nomor": "SK-2612-0001",
+        "tanggal": "2026-12-02",
+        "jam": "07:30",
+        "hm_km": 1000,
+        "jumlah": 100,
+        "uom": "HM"
+      },
+      "hm_km_terakhir": 1000,
+      "isi_terakhir_liter": 100
+    }
+  },
+  "POST /fuel-management/dispensing (dengan warnings)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 105,
+      "nomor": "SK-2612-0004",
+      "tanggal": "2026-12-02",
+      "jam": "14:00",
+      "unit": {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "kategori": "HE"
+      },
+      "tank": {
+        "id": 7,
+        "kode": "TDN01",
+        "nama": "Tandon 01 (QA FUEL-001)"
+      },
+      "equipment_id": 1,
+      "tank_id": 7,
+      "hm_km": 1100,
+      "hm_sebelumnya": 900,
+      "selisih_hm": 200,
+      "uom": "HM",
+      "jumlah": 1500,
+      "pekerjaan": "Mining",
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:50.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 146,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "14:00:00",
+            "uom": "HM",
+            "hm_km": 1100,
+            "nomor": "SK-2612-0004",
+            "jumlah": 1500,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 7,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        }
+      ],
+      "warnings": [
+        {
+          "kode": "STOK_MINUS",
+          "pesan": "Stok tangki TDN01 menjadi minus (-524.00 L)"
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/dispensing": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 110,
+          "nomor": "SK-2612-0009",
+          "tanggal": "2026-12-02",
+          "jam": "15:30",
+          "unit": {
+            "id": 1,
+            "kode": "PC 06",
+            "nama": "Excavator",
+            "kategori": "HE"
+          },
+          "tank": {
+            "id": 3,
+            "kode": "FT01",
+            "nama": "Fuel Truck FT01 (QA FUEL-001)"
+          },
+          "equipment_id": 1,
+          "tank_id": 3,
+          "hm_km": 1205,
+          "hm_sebelumnya": 1100,
+          "selisih_hm": 105,
+          "uom": "HM",
+          "jumlah": 10,
+          "pekerjaan": "Mining",
+          "catatan": "QA FUEL-005 paralel 5",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-05T15:14:50.000Z",
+          "updated_at": "2026-12-05T15:14:50.000Z",
+          "deleted_at": null
+        },
+        {
+          "id": 109,
+          "nomor": "SK-2612-0008",
+          "tanggal": "2026-12-02",
+          "jam": "14:30",
+          "unit": {
+            "id": 1,
+            "kode": "PC 06",
+            "nama": "Excavator",
+            "kategori": "HE"
+          },
+          "tank": {
+            "id": 3,
+            "kode": "FT01",
+            "nama": "Fuel Truck FT01 (QA FUEL-001)"
+          },
+          "equipment_id": 1,
+          "tank_id": 3,
+          "hm_km": 1204,
+          "hm_sebelumnya": 1100,
+          "selisih_hm": 104,
+          "uom": "HM",
+          "jumlah": 10,
+          "pekerjaan": "Mining",
+          "catatan": "QA FUEL-005 paralel 4",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-05T15:14:50.000Z",
+          "updated_at": "2026-12-05T15:14:50.000Z",
+          "deleted_at": null
+        }
+      ],
+      "total": 9,
+      "total_liter": 1720.5,
+      "page": 1,
+      "per_page": 25
+    }
+  },
+  "GET /fuel-management/dispensing/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 102,
+      "nomor": "SK-2612-0001",
+      "tanggal": "2026-12-02",
+      "jam": "07:30",
+      "unit": {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "kategori": "HE"
+      },
+      "tank": {
+        "id": 1,
+        "kode": "T01",
+        "nama": "Tangki T01 (QA FUEL-001)"
+      },
+      "equipment_id": 1,
+      "tank_id": 1,
+      "hm_km": 1000,
+      "hm_sebelumnya": 0,
+      "selisih_hm": 0,
+      "uom": "HM",
+      "jumlah": 100,
+      "pekerjaan": "Mining",
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:50.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 143,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "07:30:00",
+            "uom": "HM",
+            "hm_km": 1000,
+            "nomor": "SK-2612-0001",
+            "jumlah": 100,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/dispensing/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 102,
+      "nomor": "SK-2612-0001",
+      "tanggal": "2026-12-02",
+      "jam": "07:30",
+      "unit": {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "kategori": "HE"
+      },
+      "tank": {
+        "id": 1,
+        "kode": "T01",
+        "nama": "Tangki T01 (QA FUEL-001)"
+      },
+      "equipment_id": 1,
+      "tank_id": 1,
+      "hm_km": 1000,
+      "hm_sebelumnya": 0,
+      "selisih_hm": 0,
+      "uom": "HM",
+      "jumlah": 160,
+      "pekerjaan": "Mining",
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": 2439,
+      "alasan_ubah": "QA FUEL-005 salah timbang",
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:50.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 143,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "07:30:00",
+            "uom": "HM",
+            "hm_km": 1000,
+            "nomor": "SK-2612-0001",
+            "jumlah": 100,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        },
+        {
+          "id": 152,
+          "aksi": "DIUBAH",
+          "nilai_lama": {
+            "jam": "07:30:00",
+            "uom": "HM",
+            "hm_km": 1000,
+            "nomor": "SK-2612-0001",
+            "jumlah": 100,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "nilai_baru": {
+            "jam": "07:30:00",
+            "uom": "HM",
+            "hm_km": 1000,
+            "nomor": "SK-2612-0001",
+            "jumlah": 160,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": "QA FUEL-005 salah timbang",
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "DELETE /fuel-management/dispensing/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 103,
+      "nomor": "SK-2612-0002",
+      "tanggal": "2026-12-02",
+      "jam": "12:00",
+      "unit": {
+        "id": 1,
+        "kode": "PC 06",
+        "nama": "Excavator",
+        "kategori": "HE"
+      },
+      "tank": {
+        "id": 1,
+        "kode": "T01",
+        "nama": "Tangki T01 (QA FUEL-001)"
+      },
+      "equipment_id": 1,
+      "tank_id": 1,
+      "hm_km": 900,
+      "hm_sebelumnya": 1000,
+      "selisih_hm": -100,
+      "uom": "HM",
+      "jumlah": 50.5,
+      "pekerjaan": "Mining",
+      "catatan": "QA FUEL-005",
+      "aktif": "N",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": 2439,
+      "alasan_ubah": "QA FUEL-005 input ganda",
+      "created_at": "2026-12-05T15:14:50.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": "2026-12-05T15:14:51.000Z",
+      "events": [
+        {
+          "id": 144,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "12:00:00",
+            "uom": "HM",
+            "hm_km": 900,
+            "nomor": "SK-2612-0002",
+            "jumlah": 50.5,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:50.000Z"
+        },
+        {
+          "id": 154,
+          "aksi": "DIHAPUS",
+          "nilai_lama": {
+            "jam": "12:00:00",
+            "uom": "HM",
+            "hm_km": 900,
+            "nomor": "SK-2612-0002",
+            "jumlah": 50.5,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-02",
+            "tank_id": 1,
+            "pekerjaan": "Mining",
+            "equipment_id": 1
+          },
+          "nilai_baru": null,
+          "alasan": "QA FUEL-005 input ganda",
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "POST /fuel-management/transfers (ANTAR_TANGKI)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 112,
+      "nomor": "TRF-2612-0001",
+      "jenis": "ANTAR_TANGKI",
+      "tanggal": "2026-12-03",
+      "jam": "09:00",
+      "jumlah": 300,
+      "tank_dari": {
+        "id": 1,
+        "kode": "T01"
+      },
+      "tank_ke": {
+        "id": 3,
+        "kode": "FT01"
+      },
+      "mitra": null,
+      "tank_dari_id": 1,
+      "tank_ke_id": 3,
+      "mitra_id": null,
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 155,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "09:00:00",
+            "jenis": "ANTAR_TANGKI",
+            "nomor": "TRF-2612-0001",
+            "jumlah": 300,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": null,
+            "tank_ke_id": 3,
+            "tank_dari_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "POST /fuel-management/transfers (PINJAM_KE)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 113,
+      "nomor": "TRF-2612-0002",
+      "jenis": "PINJAM_KE",
+      "tanggal": "2026-12-03",
+      "jam": "10:00",
+      "jumlah": 200.1,
+      "tank_dari": {
+        "id": 1,
+        "kode": "T01"
+      },
+      "tank_ke": null,
+      "mitra": {
+        "id": 1,
+        "kode": "MPR",
+        "nama": "MPR"
+      },
+      "tank_dari_id": 1,
+      "tank_ke_id": null,
+      "mitra_id": 1,
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 156,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "10:00:00",
+            "jenis": "PINJAM_KE",
+            "nomor": "TRF-2612-0002",
+            "jumlah": 200.1,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": 1,
+            "tank_ke_id": null,
+            "tank_dari_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "POST /fuel-management/transfers (PINJAM_DARI)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 114,
+      "nomor": "TRF-2612-0003",
+      "jenis": "PINJAM_DARI",
+      "tanggal": "2026-12-03",
+      "jam": "11:00",
+      "jumlah": 450.25,
+      "tank_dari": null,
+      "tank_ke": {
+        "id": 7,
+        "kode": "TDN01"
+      },
+      "mitra": {
+        "id": 17,
+        "kode": "QA1",
+        "nama": "Mitra QA FUEL-005 (ubah)"
+      },
+      "tank_dari_id": null,
+      "tank_ke_id": 7,
+      "mitra_id": 17,
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 157,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "11:00:00",
+            "jenis": "PINJAM_DARI",
+            "nomor": "TRF-2612-0003",
+            "jumlah": 450.25,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": 17,
+            "tank_ke_id": 7,
+            "tank_dari_id": null
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "GET /fuel-management/transfers/partner-summary": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "mitra": [
+        {
+          "mitra_id": 2,
+          "kode": "IMN",
+          "nama": "IMN",
+          "aktif": 1,
+          "piutang": 0,
+          "utang": 0,
+          "saldo": 0
+        },
+        {
+          "mitra_id": 1,
+          "kode": "MPR",
+          "nama": "MPR",
+          "aktif": 1,
+          "piutang": 100199.1,
+          "utang": 50,
+          "saldo": 100149.1
+        },
+        {
+          "mitra_id": 17,
+          "kode": "QA1",
+          "nama": "Mitra QA FUEL-005 (ubah)",
+          "aktif": 1,
+          "piutang": 0,
+          "utang": 450.25,
+          "saldo": -450.25
+        },
+        {
+          "mitra_id": 18,
+          "kode": "QA2",
+          "nama": "Mitra QA 2",
+          "aktif": 0,
+          "piutang": 0,
+          "utang": 0,
+          "saldo": 0
+        }
+      ],
+      "total_piutang": 100199.1,
+      "total_utang": 500.25
+    }
+  },
+  "GET /fuel-management/transfers": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 112,
+          "nomor": "TRF-2612-0001",
+          "jenis": "ANTAR_TANGKI",
+          "tanggal": "2026-12-03",
+          "jam": "09:00",
+          "jumlah": 300,
+          "tank_dari": {
+            "id": 1,
+            "kode": "T01"
+          },
+          "tank_ke": {
+            "id": 3,
+            "kode": "FT01"
+          },
+          "mitra": null,
+          "tank_dari_id": 1,
+          "tank_ke_id": 3,
+          "mitra_id": null,
+          "catatan": "QA FUEL-005",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-05T15:14:51.000Z",
+          "updated_at": "2026-12-05T15:14:51.000Z",
+          "deleted_at": null
+        }
+      ],
+      "total": 1,
+      "total_liter": 300,
+      "page": 1,
+      "per_page": 25
+    }
+  },
+  "GET /fuel-management/transfers/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 112,
+      "nomor": "TRF-2612-0001",
+      "jenis": "ANTAR_TANGKI",
+      "tanggal": "2026-12-03",
+      "jam": "09:00",
+      "jumlah": 300,
+      "tank_dari": {
+        "id": 1,
+        "kode": "T01"
+      },
+      "tank_ke": {
+        "id": 3,
+        "kode": "FT01"
+      },
+      "mitra": null,
+      "tank_dari_id": 1,
+      "tank_ke_id": 3,
+      "mitra_id": null,
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": null,
+      "alasan_ubah": null,
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 155,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "09:00:00",
+            "jenis": "ANTAR_TANGKI",
+            "nomor": "TRF-2612-0001",
+            "jumlah": 300,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": null,
+            "tank_ke_id": 3,
+            "tank_dari_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/transfers/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 112,
+      "nomor": "TRF-2612-0001",
+      "jenis": "PINJAM_KE",
+      "tanggal": "2026-12-03",
+      "jam": "09:00",
+      "jumlah": 300,
+      "tank_dari": {
+        "id": 1,
+        "kode": "T01"
+      },
+      "tank_ke": null,
+      "mitra": {
+        "id": 1,
+        "kode": "MPR",
+        "nama": "MPR"
+      },
+      "tank_dari_id": 1,
+      "tank_ke_id": null,
+      "mitra_id": 1,
+      "catatan": "QA FUEL-005",
+      "aktif": "Y",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": 2439,
+      "alasan_ubah": "QA FUEL-005 salah jenis",
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": null,
+      "events": [
+        {
+          "id": 155,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "09:00:00",
+            "jenis": "ANTAR_TANGKI",
+            "nomor": "TRF-2612-0001",
+            "jumlah": 300,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": null,
+            "tank_ke_id": 3,
+            "tank_dari_id": 1
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        },
+        {
+          "id": 164,
+          "aksi": "DIUBAH",
+          "nilai_lama": {
+            "jam": "09:00:00",
+            "jenis": "ANTAR_TANGKI",
+            "nomor": "TRF-2612-0001",
+            "jumlah": 300,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": null,
+            "tank_ke_id": 3,
+            "tank_dari_id": 1
+          },
+          "nilai_baru": {
+            "jam": "09:00:00",
+            "jenis": "PINJAM_KE",
+            "nomor": "TRF-2612-0001",
+            "jumlah": 300,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": 1,
+            "tank_ke_id": null,
+            "tank_dari_id": 1
+          },
+          "alasan": "QA FUEL-005 salah jenis",
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": [
+        {
+          "kode": "STOK_MINUS",
+          "pesan": "Stok tangki T01 menjadi minus (-96314.30 L)"
+        }
+      ]
+    }
+  },
+  "DELETE /fuel-management/transfers/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 114,
+      "nomor": "TRF-2612-0003",
+      "jenis": "PINJAM_DARI",
+      "tanggal": "2026-12-03",
+      "jam": "11:00",
+      "jumlah": 450.25,
+      "tank_dari": null,
+      "tank_ke": {
+        "id": 7,
+        "kode": "TDN01"
+      },
+      "mitra": {
+        "id": 17,
+        "kode": "QA1",
+        "nama": "Mitra QA FUEL-005 (ubah)"
+      },
+      "tank_dari_id": null,
+      "tank_ke_id": 7,
+      "mitra_id": 17,
+      "catatan": "QA FUEL-005",
+      "aktif": "N",
+      "dibuat_oleh": 2439,
+      "diubah_oleh": 2439,
+      "alasan_ubah": "QA FUEL-005 batal pinjam",
+      "created_at": "2026-12-05T15:14:51.000Z",
+      "updated_at": "2026-12-05T15:14:51.000Z",
+      "deleted_at": "2026-12-05T15:14:51.000Z",
+      "events": [
+        {
+          "id": 157,
+          "aksi": "DIBUAT",
+          "nilai_lama": null,
+          "nilai_baru": {
+            "jam": "11:00:00",
+            "jenis": "PINJAM_DARI",
+            "nomor": "TRF-2612-0003",
+            "jumlah": 450.25,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": 17,
+            "tank_ke_id": 7,
+            "tank_dari_id": null
+          },
+          "alasan": null,
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        },
+        {
+          "id": 165,
+          "aksi": "DIHAPUS",
+          "nilai_lama": {
+            "jam": "11:00:00",
+            "jenis": "PINJAM_DARI",
+            "nomor": "TRF-2612-0003",
+            "jumlah": 450.25,
+            "catatan": "QA FUEL-005",
+            "tanggal": "2026-12-03",
+            "mitra_id": 17,
+            "tank_ke_id": 7,
+            "tank_dari_id": null
+          },
+          "nilai_baru": null,
+          "alasan": "QA FUEL-005 batal pinjam",
+          "user_id": 2439,
+          "waktu": "2026-12-05T15:14:51.000Z"
+        }
+      ],
+      "warnings": [
+        {
+          "kode": "STOK_MINUS",
+          "pesan": "Stok tangki TDN01 menjadi minus (-524.00 L)"
+        }
+      ]
+    }
+  }
+}

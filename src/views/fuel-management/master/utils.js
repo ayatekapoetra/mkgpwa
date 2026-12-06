@@ -7,7 +7,9 @@ export const TABS = [
   { key: 'fuel-rate', label: 'Fuel Rate', addLabel: '+ Tambah Fuel Rate' },
   // FUEL-002: tab untuk Purchase Order Solar
   { key: 'harga-periode', label: 'Harga Periode', addLabel: '+ Tambah Harga Periode' },
-  { key: 'alamat-kirim', label: 'Alamat Kirim', addLabel: '+ Tambah Alamat Kirim' }
+  { key: 'alamat-kirim', label: 'Alamat Kirim', addLabel: '+ Tambah Alamat Kirim' },
+  // FUEL-005: mitra transfer solar (utang/piutang antar perusahaan)
+  { key: 'mitra-transfer', label: 'Mitra Transfer', addLabel: '+ Tambah Mitra' }
 ];
 
 // Id baris per tab: kontrak BE supplier memakai pemasok_id, tab lain memakai id.

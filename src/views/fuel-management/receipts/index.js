@@ -24,9 +24,9 @@ import { SearchNormal1 } from 'iconsax-react';
 import MainCard from 'components/MainCard';
 import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
-import { errorMessage, fetchTankOptions, useReceiptAccess, useReceiptList } from 'api/fuel-management';
+import { errorMessage, fetchTankOptions, useReceiptAccess, useReceiptList, useReceiptSummary } from 'api/fuel-management';
 import { currentMonthWita, monthOptions } from '../purchase-orders/utils';
-import { STATUS_FILTER_OPTIONS, formatNumber, formatSelisih, listRowActions, normalizeReceiptRows, receiptStatusChip, selisihColor, RECEIPT_LIST_PATH } from './utils';
+import { STATUS_FILTER_OPTIONS, formatNumber, formatSelisih, listRowActions, normalizeReceiptRows, normalizeReceiptSummary, receiptStatusChip, selisihColor, summaryText, RECEIPT_LIST_PATH } from './utils';
 
 const FAB_SAFE_PX = 80;
 const PER_PAGE = 25;
@@ -67,6 +67,16 @@ export default function ReceiptListScreen() {
   const params = useMemo(() => ({ q: debounced.trim(), status, tank_id: tankId, bulan, page, perPage: PER_PAGE }), [debounced, status, tankId, bulan, page]);
   const { receiptList, receiptLoading, receiptError, receiptValidating, receiptMutate } = useReceiptList(params);
   const rows = useMemo(() => normalizeReceiptRows(receiptList.rows), [receiptList.rows]);
+  const { summaryRaw, summaryMutate } = useReceiptSummary();
+  const summary = useMemo(() => normalizeReceiptSummary(summaryRaw), [summaryRaw]);
+  // Muat ulang ringkasan setiap daftar dimuat ulang.
+  useEffect(() => {
+    summaryMutate();
+  }, [receiptList, summaryMutate]);
+  const summaryPanels = [
+    { key: 'dalam_perjalanan', title: 'Dalam perjalanan' },
+    { key: 'menunggu_verifikasi', title: 'Menunggu verifikasi' }
+  ];
   const canInsert = !!receiptAccess?.insert;
   const colSpan = 8;
 
@@ -84,6 +94,17 @@ export default function ReceiptListScreen() {
         <Typography variant="h4" component="h1">
           Penerimaan Solar
         </Typography>
+
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+          {summaryPanels.map((p) => (
+            <MainCard key={p.key} sx={{ flex: 1 }}>
+              <Typography variant="subtitle2" color="text.secondary">
+                {p.title}
+              </Typography>
+              <Typography variant="h5">{summaryText(summary[p.key])}</Typography>
+            </MainCard>
+          ))}
+        </Stack>
 
         <MainCard content={false}>
           <Stack spacing={2} sx={{ p: { xs: 2, md: 2.5 } }}>

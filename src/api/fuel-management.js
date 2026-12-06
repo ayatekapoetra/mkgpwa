@@ -42,7 +42,8 @@ const ENTITY_PATH = {
   tangki: 'tanks',
   'fuel-rate': 'fuel-rates',
   'harga-periode': 'price-periods', // FUEL-002
-  'alamat-kirim': 'delivery-addresses' // FUEL-002
+  'alamat-kirim': 'delivery-addresses', // FUEL-002
+  'mitra-transfer': 'transfer-partners' // FUEL-005
 };
 export const entityPath = (tab) => ENTITY_PATH[tab];
 
@@ -98,7 +99,10 @@ export const saveFuelItem = async (tab, id, values) => {
 };
 
 export const setFuelStatus = async (tab, id, aktif) =>
-  unwrap(await axiosServices({ url: `${FUEL_BASE}/${entityPath(tab)}/${id}/status`, method: 'PATCH', data: { aktif: aktif ? 1 : 0 }, ...json }));
+  tab === 'mitra-transfer'
+    ? // PRD-FUEL-005 §5: mitra hanya GET/POST/PUT → aktif/nonaktif lewat PUT { aktif }.
+      unwrap(await axiosServices({ url: `${FUEL_BASE}/${entityPath(tab)}/${id}`, method: 'PUT', data: { aktif: aktif ? 1 : 0 }, ...json }))
+    : unwrap(await axiosServices({ url: `${FUEL_BASE}/${entityPath(tab)}/${id}/status`, method: 'PATCH', data: { aktif: aktif ? 1 : 0 }, ...json }));
 
 // Pemasok aktif tanpa profil BBM (sertakan coakeu untuk peringatan penandaan) — FUEL-001 FIX-4.
 export const searchPemasokOptions = async (q = '') => unwrap(await axiosServices.get(`${FUEL_BASE}/suppliers/pemasok-options${toQuery({ q })}`)).rows || [];
@@ -268,6 +272,12 @@ export const useReceiptList = (params) => {
   );
 };
 
+// REV-2: ringkasan global (Dalam perjalanan / Menunggu verifikasi). Gagal tidak boleh mengganggu daftar.
+export const useReceiptSummary = () => {
+  const { data, error, isLoading, mutate } = useSWR(`${RECEIPT_BASE}/summary`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { summaryRaw: data || null, summaryError: error, summaryLoading: isLoading, summaryMutate: mutate };
+};
+
 export const useReceiptDetail = (id) => {
   const { data, isLoading, error, mutate } = useSWR(id ? `${RECEIPT_BASE}/${id}` : null, fetcher, swrOptions);
   return { receiptRaw: data || null, receiptLoading: isLoading, receiptError: error, receiptMutate: mutate };
@@ -353,3 +363,113 @@ export const fetchReceiptAttachmentBlob = async (id, attId, { download = false }
     throw err;
   }
 };
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-005 — Solar Keluar, Transfer, Mitra Transfer (kontrak PRD-FUEL-005 §5). Respons BE: { diagnostic, rows }.
+// Normalisasi bentuk ada di views/fuel-management/dispensing/utils.js dan transfers/utils.js.
+// ---------------------------------------------------------------------------------------------
+export const DISPENSING_BASE = '/fuel-management/dispensing';
+export const TRANSFER_BASE = '/fuel-management/transfers';
+export const EQUIPMENT_BASE = '/fuel-management/equipment';
+
+// Izin menu. Bila endpoint access belum ada, jatuh ke izin penuh (server tetap memeriksa tiap aksi).
+const useAccessOf = (base) => {
+  const { data, isLoading, error } = useSWR(`${base}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => {
+    const r = data?.rows || null;
+    const fallback = !!error && !isLoading;
+    const pick = (a, b) => (r[a] !== undefined ? r[a] : r[b]);
+    return {
+      access: r
+        ? { read: pick('can_read', 'read') !== false && pick('can_read', 'read') !== 0, insert: !!pick('can_insert', 'insert'), update: !!pick('can_update', 'update'), remove: !!pick('can_remove', 'remove') }
+        : fallback
+          ? { read: true, insert: true, update: true, remove: true }
+          : null,
+      accessLoading: isLoading
+    };
+  }, [data, isLoading, error]);
+};
+
+const useListOf = (base, params) => {
+  const query = toQuery(params);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(`${base}${query}`, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+
+const useDetailOf = (base, id) => {
+  const { data, isLoading, error, mutate } = useSWR(id ? `${base}/${id}` : null, fetcher, swrOptions);
+  return { raw: data || null, loading: isLoading, error, mutate };
+};
+
+const saveTo = async (base, id, values) => unwrap(await axiosServices({ url: `${base}${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', data: values, ...json }));
+const removeFrom = async (base, id, alasan) => unwrap(await axiosServices({ url: `${base}/${id}`, method: 'DELETE', data: { alasan }, ...json }));
+
+export const useDispensingAccess = () => useAccessOf(DISPENSING_BASE);
+export const useDispensingList = (params) => useListOf(DISPENSING_BASE, params);
+export const useDispensingDetail = (id) => useDetailOf(DISPENSING_BASE, id);
+export const saveDispensing = (id, values) => saveTo(DISPENSING_BASE, id, values);
+export const deleteDispensing = (id, alasan) => removeFrom(DISPENSING_BASE, id, alasan);
+
+export const useTransferAccess = () => useAccessOf(TRANSFER_BASE);
+export const useTransferList = (params) => useListOf(TRANSFER_BASE, params);
+export const useTransferDetail = (id) => useDetailOf(TRANSFER_BASE, id);
+export const saveTransfer = (id, values) => saveTo(TRANSFER_BASE, id, values);
+export const deleteTransfer = (id, alasan) => removeFrom(TRANSFER_BASE, id, alasan);
+export const useTransferPartnerSummary = (params) => useListOf(`${TRANSFER_BASE}/partner-summary`, params);
+
+// Unit dari master equipment: cari manual (lookup) dan hasil scan QR (by-qr). Kembalian mentah { diagnostic, rows }.
+export const lookupEquipment = async (q) => unwrap(await axiosServices.get(`${EQUIPMENT_BASE}/lookup${toQuery({ q })}`));
+export const fetchEquipmentByQr = async (code) => unwrap(await axiosServices.get(`${EQUIPMENT_BASE}/by-qr${toQuery({ code })}`));
+
+// Saldo terkini per tangki (kartu saldo lengkap = T2b; di sini hanya info saldo di form). Gagal = tanpa info saldo.
+export const fetchStockBalances = async () => unwrap(await axiosServices.get('/fuel-management/stock'));
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-005 T2b — Stok Solar (kontrak: BE FuelStockController T1a). Respons { diagnostic, rows }.
+// ---------------------------------------------------------------------------------------------
+export const STOCK_BASE = '/fuel-management/stock';
+export const useStockAccess = () => useAccessOf(STOCK_BASE);
+export const useStockBalances = () => useListOf(STOCK_BASE, {});
+export const useStockOpenings = () => useListOf(`${STOCK_BASE}/opening`, {});
+export const useStockCard = (params) => {
+  const enabled = !!params?.tank_id;
+  const query = toQuery(params);
+  const { data, isLoading, error, isValidating, mutate } = useSWR(enabled ? `${STOCK_BASE}/card${query}` : null, fetcher, { ...swrOptions, keepPreviousData: true });
+  return useMemo(() => ({ raw: data || null, loading: isLoading, error, validating: isValidating, mutate }), [data, error, isLoading, isValidating, mutate]);
+};
+export const saveStockOpening = async (exists, values) =>
+  unwrap(await axiosServices({ url: `${STOCK_BASE}/opening`, method: exists ? 'PUT' : 'POST', data: values, ...json }));
+
+const blobError = async (err) => {
+  if (err?.response?.data instanceof Blob) {
+    try {
+      err.diagnostic = JSON.parse(await err.response.data.text())?.diagnostic;
+    } catch {
+      /* pakai pesan bawaan */
+    }
+  }
+  return err;
+};
+
+// Unduh Excel kartu stok dari BE (format=xlsx). Kembalian { blob, filename }.
+export const downloadStockCardXlsx = async ({ tank_id, dari, sampai }, filename) => {
+  try {
+    const res = await axiosServices.get(`${STOCK_BASE}/card${toQuery({ tank_id, dari, sampai, format: 'xlsx' })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
+
+// Label QR unit (PDF, 8 label per A4) dari BE.
+export const downloadEquipmentLabelsPdf = async (ids, filename) => {
+  try {
+    const res = await axiosServices.get(`${EQUIPMENT_BASE}/qr-labels.pdf${toQuery({ ids })}`, { responseType: 'blob', timeout: 120000, skipOfflineQueue: true });
+    return { blob: res.data, filename };
+  } catch (err) {
+    throw await blobError(err);
+  }
+};
+
+// Mitra Transfer aktif untuk pilihan di form Transfer.
+export const fetchPartnerOptions = async () => normalizeList(unwrap(await axiosServices.get(`${FUEL_BASE}/transfer-partners${toQuery({ status: 'aktif', page: 1, perPage: 100 })}`)), 100).rows;
