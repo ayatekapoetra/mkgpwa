@@ -23,8 +23,8 @@ export const SOURCE_LABELS = {
   PENERIMAAN: 'Penerimaan',
   TRANSFER_MASUK: 'Transfer masuk',
   TRANSFER_KELUAR: 'Transfer keluar',
-  PINJAM_DARI: 'Pinjam dari mitra',
-  PINJAM_KE: 'Pinjam ke mitra',
+  PINJAM_DARI: 'Terima dari mitra',
+  PINJAM_KE: 'Supply ke mitra',
   SOLAR_KELUAR: 'Solar keluar',
   KOREKSI: 'Koreksi'
 };

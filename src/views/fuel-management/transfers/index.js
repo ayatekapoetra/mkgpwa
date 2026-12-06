@@ -85,7 +85,7 @@ function PartnerSummary({ params }) {
           </TableContainer>
         )}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          Piutang = pinjam ke mitra (stok MTK berkurang). Utang = pinjam dari mitra (stok MTK bertambah). Belum ada pelunasan.
+          Piutang = supply ke mitra (stok MTK berkurang). Utang = terima dari mitra (stok MTK bertambah). Belum ada pelunasan.
         </Typography>
       </Box>
     </MainCard>

@@ -9,8 +9,8 @@ export const TRANSFER_LIST_PATH = '/fuel-management/transfers';
 
 export const TRANSFER_TYPES = [
   { value: 'ANTAR_TANGKI', label: 'Antar tangki', short: 'Antar tangki', needFrom: true, needTo: true, needPartner: false, status: null },
-  { value: 'PINJAM_KE', label: 'Pinjam ke mitra', short: 'Pinjam ke', needFrom: true, needTo: false, needPartner: true, status: 'PIUTANG' },
-  { value: 'PINJAM_DARI', label: 'Pinjam dari mitra', short: 'Pinjam dari', needFrom: false, needTo: true, needPartner: true, status: 'UTANG' }
+  { value: 'PINJAM_KE', label: 'Supply ke mitra', short: 'Supply ke', needFrom: true, needTo: false, needPartner: true, status: 'PIUTANG' },
+  { value: 'PINJAM_DARI', label: 'Terima dari mitra', short: 'Terima dari', needFrom: false, needTo: true, needPartner: true, status: 'UTANG' }
 ];
 export const transferType = (jenis) => TRANSFER_TYPES.find((t) => t.value === String(jenis || '').toUpperCase()) || null;
 
@@ -25,7 +25,7 @@ const pick = (o, ...keys) => {
 };
 const asList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.rows) ? v.rows : Array.isArray(v?.data) ? v.data : []);
 
-// Efek ke kartu stok per jenis (R4/AC-04): antar tangki = 2 baris (± ), pinjam = 1 baris.
+// Efek ke kartu stok per jenis (R4/AC-04): antar tangki = 2 baris (± ), supply/terima mitra = 1 baris.
 // Kembalian: [{ tankKey: 'from'|'to', sign: -1|1 }].
 export const transferEffects = (jenis) => {
   switch (String(jenis || '').toUpperCase()) {

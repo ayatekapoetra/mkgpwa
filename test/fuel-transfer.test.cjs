@@ -165,3 +165,13 @@ test('route transfers & tab Mitra Transfer terdaftar', () => {
   const api = fs.readFileSync(path.join(root, 'src/api/fuel-management.js'), 'utf8');
   assert.match(api, /'mitra-transfer': 'transfer-partners'/);
 });
+
+test('REV-1: label jenis mitra = Supply ke / Terima dari, enum tetap', async () => {
+  const u = await load();
+  assert.equal(u.transferType('PINJAM_KE').label, 'Supply ke mitra');
+  assert.equal(u.transferType('PINJAM_KE').short, 'Supply ke');
+  assert.equal(u.transferType('PINJAM_DARI').label, 'Terima dari mitra');
+  assert.equal(u.transferType('PINJAM_DARI').short, 'Terima dari');
+  assert.equal(u.transferType('PINJAM_KE').status, 'PIUTANG');
+  assert.equal(u.transferType('PINJAM_DARI').status, 'UTANG');
+});
