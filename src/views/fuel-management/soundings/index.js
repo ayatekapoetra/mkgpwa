@@ -19,6 +19,7 @@ import { useTheme } from '@mui/material/styles';
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import { errorMessage, saveSounding, uploadSoundingAttachment, useSoundingAccess, useSoundingDay } from 'api/fuel-management';
+import { soundingNewLink } from './form-utils';
 import { addDays, defaultSoundingDate, formatDate, formatOpsDateTime, normalizeSoundingDay, periodText, progressSummary, soundingSaveError, toSoundingPayload, validateReason, validateSoundingInput } from './utils';
 import { SoundingTable, SoundingCards } from './day-views';
 import ReasonDialog from './reason-dialog';
@@ -220,9 +221,16 @@ function SoundingContent() {
   return (
     <MainCard content={false}>
       <Box sx={{ px: { xs: 2, md: 3 }, pt: 2.5 }}>
-        <Typography variant="h4" component="h1" sx={{ mb: 1.5 }}>
-          Sonding Tutup
-        </Typography>
+        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5 }}>
+          <Typography variant="h4" component="h1" sx={{ flexGrow: 1 }}>
+            Sonding Tutup
+          </Typography>
+          {access?.insert && (
+            <Button variant="contained" onClick={() => router.push(soundingNewLink(view === 'sonding' ? { dateOps: searchParams.get('date_ops') || '' } : {}))} sx={{ whiteSpace: 'nowrap' }} data-testid="sounding-add-button">
+              + Input Sonding
+            </Button>
+          )}
+        </Stack>
         <Tabs value={view} onChange={changeView} aria-label="Sonding Tutup">
           <Tab value="sonding" label="Sonding" />
           <Tab value="rekap" label="Rekap" />

@@ -23,7 +23,7 @@ const unitOf = (tank) => (tank.inputMode === 'liter' ? 'L' : 'cm');
 
 // Liter dari input: tangki bertera dihitung BE (POST /soundings/preview, debounce); tanpa tera = angka input.
 // Hasil preview hanya dipakai bila masih untuk input yang sama (cegah balapan respons lama).
-function usePreview(tank, input) {
+export function usePreview(tank, input) {
   const [state, setState] = useState({ key: '', liter: null, error: '' });
   const cm = tank && tank.inputMode === 'cm' && input !== undefined && input !== '' ? String(input) : '';
   const key = cm ? `${tank.tankId}|${cm}` : '';
@@ -47,7 +47,7 @@ function usePreview(tank, input) {
   return key && state.key === key ? state : null;
 }
 
-function LiterText({ tank, input }) {
+export function LiterText({ tank, input }) {
   const preview = usePreview(tank, input);
   if (input !== undefined && input !== '') {
     const p = literFromInput(tank, input, preview);
@@ -59,12 +59,12 @@ function LiterText({ tank, input }) {
 
 const canWrite = (tank, { canInsert, canUpdate, closable }) => tank.berlaku && closable && (tank.soundingId ? canUpdate && tank.editable : canInsert);
 
-function StatusChip({ tank }) {
+export function StatusChip({ tank }) {
   const m = statusMeta(tank.status);
   return <Chip size="small" color={m.color} label={m.label} />;
 }
 
-function PhotoButton({ tank, photo, onPhoto, large = false }) {
+export function PhotoButton({ tank, photo, onPhoto, large = false }) {
   const ref = useRef(null);
   return (
     <>

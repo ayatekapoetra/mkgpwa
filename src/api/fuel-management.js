@@ -534,3 +534,12 @@ export const useSoundingSettings = () => {
   return { raw: data || null, loading: isLoading, error, mutate };
 };
 export const saveSoundingSettings = async (values) => unwrap(await axiosServices({ url: SOUNDING_SETTING_URL, method: 'PUT', data: values, ...json }));
+
+// FUEL-007 REV-1: baca satu hari tanpa SWR (untuk memilih tanggal default form Input Sonding). Gagal = null.
+export const fetchSoundingDay = async (dateOps) => {
+  try {
+    return unwrap(await axiosServices.get(`${SOUNDING_BASE}${toQuery({ date_ops: dateOps })}`));
+  } catch (err) {
+    return null;
+  }
+};
