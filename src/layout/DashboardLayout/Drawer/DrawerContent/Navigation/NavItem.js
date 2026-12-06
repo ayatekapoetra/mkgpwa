@@ -18,7 +18,7 @@ import Typography from '@mui/material/Typography';
 // PROJECT IMPORTS
 import Dot from 'components/@extended/Dot';
 import { useLayoutConfig } from 'hooks/useConfig';
-import { handlerHorizontalActiveItem, handlerActiveItem, handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
+import { handlerHorizontalActiveItem, handlerActiveItem, handlerDrawerOpen, isMenuItemActive, useGetMenuMaster } from 'api/menu';
 import { MenuOrientation, ThemeMode } from 'config';
 
 // ==============================|| NAVIGATION - ITEM ||============================== //
@@ -46,7 +46,7 @@ const NavItem = ({ item, level, isParents = false }) => {
 
   // active menu item on page load
   useEffect(() => {
-    if (pathname === item.url) handlerActiveItem(item.id);
+    if (isMenuItemActive(item, pathname)) handlerActiveItem(item.id);
     // eslint-disable-next-line
   }, [pathname]);
 

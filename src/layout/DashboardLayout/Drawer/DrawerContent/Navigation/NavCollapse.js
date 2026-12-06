@@ -25,7 +25,7 @@ import SimpleBar from 'components/third-party/SimpleBar';
 import Transitions from 'components/@extended/Transitions';
 
 import { useLayoutConfig } from 'hooks/useConfig';
-import { handlerActiveItem, useGetMenuMaster } from 'api/menu';
+import { handlerActiveItem, isMenuItemActive, useGetMenuMaster } from 'api/menu';
 import { MenuOrientation, ThemeMode } from 'config';
 
 // ASSETS
@@ -171,7 +171,7 @@ const NavCollapse = ({ menu, level, parentId, setSelectedItems, selectedItems, s
           }
         }
 
-        if (item.url === pathname) {
+        if (item.url === pathname || isMenuItemActive(item, pathname)) {
           setSelected(menu.id);
           setOpen(true);
         }
