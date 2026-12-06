@@ -1,5 +1,5 @@
 // Util murni FUEL-008 Cabang (PRD-FUEL-008 v4). Tanpa React supaya bisa dites dengan node --test.
-// KONTRAK SEMENTARA (fixture test/fixtures/fuel-008-fe-samples.json, dibentuk dari PRD §4). Wire-up ke kontrak BE asli = kartu T2b.
+// KONTRAK BE ASLI (fixture test/fixtures/fuel-008-be-samples.json = evidence/fuel-008/samples.json BE 7fd92f5, byte-identik).
 // Error: interceptor axios me-reject BODY langsung ({ diagnostic:{message,errors}, rows:{code}, ... }), bukan err.response.
 import { formatNumber, formatRupiah, parseDecimal } from '../master/utils';
 import { formatDate, todayWita } from '../purchase-orders/utils';
@@ -9,6 +9,7 @@ export { formatNumber, formatRupiah, formatDate, operationalDay, addDays, todayW
 
 export const BRANCH_PATH = '/fuel-management/branch';
 export const BRANCH_NOT_SELECTED = 'CABANG_BELUM_DIPILIH';
+export const BRANCH_FORBIDDEN = 'CABANG_TIDAK_DIIZINKAN';
 export const NO_BRANCH_MESSAGE = 'Belum ada cabang yang diizinkan, hubungi admin';
 export const NOT_SELECTED_MESSAGE = 'Cabang belum dipilih. Pilih cabang aktif di tab Cabang.';
 export const DASH = '\u2014';
@@ -34,6 +35,7 @@ export const errorCode = (err) => {
   return String(b?.rows?.code || b?.diagnostic?.code || b?.code || '');
 };
 export const isBranchNotSelected = (err) => errorCode(err) === BRANCH_NOT_SELECTED;
+export const isBranchForbidden = (err) => errorCode(err) === BRANCH_FORBIDDEN;
 export const branchErrorMessage = (err, fallback = 'Gagal memproses data cabang') => {
   if (isBranchNotSelected(err)) return NOT_SELECTED_MESSAGE;
   const b = errBody(err);
@@ -59,19 +61,20 @@ export const normalizeBranch = (b) => ({
 });
 export const branchLabel = (b) => (b ? `${b.nama}${b.awalanPo ? ` (awalan PO ${b.awalanPo})` : ''}` : '');
 
+// BE: rows = { branch_id, cabang, semua_cabang, belum_dipilih, pesan, diizinkan:[{id,kode,nama,awalan_po,aktif}] }
 export const normalizeMyBranches = (payload) => {
-  const rows = payload?.rows;
-  const raw = Array.isArray(rows) ? rows : asList(rows?.branches ?? rows?.allowed ?? rows?.options);
-  const branches = raw.map(normalizeBranch).filter((b) => b.id);
-  const sel = isObj(rows) ? rows.selected_id ?? rows.branch_id ?? rows.active_id ?? rows.active?.id ?? null : null;
+  const rows = isObj(payload?.rows) ? payload.rows : null;
+  const branches = asList(rows?.diizinkan).map(normalizeBranch).filter((b) => b.id);
+  const sel = rows ? rows.branch_id ?? rows.cabang?.id ?? null : null;
   const selectedId = sel !== null && sel !== undefined && branches.some((b) => b.id === String(sel)) ? String(sel) : null;
-  return { branches, selectedId, none: branches.length === 0 };
+  return { branches, selectedId, none: branches.length === 0, all: isTrue(rows?.semua_cabang) };
 };
 
 // ---------- ringkasan cabang (GET /branches/:id/summary) ----------
 const SONDING_TONE = { OK: 'success', SELISIH: 'error', BELUM: 'default' };
+// BE: sonding_kemarin = { date_ops, status: OK|SELISIH|BELUM|null, liter_sonding, selisih, ada }
 export const sondingStatus = (v) => {
-  const s = String(v ?? '').trim().toUpperCase();
+  const s = String((isObj(v) ? v.status : v) ?? '').trim().toUpperCase();
   const key = s === 'OK' || s === 'SELISIH' ? s : 'BELUM';
   return { key, label: key === 'BELUM' ? 'Belum' : key, color: SONDING_TONE[key] };
 };
@@ -99,15 +102,15 @@ export const normalizeBranchSummary = (payload) => {
   return {
     ok: true,
     branch: r.branch ? normalizeBranch(r.branch) : null,
-    periode: isObj(r.periode) ? r.periode : {},
+    periode: isObj(r.mtd) ? r.mtd : {},
     tangki: num(r.tangki),
-    po: { jumlah: num(po.jumlah), volume: num(po.volume), nilai: num(po.nilai) },
-    menunggu: { liter: num(r.menunggu_verifikasi_liter), jumlah: num(r.menunggu_verifikasi_jumlah) },
+    po: { jumlah: num(po.jumlah), volume: num(po.volume), nilai: num(po.nilai), menunggu: num(po.menunggu) },
+    menunggu: { liter: num(r.menunggu_verifikasi_liter), jumlah: null }, // BE tidak mengirim jumlah penerimaan menunggu
     solarKeluar: JOB_KEYS.map((k) => ({ key: k, label: k, value: lookup(k) })),
     stokTotal: num(stok.total),
     tanks: asList(stok.per_tangki).map((t) => {
-      const saldo = num(t.stok ?? t.saldo);
-      const kapasitas = num(t.kapasitas ?? t.kapasitas_liter);
+      const saldo = num(t.saldo);
+      const kapasitas = num(t.kapasitas_liter);
       return {
         id: String(t.tank_id ?? t.id ?? t.kode),
         kode: t.kode || '',
@@ -116,7 +119,7 @@ export const normalizeBranchSummary = (payload) => {
         stok: saldo,
         persen: fillPercent(saldo, kapasitas, t.persen),
         minus: saldo !== null && saldo < 0,
-        sonding: sondingStatus(t.sonding_kemarin ?? t.sonding_status ?? t.status_sonding)
+        sonding: sondingStatus(t.sonding_kemarin)
       };
     })
   };
@@ -151,12 +154,12 @@ export const normalizeBranchRow = (r) => ({
   nama: r?.nama || '',
   awalanPo: String(r?.awalan_po ?? ''),
   addressId: r?.address_id ?? null,
-  addressNama: r?.address_nama || r?.alamat_nama || '',
-  tangki: num(r?.tangki ?? r?.tangki_count) ?? 0,
-  user: num(r?.user ?? r?.user_count) ?? 0,
+  addressNama: r?.alamat_nama || '',
+  tangki: num(r?.jumlah_tangki) ?? 0,
+  user: num(r?.jumlah_user) ?? 0,
   aktif: isTrue(r?.aktif),
-  // awalan terkunci setelah ada PO memakai awalan itu (BE: awalan_terkunci / po_count)
-  locked: isTrue(r?.awalan_terkunci) || (num(r?.po_count) ?? 0) > 0
+  // awalan terkunci setelah ada PO memakai awalan itu (BE: awalan_terkunci / jumlah_po)
+  locked: isTrue(r?.awalan_terkunci) || (num(r?.jumlah_po) ?? 0) > 0
 });
 export const EMPTY_BRANCH_FORM = { kode: '', nama: '', awalan_po: '', address_id: '', aktif: true };
 export const branchToForm = (row) => {
@@ -183,12 +186,12 @@ export const branchToPayload = (f, { locked = false } = {}) => {
 };
 
 export const normalizeBranchUsers = (payload) =>
-  asList(payload?.rows?.users ?? payload?.rows).map((u) => ({
-    id: String(u.user_id ?? u.id),
+  asList(payload?.rows?.users).map((u) => ({
+    id: String(u.user_id),
     username: u.username || u.nama || '',
-    role: u.role || u.role_nama || '',
+    role: u.usertype || '',
     all: isTrue(u.semua_cabang),
-    checked: isTrue(u.checked ?? u.diizinkan)
+    checked: isTrue(u.diizinkan)
   }));
 
 // ---------- pindah cabang tangki ----------
@@ -207,12 +210,12 @@ export const validateMove = (f, { tank = null, now = new Date() } = {}) => {
 export const moveToPayload = (f) => ({ branch_id: Number(f.branch_id), tanggal_efektif: f.tanggal_efektif, alasan: String(f.alasan).trim() });
 
 export const normalizeBranchHistory = (payload) =>
-  asList(payload?.rows?.history ?? payload?.rows).map((h, i) => ({
+  asList(payload?.rows?.riwayat).map((h, i) => ({
     key: h.id ?? i,
-    cabang: h.branch_nama || h.cabang_nama || h.nama || '',
+    cabang: h.branch_nama || '',
     mulai: h.mulai || '',
     selesai: h.selesai || '',
-    oleh: h.oleh || h.createdby || h.created_by_nama || '',
+    oleh: h.dibuat_oleh_nama || '',
     alasan: h.alasan || ''
   }));
 
@@ -220,7 +223,15 @@ export const normalizeBranchHistory = (payload) =>
 export const tankBranchInfo = (t) => ({ nama: t?.branch_nama || '', lintas: isTrue(t?.lintas_cabang) });
 
 // ---------- filter cabang Laporan ----------
-// reports/access rows.branches -> [{id,kode,nama}] (kosong bila BE tidak mengirim).
-export const reportBranchOptions = (accessRows) => asList(accessRows?.branches).map(normalizeBranch).filter((b) => b.id);
+// reports/access rows.cabang = { semua_cabang, diizinkan:[{id,kode,nama,awalan_po,aktif}] } (kosong bila BE tidak mengirim).
+// "Semua" di filter = semua cabang yang DIIZINKAN (BE yang menyaring), bukan semua cabang global.
+export const reportBranchOptions = (accessRows) => asList(accessRows?.cabang?.diizinkan).map(normalizeBranch).filter((b) => b.id);
+
+// ---------- pilihan tangki Transfer (GET /transfers/tank-options) ----------
+// rows = { cabang_aktif, asal:[tank], tujuan:[tank + branch_nama + lintas_cabang] }
+export const normalizeTransferTankOptions = (payload) => {
+  const r = isObj(payload?.rows) ? payload.rows : {};
+  return { asal: asList(r.asal), tujuan: asList(r.tujuan) };
+};
 
 export { parseDecimal };

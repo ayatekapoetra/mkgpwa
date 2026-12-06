@@ -69,8 +69,10 @@ export const useFuelAccess = () => {
   }, [data, isLoading, error]);
 };
 
-export const useFuelList = (tab, params) => {
+export const useFuelList = (tab, rawParams) => {
   const path = entityPath(tab);
+  // FUEL-008: Master > Tangki memakai branch_id=all (semua cabang yang DIIZINKAN; tanpa param BE hanya memberi cabang aktif).
+  const params = useMemo(() => (tab === 'tangki' ? { ...rawParams, branch_id: 'all' } : rawParams), [tab, rawParams]);
   const query = toQuery(params);
   const { data, isLoading, error, isValidating, mutate } = useSWR(`${FUEL_BASE}/${path}${query}`, fetcher, {
     ...swrOptions,
@@ -592,8 +594,8 @@ export const downloadReport = async (endpoint, params, format, fallbackName) => 
 };
 
 // ---------------------------------------------------------------------------------------------
-// FUEL-008 — Cabang (PRD-FUEL-008 v4 §4). Kontrak SEMENTARA (fixture); wire-up ke kontrak BE asli = kartu T2b.
-// Penyaringan cabang untuk 6 tab Transaksi dilakukan BE berdasarkan cabang aktif user (tanpa param baru di FE).
+// FUEL-008 — Cabang (PRD-FUEL-008 v4 §4).
+// Kontrak BE ASLI (7fd92f5). Penyaringan cabang untuk 6 tab Transaksi dilakukan BE berdasarkan cabang aktif user (tanpa param baru di FE).
 // ---------------------------------------------------------------------------------------------
 export const BRANCH_BASE = '/fuel-management/branches';
 
@@ -621,6 +623,9 @@ export const useBranchList = (params) => {
 export const saveBranch = async (id, values) => unwrap(await axiosServices({ url: `${BRANCH_BASE}${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', data: values, ...json }));
 export const fetchBranchUsers = async (id) => unwrap(await axiosServices.get(`${BRANCH_BASE}/${id}/users`));
 export const saveBranchUsers = async (id, userIds) => unwrap(await axiosServices({ url: `${BRANCH_BASE}/${id}/users`, method: 'PUT', data: { user_ids: userIds.map(Number) }, ...json }));
+
+// Pilihan tangki form Transfer: asal = cabang aktif; tujuan = semua tangki aktif + branch_nama + lintas_cabang (bukan daftar master tersaring).
+export const fetchTransferTankOptions = async () => unwrap(await axiosServices.get(`${TRANSFER_BASE}/tank-options`));
 
 // Pindah cabang tangki + riwayat
 export const moveTankBranch = async (tankId, payload) => unwrap(await axiosServices({ url: `${FUEL_BASE}/tanks/${tankId}/move-branch`, method: 'POST', data: payload, ...json }));

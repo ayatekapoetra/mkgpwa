@@ -17,10 +17,11 @@ import Typography from '@mui/material/Typography';
 
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
-import { errorMessage, fetchPartnerOptions, fetchStockBalances, fetchTankOptions, fieldErrors, saveTransfer, useTransferAccess, useTransferDetail } from 'api/fuel-management';
+import { errorMessage, fetchPartnerOptions, fetchStockBalances, fetchTransferTankOptions, fieldErrors, saveTransfer, useTransferAccess, useTransferDetail } from 'api/fuel-management';
 import { tankBalance } from '../dispensing/utils';
 import SoundingLockBox from '../soundings/lock-box';
 import CrossBranchNote from '../branches/cross-branch-note'; // FUEL-008
+import { normalizeTransferTankOptions } from '../branches/utils'; // FUEL-008
 import { lockAppliesTo, lockStamp, parseSondingLock } from '../soundings/utils';
 import {
   EMPTY_TRANSFER_FORM,
@@ -85,7 +86,8 @@ export default function TransferForm({ id }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [lock, setLock] = useState(null); // FUEL-007 kunci sonding
-  const [tanks, setTanks] = useState([]);
+  const [tanks, setTanks] = useState([]); // asal (cabang aktif) — FUEL-008 /transfers/tank-options
+  const [toTanks, setToTanks] = useState([]); // tujuan (semua cabang, bawa branch_nama)
   const [partners, setPartners] = useState([]);
   const [balances, setBalances] = useState(null);
   const [optError, setOptError] = useState('');
@@ -101,10 +103,12 @@ export default function TransferForm({ id }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchTankOptions(), fetchPartnerOptions()])
-      .then(([k, p]) => {
+    Promise.all([fetchTransferTankOptions(), fetchPartnerOptions()])
+      .then(([opts, p]) => {
         if (cancelled) return;
-        setTanks(k);
+        const o = normalizeTransferTankOptions(opts);
+        setTanks(o.asal);
+        setToTanks(o.tujuan);
         setPartners(p);
       })
       .catch((err) => !cancelled && setOptError(errorMessage(err, 'Gagal memuat daftar tangki / mitra')));
@@ -119,8 +123,8 @@ export default function TransferForm({ id }) {
   const detail = useMemo(() => normalizeTransferDetail(raw), [raw]);
   useEffect(() => {
     if (!id || !detail) return;
-    setValues(transferToForm(detail.row, { tanks, partners }));
-  }, [id, detail, tanks, partners]);
+    setValues(transferToForm(detail.row, { tanks: [...tanks, ...toTanks], partners }));
+  }, [id, detail, tanks, toTanks, partners]);
 
   const warn = sourceStockWarning(values, tankBalance(values.from, balances));
   const canSave = editing ? !!access?.update : access ? !!access.insert : true;
@@ -256,7 +260,7 @@ export default function TransferForm({ id }) {
                 )}
                 {t?.needTo && (
                   <Grid item md={6}>
-                    {pickRow('Tangki tujuan', tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id))), values.to, (k) => set('to', k), 'Tangki tujuan', errors.to, <>{saldoInfo(values.to)}<CrossBranchNote selected={values.to} /></>)}
+                    {pickRow('Tangki tujuan', toTanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id))), values.to, (k) => set('to', k), 'Tangki tujuan', errors.to, <>{saldoInfo(values.to)}<CrossBranchNote selected={values.to} /></>)}
                   </Grid>
                 )}
                 {t?.needPartner && (
@@ -352,7 +356,7 @@ export default function TransferForm({ id }) {
             </Stack>
 
             {t?.needFrom && <TankButtons label="Tangki asal" tanks={tanks} value={values.from} onPick={(k) => set('from', k)} error={errors.from} balances={balances} />}
-            {t?.needTo && <TankButtons label="Tangki tujuan" tanks={tanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id)))} value={values.to} onPick={(k) => set('to', k)} error={errors.to} balances={balances} extra={<CrossBranchNote selected={values.to} />} />}
+            {t?.needTo && <TankButtons label="Tangki tujuan" tanks={toTanks.filter((k) => !(t.value === 'ANTAR_TANGKI' && String(k.id) === String(values.from?.id)))} value={values.to} onPick={(k) => set('to', k)} error={errors.to} balances={balances} extra={<CrossBranchNote selected={values.to} />} />}
 
             {t?.needPartner && (
               <Box>
