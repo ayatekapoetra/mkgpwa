@@ -60,8 +60,9 @@ import OptionKaryawan from 'components/OptionKaryawan';
 import OfflineIndicator from 'components/OfflineIndicator';
 import { openNotification } from 'api/notification';
 import { useGetHEDailyTimesheet } from 'api/daily-timesheet';
+import { FILE_BASE_URL } from 'utils/fileUrl';
 
-const BASEURI = 'https://cdn.makkuragatama.id';
+const BASEURI = FILE_BASE_URL;
 
 const resolvePhotoSrc = (photo, baseUri = BASEURI) => {
   if (!photo || typeof photo !== 'string') return `${baseUri}/not-available.png`;

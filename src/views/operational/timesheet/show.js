@@ -59,6 +59,7 @@ import * as Yup from "yup"; // ⬅ WAJIB
 
 import { useShowDailyTimesheet, useTimesheetAccess } from "api/daily-timesheet";
 import { openNotification } from "api/notification";
+import { FILE_BASE_URL } from "utils/fileUrl";
 
 const msgSuccess = {
   open: true,
@@ -73,7 +74,7 @@ const msgError = {
   alert: { color: "error" },
 };
 
-const BASEURI = "https://cdn.makkuragatama.id";
+const BASEURI = FILE_BASE_URL;
 import { APP_DEFAULT_PATH } from "config";
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import CircularLoader from "components/CircularLoader";
