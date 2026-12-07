@@ -372,8 +372,8 @@ test('halaman: fail-closed (denied tanpa tab), tab geser, tombol hijau/merah, ta
 
 test('halaman Penerimaan/Solar Keluar/Transfer/PO/Master dan axios.js tidak disentuh (cek dari git)', () => {
   const { execFileSync } = require('node:child_process');
-  const base = '509c733'; // FUEL-008 sengaja menyentuh master (Cabang/Tangki) + transfers/form.js (label Lintas cabang): dites di fuel-branch.test.cjs
-  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'purchase-orders'].map((d) => `${V}/${d}`), 'src/utils/axios.js'], { cwd: root, encoding: 'utf8' });
+  const base = '509c733'; // FUEL-008 sengaja menyentuh master + transfers/form.js; FUEL-009 sengaja menyentuh receipts/detail.js + utils.js (form.js Terima Solar tetap dijaga): dites di fuel-branch / fuel-receipt-toleransi
+  const out = execFileSync('git', ['diff', '--name-only', base, '--', ...['receipts', 'dispensing', 'purchase-orders'].map((d) => `${V}/${d}`), 'src/utils/axios.js', ':(exclude)'+`${V}/receipts/detail.js`, ':(exclude)'+`${V}/receipts/utils.js`], { cwd: root, encoding: 'utf8' });
   assert.equal(out.trim(), '');
 });
 

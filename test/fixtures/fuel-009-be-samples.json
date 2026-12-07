@@ -1,0 +1,45 @@
+{
+  "_README": {
+    "status": "FIXTURE SEMENTARA FUEL-009 T2a (bentuk PRD-FUEL-009-v3 §6). Diganti byte-identik dengan evidence/fuel-009/samples.json BE oleh kartu T2b.",
+    "angka": "TR-2612-0003: SJ 10.000, total masuk 9.911,20, toleransi 0,3% = 30, tambahan 58,80, BAST aktual 9.941,20. TR-2612-0002: total masuk 9.986,40 (kekurangan 13,60 <= 30) -> tampil_toleransi=false."
+  },
+  "GET /fuel-management/receipts/:id (TR-2612-0003, melebihi toleransi)": {
+    "diagnostic": { "ver": 1, "error": false },
+    "rows": {
+      "receipt": {
+        "id": 13, "nomor": "TR-2612-0003", "po_id": 5, "po_nomor": "5142-260183", "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+        "tanggal_terima": "2026-12-05", "qty_surat_jalan": "10000.00", "total_masuk": "9911.20", "penambahan_liter": "100.00",
+        "selisih_liter": "-88.80", "status": "TERVERIFIKASI",
+        "tampil_toleransi": true, "toleransi_persen": "0.30", "toleransi_liter": "30.00", "tambahan_diperlukan_liter": "58.80",
+        "hasil_sonding_liter": 9811.2, "susut_liter": 88.8, "susut_pct": 0.89,
+        "bast_jumlah_aktual": "9941.20", "bast_jumlah_order": "10000.00"
+      },
+      "po": { "id": 5, "nomor": "5142-260183" },
+      "events": [],
+      "permissions": null
+    }
+  },
+  "GET /fuel-management/receipts/:id (TR-2612-0002, dalam toleransi)": {
+    "diagnostic": { "ver": 1, "error": false },
+    "rows": {
+      "receipt": {
+        "id": 12, "nomor": "TR-2612-0002", "po_id": 5, "po_nomor": "5142-260183", "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+        "tanggal_terima": "2026-12-04", "qty_surat_jalan": "10000.00", "total_masuk": "9986.40", "penambahan_liter": "0.00",
+        "selisih_liter": "-13.60", "status": "TERVERIFIKASI",
+        "tampil_toleransi": false, "toleransi_persen": "0.30", "toleransi_liter": "30.00", "tambahan_diperlukan_liter": "0.00",
+        "hasil_sonding_liter": 9986.4, "susut_liter": 13.6, "susut_pct": 0.14,
+        "bast_jumlah_aktual": "10000.00", "bast_jumlah_order": "10000.00"
+      },
+      "po": { "id": 5, "nomor": "5142-260183" },
+      "events": [],
+      "permissions": null
+    }
+  },
+  "GET /fuel-management/settings/sounding": {
+    "diagnostic": { "ver": 1, "error": false },
+    "rows": { "toleransi_persen": 0.5, "penerimaan_toleransi_persen": 0.3, "wajib_mulai": null, "riwayat": [] }
+  },
+  "PUT /fuel-management/settings/sounding (422 persen di luar 0-5)": {
+    "diagnostic": { "ver": 1, "error": true, "message": "Validasi gagal", "errors": { "penerimaan_toleransi_persen": "Harus 0 sampai 5" } }
+  }
+}

@@ -237,7 +237,7 @@ test('aturan tombol per status & izin (receiptActions)', async () => {
 test('label BAST, chip status & status terima', async () => {
   const u = await load();
   const r = { total_masuk: 9995.16, qty_surat_jalan: 10000 };
-  assert.equal(u.bastLabel(u.BAST_OPTIONS[0], r), 'Sesuai aktual diterima (9.995,16 L)');
+  assert.equal(u.bastLabel(u.BAST_OPTIONS[0], r), 'Sesuai aktual + toleransi (9.995,16 L)');
   assert.equal(u.bastLabel(u.BAST_OPTIONS[1], r), 'Sesuai qty surat jalan (10.000,00 L)');
   assert.equal(u.receiptStatusChip('MENUNGGU').label, 'Menunggu verifikasi');
   assert.equal(u.terimaChip('SEBAGIAN').label, 'Diterima sebagian');

@@ -122,7 +122,14 @@ export const normalizeReceipt = (r = {}) => {
     alasan_tolak: r.alasan_tolak || '',
     createdby: r.createdby ?? null,
     createdby_nama: pick(r, 'createdby_nama', 'created_by_nama') || '',
-    created_at: r.created_at || null
+    created_at: r.created_at || null,
+    // FUEL-009 (kontrak BE; kosong bila BE lama)
+    tampil_toleransi: r.tampil_toleransi === true,
+    toleransi_persen: num(r.toleransi_persen),
+    toleransi_liter: num(r.toleransi_liter),
+    tambahan_diperlukan_liter: num(r.tambahan_diperlukan_liter),
+    bast_jumlah_aktual: num(r.bast_jumlah_aktual),
+    bast_jumlah_order: num(r.bast_jumlah_order)
   };
 };
 
@@ -359,11 +366,26 @@ export const canClosePo = (poSummary, permissions, access) => {
 };
 
 export const BAST_OPTIONS = [
-  { value: 'aktual', label: 'Sesuai aktual diterima' },
+  { value: 'aktual', label: 'Sesuai aktual + toleransi' },
   { value: 'order', label: 'Sesuai qty surat jalan' }
 ];
 
-export const bastLabel = (opt, receipt) => `${opt.label} (${fmtL(opt.value === 'aktual' ? receipt?.total_masuk : receipt?.qty_surat_jalan)})`;
+// FUEL-009: angka opsi aktual = bast_jumlah_aktual dari BE (fallback total_masuk bila BE belum mengirim).
+export const bastLabel = (opt, receipt) => {
+  const aktual = receipt?.bast_jumlah_aktual ?? receipt?.total_masuk;
+  return `${opt.label} (${fmtL(opt.value === 'aktual' ? aktual : receipt?.qty_surat_jalan)})`;
+};
+
+// FUEL-009: 2 baris toleransi di Detail hanya bila BE menandai tampil_toleransi === true.
+export const toleransiRows = (r) => {
+  if (r?.tampil_toleransi !== true) return null;
+  const f = (v) => formatNumber(v, 2, 2);
+  return {
+    toleransiLabel: `Toleransi ${formatNumber(r.toleransi_persen, 2)}% \u00d7 SJ`,
+    toleransi: fmtL(r.toleransi_liter),
+    tambahan: `${fmtL(r.tambahan_diperlukan_liter)} (${f(r.total_masuk)} + ${f(r.toleransi_liter)} + ${f(r.tambahan_diperlukan_liter)} = ${fmtL(r.qty_surat_jalan)})`
+  };
+};
 
 // Nama file BAST dari nomor penerimaan + dasar.
 export const bastFilename = (receipt, dasar) => `BAST-${String(receipt?.po_nomor || receipt?.nomor || 'PO').replace(/[^A-Za-z0-9._-]+/g, '_')}-${receipt?.nomor || receipt?.id}-${dasar}.pdf`;

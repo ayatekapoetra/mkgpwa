@@ -301,7 +301,7 @@ export const validateRecapFilter = ({ dari, sampai }) => {
 export const recapFilename = (dari, sampai) => `Rekap-Sonding-${String(dari).replace(/[^0-9-]/g, '')}_${String(sampai).replace(/[^0-9-]/g, '')}.xlsx`;
 
 // ---------- riwayat & rincian ----------
-const FIELD_LABEL = { tinggi_cm: 'Tinggi (cm)', liter_sonding: 'Sonding (L)', stok_sistem: 'Stok sistem (L)', toleransi_liter: 'Toleransi (L)', catatan: 'Catatan', toleransi_persen: 'Toleransi (%)', wajib_mulai: 'Wajib mulai' };
+const FIELD_LABEL = { tinggi_cm: 'Tinggi (cm)', liter_sonding: 'Sonding (L)', stok_sistem: 'Stok sistem (L)', toleransi_liter: 'Toleransi (L)', catatan: 'Catatan', toleransi_persen: 'Toleransi (%)', wajib_mulai: 'Wajib mulai', penerimaan_toleransi_persen: 'Toleransi penerimaan (%)' };
 const showVal = (v) => (v === null || v === undefined || v === '' ? '-' : String(v));
 // Ringkas nilai_lama -> nilai_baru (hanya kunci yang berubah; CREATE = nilai baru saja).
 export const describeChange = (lama, baru) => {
@@ -371,6 +371,7 @@ export const normalizeSettings = (payload) => {
   const r = payload?.rows || {};
   return {
     toleransiPersen: num(r.toleransi_persen),
+    penerimaanToleransiPersen: num(r.penerimaan_toleransi_persen) ?? 0.3,
     wajibMulai: ymd(r.wajib_mulai) || '',
     riwayat: asList(r.riwayat).map((e) => ({
       id: num(e.id),
@@ -381,24 +382,32 @@ export const normalizeSettings = (payload) => {
     }))
   };
 };
-export const validateSettings = ({ toleransiPersen, wajibMulai }) => {
+export const validateSettings = ({ toleransiPersen, wajibMulai, penerimaanPersen }) => {
   const e = {};
   const n = parseDecimal(toleransiPersen);
   if (Number.isNaN(n)) e.toleransiPersen = 'Isi angka persen';
   else if (n < 0 || n > 100) e.toleransiPersen = 'Persen harus 0 sampai 100';
+  // FUEL-009: toleransi penerimaan 0-5, maks 2 desimal.
+  if (penerimaanPersen !== undefined) {
+    const p = parseDecimal(penerimaanPersen);
+    if (Number.isNaN(p)) e.penerimaanPersen = 'Isi angka persen';
+    else if (p < 0 || p > 5) e.penerimaanPersen = 'Persen harus 0 sampai 5';
+    else if (Math.abs(p * 100 - Math.round(p * 100)) > 1e-9) e.penerimaanPersen = 'Maksimal 2 desimal';
+  }
   if (wajibMulai && !/^\d{4}-\d{2}-\d{2}$/.test(wajibMulai)) e.wajibMulai = 'Tanggal tidak valid';
   return e;
 };
 // Body PUT: { toleransi_persen, wajib_mulai (null = kunci mati), alasan? }.
-export const toSettingsPayload = ({ toleransiPersen, wajibMulai }, alasan = '') => ({
+export const toSettingsPayload = ({ toleransiPersen, wajibMulai, penerimaanPersen }, alasan = '') => ({
   toleransi_persen: parseDecimal(toleransiPersen),
+  ...(penerimaanPersen !== undefined ? { penerimaan_toleransi_persen: parseDecimal(penerimaanPersen) } : {}),
   wajib_mulai: wajibMulai || null,
   ...(String(alasan || '').trim() ? { alasan: String(alasan).trim() } : {})
 });
 export const settingsSummary = (s) => `Toleransi ${s.toleransiPersen !== null ? formatNumber(s.toleransiPersen, 2) : '-'}% kapasitas \u00b7 ${s.wajibMulai ? `Wajib mulai ${formatDate(s.wajibMulai)}` : 'Kunci belum aktif'}`;
 export const settingsErrors = (err) => {
   const e = body(err)?.diagnostic?.errors || {};
-  return { toleransiPersen: e.toleransi_persen || '', wajibMulai: e.wajib_mulai || '' };
+  return { toleransiPersen: e.toleransi_persen || '', wajibMulai: e.wajib_mulai || '', ...(e.penerimaan_toleransi_persen ? { penerimaanPersen: e.penerimaan_toleransi_persen } : {}) };
 };
 
 // ---------- query awal Rekap (tautan dari Laporan Rekonsiliasi Sonding): ?view=rekap&tank_id=&dari=&sampai= ----------
