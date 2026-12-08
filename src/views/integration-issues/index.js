@@ -61,6 +61,8 @@ import { APP_DEFAULT_PATH } from 'config';
 import { useStockReconciliation } from 'api/stock-reconciliation';
 import OutboxActionDialog from './OutboxActionDialog';
 import StockReconciliationPanel from './StockReconciliationPanel';
+import ReversalPanel from './ReversalPanel';
+import { useIntegrationReversals } from 'api/integration-reversals';
 import {
   COMPANY_OPTIONS,
   EMPTY_SUMMARY,
@@ -612,8 +614,10 @@ function OutboxScreen() {
 
 const PAGE_TABS = {
   outbox: { label: 'Outbox Integrasi Akunting', crumb: 'Outbox Integrasi' },
+  reversal: { label: 'Reverse Jurnal', crumb: 'Reverse Jurnal' },
   stock: { label: 'Rekonsiliasi Stok', crumb: 'Rekonsiliasi Stok' }
 };
+const LINKABLE_TABS = ['stock', 'reversal'];
 
 // Page-level tabs; the active tab is kept in ?tab= so it can be linked directly.
 export default function IntegrationIssuesScreen() {
@@ -621,15 +625,18 @@ export default function IntegrationIssuesScreen() {
   const { report } = useStockReconciliation();
   const alerts = report?.totals_by_severity?.alert || 0;
   const newAlerts = report?.new_alerts || 0;
+  const { counts: reversalCounts } = useIntegrationReversals({ status: 'OPEN', perPage: 1 });
+  const openReversals = reversalCounts?.OPEN || 0;
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('tab') === 'stock') setTab('stock');
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (LINKABLE_TABS.includes(requested)) setTab(requested);
   }, []);
 
   const select = (value) => {
     setTab(value);
     const url = new URL(window.location.href);
-    if (value === 'stock') url.searchParams.set('tab', 'stock');
+    if (LINKABLE_TABS.includes(value)) url.searchParams.set('tab', value);
     else url.searchParams.delete('tab');
     window.history.replaceState(null, '', url.toString());
   };
@@ -640,6 +647,19 @@ export default function IntegrationIssuesScreen() {
       <Box sx={{ mb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
         <Tabs value={tab} onChange={(_, value) => select(value)} variant="scrollable" scrollButtons="auto">
           <Tab value="outbox" label={PAGE_TABS.outbox.label} />
+          <Tab
+            value="reversal"
+            label={
+              <Stack direction="row" spacing={1} alignItems="center">
+                <span>{PAGE_TABS.reversal.label}</span>
+                {openReversals > 0 && (
+                  <Tooltip title="Jurnal di-reverse di mkgkeu yang belum ditangani di mkgapp">
+                    <Chip size="small" color="warning" label={openReversals.toLocaleString('id-ID')} sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                  </Tooltip>
+                )}
+              </Stack>
+            }
+          />
           <Tab
             value="stock"
             label={
@@ -655,7 +675,7 @@ export default function IntegrationIssuesScreen() {
           />
         </Tabs>
       </Box>
-      {tab === 'stock' ? <StockReconciliationPanel /> : <OutboxScreen />}
+      {tab === 'stock' ? <StockReconciliationPanel /> : tab === 'reversal' ? <ReversalPanel /> : <OutboxScreen />}
     </Fragment>
   );
 }
