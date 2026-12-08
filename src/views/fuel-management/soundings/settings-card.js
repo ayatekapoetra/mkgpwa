@@ -22,14 +22,14 @@ import { formatDateTime, normalizeSettings, settingsErrors, settingsSummary, toS
 export default function SoundingSettingsCard({ access }) {
   const { raw, loading, error, mutate } = useSoundingSettings();
   const settings = useMemo(() => normalizeSettings(raw), [raw]);
-  const [form, setForm] = useState({ toleransiPersen: '', wajibMulai: '' });
+  const [form, setForm] = useState({ toleransiPersen: '', wajibMulai: '', penerimaanPersen: '0,3' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [alasan, setAlasan] = useState('');
   const canEdit = !!access?.update;
 
   useEffect(() => {
-    if (raw) setForm({ toleransiPersen: settings.toleransiPersen !== null ? String(settings.toleransiPersen).replace('.', ',') : '', wajibMulai: settings.wajibMulai });
+    if (raw) setForm({ toleransiPersen: settings.toleransiPersen !== null ? String(settings.toleransiPersen).replace('.', ',') : '', wajibMulai: settings.wajibMulai, penerimaanPersen: String(settings.penerimaanToleransiPersen).replace('.', ',') });
   }, [raw, settings]);
 
   const save = async () => {
@@ -45,7 +45,7 @@ export default function SoundingSettingsCard({ access }) {
       await mutate();
     } catch (err) {
       const fe = settingsErrors(err);
-      setErrors({ ...(fe.toleransiPersen ? { toleransiPersen: fe.toleransiPersen } : {}), ...(fe.wajibMulai ? { wajibMulai: fe.wajibMulai } : {}), form: errorMessage(err, 'Gagal menyimpan pengaturan') });
+      setErrors({ ...(fe.toleransiPersen ? { toleransiPersen: fe.toleransiPersen } : {}), ...(fe.wajibMulai ? { wajibMulai: fe.wajibMulai } : {}), ...(fe.penerimaanPersen ? { penerimaanPersen: fe.penerimaanPersen } : {}), form: errorMessage(err, 'Gagal menyimpan pengaturan') });
     } finally {
       setSaving(false);
     }
@@ -83,6 +83,17 @@ export default function SoundingSettingsCard({ access }) {
           helperText={errors.wajibMulai || 'Kosong = kunci belum aktif'}
           disabled={!canEdit || saving}
           InputLabelProps={{ shrink: true }}
+          sx={{ width: { md: 300 } }}
+        />
+        <TextField
+          size="small"
+          label="Toleransi penerimaan (%)"
+          value={form.penerimaanPersen}
+          onChange={(e) => setForm({ ...form, penerimaanPersen: e.target.value })}
+          error={!!errors.penerimaanPersen}
+          helperText={errors.penerimaanPersen || 'Dari qty surat jalan; dikunci per penerimaan saat diverifikasi'}
+          disabled={!canEdit || saving}
+          inputProps={{ inputMode: 'decimal' }}
           sx={{ width: { md: 300 } }}
         />
         <TextField

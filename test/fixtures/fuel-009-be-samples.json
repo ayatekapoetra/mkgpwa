@@ -1,0 +1,928 @@
+{
+  "_README": {
+    "status": "KONTRAK FUEL-009 T1: respons ASLI port uji (data uji QA FUEL-009 + data nyata TR-2612-0002/0003 hanya dibaca).",
+    "field_baru_receipt": "GET /fuel-management/receipts/:id -> rows.receipt + {toleransi_persen, toleransi_liter, hasil_sonding_liter, tampil_toleransi, tambahan_diperlukan_liter, susut_liter, susut_pct, bast_jumlah_aktual, bast_jumlah_order}. MENUNGGU/DRAFT = pratinjau pakai setting aktif; TERVERIFIKASI = persen terkunci (kolom NULL = 0.3).",
+    "bast_data": "GET /fuel-management/receipts/:id/bast.pdf?format=json&dasar=aktual|order mengembalikan data BAST (rows.bast + rows.receipt + snapshot) memuat 9 field yang sama; tanpa format=json = file PDF (tidak berubah).",
+    "settings": "GET/PUT /fuel-management/settings/sounding + penerimaan_toleransi_persen (0-5, maks 2 desimal; selain itu 422 errors.penerimaan_toleransi_persen). Default 0.3.",
+    "rumus": "toleransi_liter=round2(SJ*persen/100); hasil_sonding_liter=akhir-awal (tanpa penambahan); total_masuk TIDAK berubah (stok); tampil_toleransi = (SJ - total_masuk) > toleransi_liter; tambahan_diperlukan_liter = tampil ? round2(SJ-total_masuk-toleransi_liter) : 0; susut_liter=max(SJ-hasil_sonding,0); bast_jumlah_aktual=min(total_masuk+toleransi_liter, SJ); bast_jumlah_order=SJ.",
+    "ui": "Detail: tampilkan 2 baris (Toleransi X% x SJ, Tambahan diperlukan + rumus total_masuk + toleransi + tambahan = SJ) HANYA bila tampil_toleransi=true. Label dasar aktual: \"Aktual + toleransi (maks qty surat jalan)\"."
+  },
+  "GET /fuel-management/settings/sounding (+ penerimaan_toleransi_persen)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "penerimaan_toleransi_persen": 0.3,
+      "toleransi_persen": 0.3,
+      "wajib_mulai": "2026-12-01",
+      "riwayat": [
+        {
+          "id": 77,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3
+          },
+          "alasan": null,
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07T06:09:04.000Z"
+        },
+        {
+          "id": 76,
+          "nilai_lama": {
+            "wajib_mulai": null,
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.5
+          },
+          "alasan": null,
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07T00:56:40.000Z"
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/settings/sounding {penerimaan_toleransi_persen:5.01} (422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Pengaturan sonding tidak valid",
+      "errors": {
+        "penerimaan_toleransi_persen": "Toleransi penerimaan harus 0 s/d 5 (%)"
+      }
+    },
+    "rows": null
+  },
+  "PUT /fuel-management/settings/sounding {penerimaan_toleransi_persen:0.5, alasan}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "penerimaan_toleransi_persen": 0.5,
+      "toleransi_persen": 0.3,
+      "wajib_mulai": "2026-12-01",
+      "riwayat": [
+        {
+          "id": 85,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.3
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.5
+          },
+          "alasan": "QA FUEL-009 uji pratinjau",
+          "user_id": 2,
+          "user_nama": "kenzie",
+          "waktu": "2026-12-07T15:17:14.000Z"
+        },
+        {
+          "id": 84,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.4
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.3
+          },
+          "alasan": "QA FUEL-009 pulihkan",
+          "user_id": 2,
+          "user_nama": "kenzie",
+          "waktu": "2026-12-07T15:17:14.000Z"
+        },
+        {
+          "id": 83,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.3
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3,
+            "penerimaan_toleransi_persen": 0.4
+          },
+          "alasan": "QA FUEL-009",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-07T15:17:14.000Z"
+        },
+        {
+          "id": 77,
+          "nilai_lama": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.3
+          },
+          "alasan": null,
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07T06:09:04.000Z"
+        },
+        {
+          "id": 76,
+          "nilai_lama": {
+            "wajib_mulai": null,
+            "toleransi_persen": 0.5
+          },
+          "nilai_baru": {
+            "wajib_mulai": "2026-12-01",
+            "toleransi_persen": 0.5
+          },
+          "alasan": null,
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07T00:56:40.000Z"
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/receipts/:id (TERVERIFIKASI, kekurangan <= toleransi: tampil_toleransi=false)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "receipt": {
+        "id": 94,
+        "nomor": "TR-2612-0004",
+        "po_id": 104,
+        "tanggal_terima": "2026-12-07",
+        "transportir_id": 1,
+        "no_plat": "DD 9009 QA",
+        "qty_surat_jalan": 10000,
+        "t2_k1_cm": 100,
+        "t2_k2_cm": null,
+        "tank_id": 30,
+        "tank_snapshot": {
+          "kode": "QAF9-A",
+          "nama": "Tangki QAF9-A QA FUEL-009",
+          "metode": "LINEAR",
+          "tera_per_cm": 1,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 1000,
+        "sonding_awal_liter": 1000,
+        "sonding_akhir_cm": 10970,
+        "sonding_akhir_liter": 10970,
+        "penambahan_liter": 0,
+        "penambahan_keterangan": null,
+        "total_masuk": 9970,
+        "selisih_liter": -30,
+        "toleransi_persen": 0.3,
+        "catatan": "QA FUEL-009 A",
+        "status": "TERVERIFIKASI",
+        "alasan_tolak": null,
+        "createdby": 2439,
+        "submitted_by": 2439,
+        "submitted_at": "2026-12-07 23:17:14",
+        "verified_by": 2440,
+        "verified_at": "2026-12-07 23:17:14",
+        "rejected_by": null,
+        "rejected_at": null,
+        "created_at": "2026-12-07 23:17:14",
+        "updated_at": "2026-12-07 23:17:14",
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9970,
+        "tampil_toleransi": false,
+        "tambahan_diperlukan_liter": 0,
+        "susut_liter": 30,
+        "susut_pct": 0.3,
+        "bast_jumlah_aktual": 10000,
+        "bast_jumlah_order": 10000,
+        "selisih_pct": -0.3,
+        "transportir_nama": "PT Transportir Sepanjang Masa",
+        "createdby_nama": "QA E2E Staging",
+        "submitted_by_nama": "QA E2E Staging",
+        "verified_by_nama": "Pakde (Staging)",
+        "rejected_by_nama": null,
+        "jumlah_lampiran": 0
+      },
+      "po": {
+        "id": 104,
+        "nomor": "5142-260003",
+        "status": "DISETUJUI",
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "qty_liter": 100000,
+        "status_terima": "SEBAGIAN",
+        "terverifikasi": 39781.2,
+        "menunggu": 0,
+        "sisa": 60218.8,
+        "alasan_tutup": null,
+        "ditutup_by_nama": null,
+        "ditutup_at": null,
+        "kedatangan": [
+          {
+            "id": 94,
+            "nomor": "TR-2612-0004",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9970,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 95,
+            "nomor": "TR-2612-0005",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9950,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 96,
+            "nomor": "TR-2612-0006",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9911.2,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 97,
+            "nomor": "TR-2612-0007",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9950,
+            "qty_surat_jalan": 10000
+          }
+        ]
+      },
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-07 23:17:14",
+          "catatan": "TR-2612-0004"
+        },
+        {
+          "aksi": "DIAJUKAN",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-07 23:17:14",
+          "catatan": "TR-2612-0004"
+        },
+        {
+          "aksi": "DIVERIFIKASI",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 23:17:14",
+          "catatan": "Total masuk 9970 L"
+        }
+      ],
+      "permissions": {
+        "can_edit": false,
+        "can_submit": false,
+        "can_verify": false,
+        "can_reject": false,
+        "can_bast": true,
+        "can_attach": false
+      }
+    }
+  },
+  "GET /fuel-management/receipts/:id (TERVERIFIKASI, kekurangan > toleransi: tampil_toleransi=true)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "receipt": {
+        "id": 95,
+        "nomor": "TR-2612-0005",
+        "po_id": 104,
+        "tanggal_terima": "2026-12-07",
+        "transportir_id": 1,
+        "no_plat": "DD 9009 QA",
+        "qty_surat_jalan": 10000,
+        "t2_k1_cm": 100,
+        "t2_k2_cm": null,
+        "tank_id": 30,
+        "tank_snapshot": {
+          "kode": "QAF9-A",
+          "nama": "Tangki QAF9-A QA FUEL-009",
+          "metode": "LINEAR",
+          "tera_per_cm": 1,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 1000,
+        "sonding_awal_liter": 1000,
+        "sonding_akhir_cm": 10950,
+        "sonding_akhir_liter": 10950,
+        "penambahan_liter": 0,
+        "penambahan_keterangan": null,
+        "total_masuk": 9950,
+        "selisih_liter": -50,
+        "toleransi_persen": 0.3,
+        "catatan": "QA FUEL-009 B",
+        "status": "TERVERIFIKASI",
+        "alasan_tolak": null,
+        "createdby": 2439,
+        "submitted_by": 2439,
+        "submitted_at": "2026-12-07 23:17:14",
+        "verified_by": 2440,
+        "verified_at": "2026-12-07 23:17:15",
+        "rejected_by": null,
+        "rejected_at": null,
+        "created_at": "2026-12-07 23:17:14",
+        "updated_at": "2026-12-07 23:17:15",
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9950,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 20,
+        "susut_liter": 50,
+        "susut_pct": 0.5,
+        "bast_jumlah_aktual": 9980,
+        "bast_jumlah_order": 10000,
+        "selisih_pct": -0.5,
+        "transportir_nama": "PT Transportir Sepanjang Masa",
+        "createdby_nama": "QA E2E Staging",
+        "submitted_by_nama": "QA E2E Staging",
+        "verified_by_nama": "Pakde (Staging)",
+        "rejected_by_nama": null,
+        "jumlah_lampiran": 0
+      },
+      "po": {
+        "id": 104,
+        "nomor": "5142-260003",
+        "status": "DISETUJUI",
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "qty_liter": 100000,
+        "status_terima": "SEBAGIAN",
+        "terverifikasi": 39781.2,
+        "menunggu": 0,
+        "sisa": 60218.8,
+        "alasan_tutup": null,
+        "ditutup_by_nama": null,
+        "ditutup_at": null,
+        "kedatangan": [
+          {
+            "id": 94,
+            "nomor": "TR-2612-0004",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9970,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 95,
+            "nomor": "TR-2612-0005",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9950,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 96,
+            "nomor": "TR-2612-0006",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9911.2,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 97,
+            "nomor": "TR-2612-0007",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9950,
+            "qty_surat_jalan": 10000
+          }
+        ]
+      },
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-07 23:17:14",
+          "catatan": "TR-2612-0005"
+        },
+        {
+          "aksi": "DIAJUKAN",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-07 23:17:14",
+          "catatan": "TR-2612-0005"
+        },
+        {
+          "aksi": "DIVERIFIKASI",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 23:17:15",
+          "catatan": "Total masuk 9950 L"
+        }
+      ],
+      "permissions": {
+        "can_edit": false,
+        "can_submit": false,
+        "can_verify": false,
+        "can_reject": false,
+        "can_bast": true,
+        "can_attach": false
+      }
+    }
+  },
+  "GET /fuel-management/receipts/:id/bast.pdf?format=json&dasar=aktual (data BAST; PDF = tanpa format=json)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "bast": {
+        "nomor_bast": "BAST-5142-260003-03",
+        "pengiriman_ke": 3,
+        "dasar": "aktual",
+        "jumlah": 9941.2,
+        "toleransi_persen": 0.3,
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9811.2,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 58.8,
+        "susut_liter": 188.8,
+        "susut_pct": 1.89,
+        "bast_jumlah_aktual": 9941.2,
+        "bast_jumlah_order": 10000,
+        "harga_satuan": 22000,
+        "biaya_angkut": 0,
+        "total_per_liter": 22000,
+        "total_harga": 218706400,
+        "diterima_sd": 29831.2,
+        "tampil_sisa": true,
+        "sisa_liter": 70168.8,
+        "sisa_teks": null
+      },
+      "po_nomor": "5142-260003",
+      "po_qty": 100000,
+      "pemasok_nama": "PT. AKR Corporindo Tbk",
+      "nama_barang": "Solar Industri",
+      "tanggal_po": "2026-12-04",
+      "receipt": {
+        "nomor": "TR-2612-0006",
+        "tanggal_terima": "2026-12-07",
+        "no_plat": "DD 9009 QA",
+        "transportir_nama": "PT Transportir Sepanjang Masa",
+        "tank": {
+          "kode": "QAF9-A",
+          "nama": "Tangki QAF9-A QA FUEL-009",
+          "metode": "LINEAR",
+          "tera_per_cm": 1,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 1000,
+        "sonding_akhir_cm": 10811.2,
+        "sonding_awal_liter": 1000,
+        "sonding_akhir_liter": 10811.2,
+        "penambahan_liter": 100,
+        "total_masuk": 9911.2,
+        "qty_surat_jalan": 10000,
+        "toleransi_persen": 0.3,
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9811.2,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 58.8,
+        "susut_liter": 188.8,
+        "susut_pct": 1.89,
+        "bast_jumlah_aktual": 9941.2,
+        "bast_jumlah_order": 10000
+      },
+      "snapshot": {
+        "oat": 0,
+        "ppn": 2037.04,
+        "nomor": "5142-260003",
+        "pbbkb": 1388.89,
+        "pph22": 55.56,
+        "pph23": 0,
+        "total": 2200000000,
+        "catatan": "QA FUEL-009",
+        "ppn_jasa": 0,
+        "rounding": -0.01,
+        "top_hari": 0,
+        "qty_liter": 100000,
+        "address_id": 1,
+        "pemasok_id": 341,
+        "tanggal_po": "2026-12-04",
+        "harga_dasar": 18518.52,
+        "iuran_migas": 0,
+        "nama_barang": "Solar Industri",
+        "harga_diubah": 1,
+        "harga_satuan": 22000,
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "periode_akhir": "2026-12-15",
+        "periode_mulai": "2026-12-01",
+        "tanggal_kirim": "2026-12-05",
+        "alamat_snapshot": "PT MTK, Kolonodale",
+        "price_period_id": 1,
+        "profil_snapshot": {
+          "ppn_pct": 11,
+          "use_oat": 1,
+          "use_ppn": 1,
+          "pbbkb_pct": 7.5,
+          "pph22_pct": 0.3,
+          "pph23_pct": 2,
+          "use_pbbkb": 1,
+          "use_pph22": 1,
+          "use_pph23": 0,
+          "tempo_hari": 0,
+          "ppn_jasa_pct": 11,
+          "use_ppn_jasa": 0,
+          "use_rounding": 1,
+          "iuran_migas_pct": 0.25,
+          "use_iuran_migas": 0
+        },
+        "total_per_liter": 22000
+      },
+      "dibuat_oleh_nama": "QA E2E Staging",
+      "diverifikasi_oleh_nama": "Pakde (Staging)",
+      "diverifikasi_at": "2026-12-07 23:17:15"
+    }
+  },
+  "GET /fuel-management/receipts/:id/bast.pdf?format=json&dasar=order": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "bast": {
+        "nomor_bast": "BAST-5142-260003-03",
+        "pengiriman_ke": 3,
+        "dasar": "order",
+        "jumlah": 10000,
+        "toleransi_persen": 0.3,
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9811.2,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 58.8,
+        "susut_liter": 188.8,
+        "susut_pct": 1.89,
+        "bast_jumlah_aktual": 9941.2,
+        "bast_jumlah_order": 10000,
+        "harga_satuan": 22000,
+        "biaya_angkut": 0,
+        "total_per_liter": 22000,
+        "total_harga": 220000000,
+        "diterima_sd": 29831.2,
+        "tampil_sisa": true,
+        "sisa_liter": 70168.8,
+        "sisa_teks": null
+      },
+      "po_nomor": "5142-260003",
+      "po_qty": 100000,
+      "pemasok_nama": "PT. AKR Corporindo Tbk",
+      "nama_barang": "Solar Industri",
+      "tanggal_po": "2026-12-04",
+      "receipt": {
+        "nomor": "TR-2612-0006",
+        "tanggal_terima": "2026-12-07",
+        "no_plat": "DD 9009 QA",
+        "transportir_nama": "PT Transportir Sepanjang Masa",
+        "tank": {
+          "kode": "QAF9-A",
+          "nama": "Tangki QAF9-A QA FUEL-009",
+          "metode": "LINEAR",
+          "tera_per_cm": 1,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 1000,
+        "sonding_akhir_cm": 10811.2,
+        "sonding_awal_liter": 1000,
+        "sonding_akhir_liter": 10811.2,
+        "penambahan_liter": 100,
+        "total_masuk": 9911.2,
+        "qty_surat_jalan": 10000,
+        "toleransi_persen": 0.3,
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9811.2,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 58.8,
+        "susut_liter": 188.8,
+        "susut_pct": 1.89,
+        "bast_jumlah_aktual": 9941.2,
+        "bast_jumlah_order": 10000
+      },
+      "snapshot": {
+        "oat": 0,
+        "ppn": 2037.04,
+        "nomor": "5142-260003",
+        "pbbkb": 1388.89,
+        "pph22": 55.56,
+        "pph23": 0,
+        "total": 2200000000,
+        "catatan": "QA FUEL-009",
+        "ppn_jasa": 0,
+        "rounding": -0.01,
+        "top_hari": 0,
+        "qty_liter": 100000,
+        "address_id": 1,
+        "pemasok_id": 341,
+        "tanggal_po": "2026-12-04",
+        "harga_dasar": 18518.52,
+        "iuran_migas": 0,
+        "nama_barang": "Solar Industri",
+        "harga_diubah": 1,
+        "harga_satuan": 22000,
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "periode_akhir": "2026-12-15",
+        "periode_mulai": "2026-12-01",
+        "tanggal_kirim": "2026-12-05",
+        "alamat_snapshot": "PT MTK, Kolonodale",
+        "price_period_id": 1,
+        "profil_snapshot": {
+          "ppn_pct": 11,
+          "use_oat": 1,
+          "use_ppn": 1,
+          "pbbkb_pct": 7.5,
+          "pph22_pct": 0.3,
+          "pph23_pct": 2,
+          "use_pbbkb": 1,
+          "use_pph22": 1,
+          "use_pph23": 0,
+          "tempo_hari": 0,
+          "ppn_jasa_pct": 11,
+          "use_ppn_jasa": 0,
+          "use_rounding": 1,
+          "iuran_migas_pct": 0.25,
+          "use_iuran_migas": 0
+        },
+        "total_per_liter": 22000
+      },
+      "dibuat_oleh_nama": "QA E2E Staging",
+      "diverifikasi_oleh_nama": "Pakde (Staging)",
+      "diverifikasi_at": "2026-12-07 23:17:15"
+    }
+  },
+  "GET /fuel-management/receipts/:id (data nyata TR-2612-0002, TERVERIFIKASI data lama: kolom NULL dibaca 0.3)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "receipt": {
+        "id": 88,
+        "nomor": "TR-2612-0002",
+        "po_id": 101,
+        "tanggal_terima": "2026-12-07",
+        "transportir_id": 3,
+        "no_plat": "DD2222YY",
+        "qty_surat_jalan": 10000,
+        "t2_k1_cm": 127,
+        "t2_k2_cm": 127,
+        "tank_id": 2,
+        "tank_snapshot": {
+          "kode": "T02",
+          "nama": "Tangki T02",
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 57,
+        "sonding_awal_liter": 4993.2,
+        "sonding_akhir_cm": 171,
+        "sonding_akhir_liter": 14979.6,
+        "penambahan_liter": 0,
+        "penambahan_keterangan": null,
+        "total_masuk": 9986.4,
+        "selisih_liter": -13.6,
+        "toleransi_persen": 0.3,
+        "catatan": null,
+        "status": "TERVERIFIKASI",
+        "alasan_tolak": null,
+        "createdby": 2440,
+        "submitted_by": 2440,
+        "submitted_at": "2026-12-07 20:27:45",
+        "verified_by": 17,
+        "verified_at": "2026-12-07 21:31:28",
+        "rejected_by": null,
+        "rejected_at": null,
+        "created_at": "2026-12-07 20:27:45",
+        "updated_at": "2026-12-07 21:31:28",
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9986.4,
+        "tampil_toleransi": false,
+        "tambahan_diperlukan_liter": 0,
+        "susut_liter": 13.6,
+        "susut_pct": 0.14,
+        "bast_jumlah_aktual": 10000,
+        "bast_jumlah_order": 10000,
+        "selisih_pct": -0.14,
+        "transportir_nama": "PT Mitra Tangki Nusantara",
+        "createdby_nama": "Pakde (Staging)",
+        "submitted_by_nama": "Pakde (Staging)",
+        "verified_by_nama": "Eko Januarto",
+        "rejected_by_nama": null,
+        "jumlah_lampiran": 0
+      },
+      "po": {
+        "id": 101,
+        "nomor": "5142-260001",
+        "status": "DISETUJUI",
+        "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+        "qty_liter": 20000,
+        "status_terima": "SEBAGIAN",
+        "terverifikasi": 19972.8,
+        "menunggu": 0,
+        "sisa": 27.2,
+        "alasan_tutup": null,
+        "ditutup_by_nama": null,
+        "ditutup_at": null,
+        "kedatangan": [
+          {
+            "id": 87,
+            "nomor": "TR-2612-0001",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9986.4,
+            "qty_surat_jalan": 10000
+          },
+          {
+            "id": 88,
+            "nomor": "TR-2612-0002",
+            "tanggal_terima": "2026-12-07",
+            "status": "TERVERIFIKASI",
+            "total_masuk": 9986.4,
+            "qty_surat_jalan": 10000
+          }
+        ]
+      },
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 20:27:45",
+          "catatan": "TR-2612-0002"
+        },
+        {
+          "aksi": "DIAJUKAN",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 20:27:45",
+          "catatan": "TR-2612-0002"
+        },
+        {
+          "aksi": "DIVERIFIKASI",
+          "user_id": 17,
+          "user_nama": "Eko Januarto",
+          "waktu": "2026-12-07 21:31:28",
+          "catatan": "Total masuk 9986.4 L"
+        },
+        {
+          "aksi": "STOK_DILEWATI",
+          "user_id": 17,
+          "user_nama": "Eko Januarto",
+          "waktu": "2026-12-07 21:31:28",
+          "catatan": "Kartu stok tidak ditulis: TANGKI_BELUM_SALDO_AWAL"
+        },
+        {
+          "aksi": "BAST_UNDUH",
+          "user_id": 17,
+          "user_nama": "Eko Januarto",
+          "waktu": "2026-12-07 21:31:34",
+          "catatan": "BAST-5142-260001-02 dasar aktual"
+        },
+        {
+          "aksi": "BAST_UNDUH",
+          "user_id": 17,
+          "user_nama": "Eko Januarto",
+          "waktu": "2026-12-07 21:47:36",
+          "catatan": "BAST-5142-260001-02 dasar order"
+        }
+      ],
+      "permissions": {
+        "can_edit": false,
+        "can_submit": false,
+        "can_verify": false,
+        "can_reject": false,
+        "can_bast": true,
+        "can_attach": false
+      }
+    }
+  },
+  "GET /fuel-management/receipts/:id (data nyata TR-2612-0003, MENUNGGU; persen = setting aktif)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "receipt": {
+        "id": 89,
+        "nomor": "TR-2612-0003",
+        "po_id": 102,
+        "tanggal_terima": "2026-12-07",
+        "transportir_id": 3,
+        "no_plat": "B1234GG",
+        "qty_surat_jalan": 10000,
+        "t2_k1_cm": 172,
+        "t2_k2_cm": 172,
+        "tank_id": 2,
+        "tank_snapshot": {
+          "kode": "T02",
+          "nama": "Tangki T02",
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "kapasitas_liter": 20000
+        },
+        "sonding_awal_cm": 56,
+        "sonding_awal_liter": 4905.6,
+        "sonding_akhir_cm": 168,
+        "sonding_akhir_liter": 14716.8,
+        "penambahan_liter": 100,
+        "penambahan_keterangan": "SECUKUPNYA",
+        "total_masuk": 9911.2,
+        "selisih_liter": -88.8,
+        "toleransi_persen": 0.3,
+        "catatan": null,
+        "status": "MENUNGGU",
+        "alasan_tolak": null,
+        "createdby": 2440,
+        "submitted_by": 2440,
+        "submitted_at": "2026-12-07 21:46:28",
+        "verified_by": null,
+        "verified_at": null,
+        "rejected_by": null,
+        "rejected_at": null,
+        "created_at": "2026-12-07 21:46:28",
+        "updated_at": "2026-12-07 21:46:28",
+        "toleransi_liter": 30,
+        "hasil_sonding_liter": 9811.2,
+        "tampil_toleransi": true,
+        "tambahan_diperlukan_liter": 58.8,
+        "susut_liter": 188.8,
+        "susut_pct": 1.89,
+        "bast_jumlah_aktual": 9941.2,
+        "bast_jumlah_order": 10000,
+        "selisih_pct": -0.89,
+        "transportir_nama": "PT Mitra Tangki Nusantara",
+        "createdby_nama": "Pakde (Staging)",
+        "submitted_by_nama": "Pakde (Staging)",
+        "verified_by_nama": null,
+        "rejected_by_nama": null,
+        "jumlah_lampiran": 0
+      },
+      "po": {
+        "id": 102,
+        "nomor": "5142-260002",
+        "status": "DISETUJUI",
+        "pemasok_nama": "PT. Wisan Petro Energi",
+        "qty_liter": 20000,
+        "status_terima": "BELUM",
+        "terverifikasi": 0,
+        "menunggu": 9911.2,
+        "sisa": 20000,
+        "alasan_tutup": null,
+        "ditutup_by_nama": null,
+        "ditutup_at": null,
+        "kedatangan": [
+          {
+            "id": 89,
+            "nomor": "TR-2612-0003",
+            "tanggal_terima": "2026-12-07",
+            "status": "MENUNGGU",
+            "total_masuk": 9911.2,
+            "qty_surat_jalan": 10000
+          }
+        ]
+      },
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 21:46:28",
+          "catatan": "TR-2612-0003"
+        },
+        {
+          "aksi": "DIAJUKAN",
+          "user_id": 2440,
+          "user_nama": "Pakde (Staging)",
+          "waktu": "2026-12-07 21:46:28",
+          "catatan": "TR-2612-0003"
+        }
+      ],
+      "permissions": {
+        "can_edit": false,
+        "can_submit": false,
+        "can_verify": false,
+        "can_reject": true,
+        "can_bast": false,
+        "can_attach": false
+      }
+    }
+  }
+}

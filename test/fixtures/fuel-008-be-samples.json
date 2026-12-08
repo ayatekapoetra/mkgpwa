@@ -1,0 +1,2464 @@
+{
+  "_README": {
+    "status": "KONTRAK FUEL-008 T1 (bentuk respons). Nilai contoh; diganti respons ASLI port uji pada push akhir.",
+    "prinsip": [
+      "FE 6 tab Transaksi TIDAK mengirim param baru: BE menyaring ke cabang aktif user (GET/PUT /fuel-management/branches/my) pada SEMUA list/detail/create PO, Penerimaan, Solar Keluar, Transfer, Stok/Kartu stok, Sonding.",
+      "Param opsional branch_id (id) pada list/create transaksi: tetap divalidasi akses (403 rows.code=CABANG_TIDAK_DIIZINKAN).",
+      "Master > Tangki (GET /fuel-management/master/tanks): tanpa branch_id = cabang aktif; branch_id=all = semua cabang yang diizinkan user (untuk tabel Master Tangki + dialog Pindah cabang); branch_id=<id> = satu cabang.",
+      "Tangki TUJUAN Transfer: GET /fuel-management/transfers/tank-options (asal = cabang aktif; tujuan = semua tangki aktif + branch_nama + lintas_cabang).",
+      "User tanpa cabang diizinkan / belum memilih -> HTTP 409 rows.code=CABANG_BELUM_DIPILIH, pesan \"Pilih cabang di tab Cabang\" (atau \"Belum ada cabang yang diizinkan, hubungi admin\").",
+      "Cabang ditolak -> HTTP 403 rows.code=CABANG_TIDAK_DIIZINKAN (diagnostic.code juga diisi).",
+      "Alias rute: /fuel-management/branches/* = /fuel-management/master/branches/*; /fuel-management/tanks/:id/(move-branch|branch-history) = /fuel-management/master/tanks/:id/(...)",
+      "Izin: CRUD cabang, user cabang, pindah cabang = izin Master Fuel (read/insert/update). GET/PUT /branches/my dan GET /branches/:id/summary = login + salah satu izin baca submenu Fuel; summary juga wajib cabang diizinkan. developer/administrator/superadmin = semua cabang."
+    ],
+    "definisi_ringkasan": {
+      "hari_operasional": "sama dengan Laporan (jam < 07:00 = hari sebelumnya); MTD = tgl 1 bulan berjalan s/d hari operasional hari ini",
+      "po_mtd": "PO cabang, tanggal_po dalam MTD, status MENUNGGU/DISETUJUI (sama dengan kartu ringkasan tab PO): jumlah, volume (L), nilai (Rp), menunggu",
+      "po_menunggu_mtd": "rincian po_mtd: PO status MENUNGGU saja pada cabang & rentang MTD yang sama: jumlah, volume (L), nilai (Rp). po_mtd TIDAK berubah (tetap MENUNGGU+DISETUJUI); po_menunggu_mtd.jumlah = po_mtd.menunggu",
+      "menunggu_verifikasi_liter": "total_masuk Penerimaan status MENUNGGU (cabang = cabang tangki pada tanggal terima)",
+      "solar_keluar_mtd": "jumlah Solar Keluar aktif MTD per pekerjaan (4 kunci) + total; cabang = cabang tangki pada hari operasional",
+      "stok_hari_ini": "saldo log_saldo_fuel tangki aktif cabang saat ini; sonding_kemarin = status sonding tutup hari operasional kemarin"
+    }
+  },
+  "GET /fuel-management/branches?page=1&perPage=25": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 1,
+          "kode": "KLD",
+          "nama": "Kolonodale — MTK",
+          "awalan_po": "5142",
+          "address_id": 1,
+          "alamat_nama": "PT MTK, Kolonodale, Kabupaten Morowali Utara",
+          "alamat": "PT MTK, Kolonodale",
+          "aktif": 1,
+          "awalan_terkunci": true,
+          "jumlah_tangki": 7,
+          "jumlah_user": 16,
+          "jumlah_po": 30,
+          "created_at": "2026-12-06T13:57:43.000Z",
+          "updated_at": "2026-12-06T13:57:43.000Z"
+        }
+      ],
+      "page": 1,
+      "perPage": 25,
+      "total": 1,
+      "lastPage": 1
+    }
+  },
+  "POST /fuel-management/branches {kode,nama,awalan_po,address_id}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 13,
+      "kode": "QAF8",
+      "nama": "QA FUEL-008 Makassar",
+      "awalan_po": "9208",
+      "address_id": 1,
+      "alamat_nama": "PT MTK, Kolonodale, Kabupaten Morowali Utara",
+      "alamat": "PT MTK, Kolonodale",
+      "aktif": 1,
+      "awalan_terkunci": false,
+      "jumlah_tangki": 0,
+      "jumlah_user": 0,
+      "jumlah_po": 0,
+      "created_at": "2026-12-06T15:23:30.000Z",
+      "updated_at": "2026-12-06T15:23:30.000Z"
+    }
+  },
+  "POST /fuel-management/branches (awalan ganda 409)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Awalan PO 5142 sudah dipakai cabang KLD",
+      "errors": {
+        "awalan_po": "Awalan sudah dipakai"
+      }
+    },
+    "rows": null
+  },
+  "PUT /fuel-management/branches/:id (awalan terkunci 409)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Awalan PO tidak bisa diubah: sudah dipakai PO",
+      "errors": {
+        "awalan_po": "Terkunci setelah dipakai PO"
+      }
+    },
+    "rows": null
+  },
+  "DELETE /fuel-management/branches/:id (sudah dipakai 409)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Cabang KLD sudah dipakai (PO/tangki/riwayat); nonaktifkan saja",
+      "errors": {}
+    },
+    "rows": null
+  },
+  "PATCH /fuel-management/branches/:id/status {aktif}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 14,
+      "kode": "QAF8X",
+      "nama": "QA FUEL-008 hapus",
+      "awalan_po": "9298",
+      "address_id": null,
+      "alamat_nama": null,
+      "alamat": null,
+      "aktif": 0,
+      "awalan_terkunci": false,
+      "jumlah_tangki": 0,
+      "jumlah_user": 0,
+      "jumlah_po": 0,
+      "created_at": "2026-12-06T15:23:30.000Z",
+      "updated_at": "2026-12-06T15:23:30.000Z"
+    }
+  },
+  "DELETE /fuel-management/branches/:id": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 14,
+      "deleted": true
+    }
+  },
+  "GET /fuel-management/branches/:id/users": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch_id": 13,
+      "total_diizinkan": 20,
+      "users": [
+        {
+          "user_id": 2,
+          "username": "admin",
+          "nama": "kenzie",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 19,
+          "username": "adrian",
+          "nama": "Adrian",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 18,
+          "username": "ago",
+          "nama": "agustam",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 630,
+          "username": "agussahabuddin",
+          "nama": "Agus Sahabuddin",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 190,
+          "username": "andul123",
+          "nama": "Andi Asharullah",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1,
+          "username": "dev",
+          "nama": "Ayat Ekapoetra",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1288,
+          "username": "dianpradiptasarimotui",
+          "nama": "Dian Pradipta Sari",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1824,
+          "username": "eafja7442",
+          "nama": "Dwi Wahyu Sanjaya",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 17,
+          "username": "eko",
+          "nama": "Eko Januarto",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1037,
+          "username": "hasbun",
+          "nama": "Muh. Hasbun",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1552,
+          "username": "isnan",
+          "nama": "Muhammad Isnan Fuady",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 3,
+          "username": "kaivan",
+          "nama": "Hermes Agent",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 3,
+          "username": "kaivan",
+          "nama": "kaivan",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1457,
+          "username": "lfghz9323",
+          "nama": "Noor fadillah",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 512,
+          "username": "lisa478",
+          "nama": "Lisa Aprilia Syafitri",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1484,
+          "username": "mrrobot",
+          "nama": "Muh Adrey Fatawallah Amiruddin",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1305,
+          "username": "muis021",
+          "nama": "Muiz Muharram",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 2440,
+          "username": "pakde",
+          "nama": "Pakde (Staging)",
+          "usertype": "user",
+          "diizinkan": false,
+          "semua_cabang": false
+        },
+        {
+          "user_id": 2439,
+          "username": "qa_e2e_stg",
+          "nama": "QA E2E Staging",
+          "usertype": "user",
+          "diizinkan": false,
+          "semua_cabang": false
+        },
+        {
+          "user_id": 1397,
+          "username": "sovienovita",
+          "nama": "Sovie Novita",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 196,
+          "username": "syamsul02",
+          "nama": "Syamsul",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 804,
+          "username": "yuyun99",
+          "nama": "Yuyun Fahri Annisa H. Usman",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/branches/my": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch_id": 1,
+      "cabang": {
+        "id": 1,
+        "kode": "KLD",
+        "nama": "Kolonodale — MTK",
+        "awalan_po": "5142",
+        "address_id": 1,
+        "alamat": "PT MTK, Kolonodale"
+      },
+      "semua_cabang": false,
+      "belum_dipilih": false,
+      "pesan": null,
+      "diizinkan": [
+        {
+          "id": 1,
+          "kode": "KLD",
+          "nama": "Kolonodale — MTK",
+          "awalan_po": "5142",
+          "aktif": 1
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/branches/my {branch_id:9} (403)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Cabang tidak diizinkan untuk Anda",
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "errors": {}
+    },
+    "rows": {
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "branch_id": 13
+    }
+  },
+  "GET /fuel-management/purchase-orders?branch_id=9 (403)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Cabang tidak diizinkan untuk Anda",
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "errors": {}
+    },
+    "rows": {
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "branch_id": 13
+    }
+  },
+  "GET /fuel-management/branches/:id/summary (403)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Cabang tidak diizinkan untuk Anda",
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "errors": {}
+    },
+    "rows": {
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "branch_id": 13
+    }
+  },
+  "PUT /fuel-management/branches/:id/users {user_ids:[2439,2440]}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch_id": 13,
+      "total_diizinkan": 22,
+      "users": [
+        {
+          "user_id": 2,
+          "username": "admin",
+          "nama": "kenzie",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 19,
+          "username": "adrian",
+          "nama": "Adrian",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 18,
+          "username": "ago",
+          "nama": "agustam",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 630,
+          "username": "agussahabuddin",
+          "nama": "Agus Sahabuddin",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 190,
+          "username": "andul123",
+          "nama": "Andi Asharullah",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1,
+          "username": "dev",
+          "nama": "Ayat Ekapoetra",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1288,
+          "username": "dianpradiptasarimotui",
+          "nama": "Dian Pradipta Sari",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1824,
+          "username": "eafja7442",
+          "nama": "Dwi Wahyu Sanjaya",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 17,
+          "username": "eko",
+          "nama": "Eko Januarto",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1037,
+          "username": "hasbun",
+          "nama": "Muh. Hasbun",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1552,
+          "username": "isnan",
+          "nama": "Muhammad Isnan Fuady",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 3,
+          "username": "kaivan",
+          "nama": "Hermes Agent",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 3,
+          "username": "kaivan",
+          "nama": "kaivan",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1457,
+          "username": "lfghz9323",
+          "nama": "Noor fadillah",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 512,
+          "username": "lisa478",
+          "nama": "Lisa Aprilia Syafitri",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1484,
+          "username": "mrrobot",
+          "nama": "Muh Adrey Fatawallah Amiruddin",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 1305,
+          "username": "muis021",
+          "nama": "Muiz Muharram",
+          "usertype": "developer",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 2440,
+          "username": "pakde",
+          "nama": "Pakde (Staging)",
+          "usertype": "user",
+          "diizinkan": true,
+          "semua_cabang": false
+        },
+        {
+          "user_id": 2439,
+          "username": "qa_e2e_stg",
+          "nama": "QA E2E Staging",
+          "usertype": "user",
+          "diizinkan": true,
+          "semua_cabang": false
+        },
+        {
+          "user_id": 1397,
+          "username": "sovienovita",
+          "nama": "Sovie Novita",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 196,
+          "username": "syamsul02",
+          "nama": "Syamsul",
+          "usertype": "administrator",
+          "diizinkan": true,
+          "semua_cabang": true
+        },
+        {
+          "user_id": 804,
+          "username": "yuyun99",
+          "nama": "Yuyun Fahri Annisa H. Usman",
+          "usertype": "admin",
+          "diizinkan": true,
+          "semua_cabang": true
+        }
+      ]
+    }
+  },
+  "PUT /fuel-management/branches/my {branch_id:2}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch_id": 13,
+      "cabang": {
+        "id": 13,
+        "kode": "QAF8",
+        "nama": "QA FUEL-008 Makassar (ubah)",
+        "awalan_po": "9208",
+        "address_id": 1,
+        "alamat": "PT MTK, Kolonodale"
+      },
+      "semua_cabang": false,
+      "belum_dipilih": false,
+      "pesan": null,
+      "diizinkan": [
+        {
+          "id": 1,
+          "kode": "KLD",
+          "nama": "Kolonodale — MTK",
+          "awalan_po": "5142",
+          "aktif": 1
+        },
+        {
+          "id": 13,
+          "kode": "QAF8",
+          "nama": "QA FUEL-008 Makassar (ubah)",
+          "awalan_po": "9208",
+          "aktif": 1
+        }
+      ]
+    }
+  },
+  "POST /fuel-management/master/tanks {..., branch_id (opsional; default cabang aktif)}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "id": 25,
+      "kode": "QAF8-A",
+      "nama": "Tangki QAF8-A QA FUEL-008",
+      "kapasitas_liter": 20000,
+      "metode": "LINEAR",
+      "tera_per_cm": 87.6,
+      "aktif": 1,
+      "createdby": 2,
+      "updatedby": 2,
+      "created_at": "2026-12-06T15:23:31.000Z",
+      "updated_at": "2026-12-06T15:23:31.000Z",
+      "branch_id": 13,
+      "branch_kode": "QAF8",
+      "branch_nama": "QA FUEL-008 Makassar (ubah)",
+      "jumlah_titik": 0,
+      "calibrations": []
+    }
+  },
+  "GET /fuel-management/master/tanks?branch_id=all (Master > Tangki; +branch_id/branch_nama)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 3,
+          "kode": "FT01",
+          "nama": "Fuel Truck FT01",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "aktif": 1,
+          "created_at": "2026-12-04T03:00:23.000Z",
+          "updated_at": "2026-12-06T08:47:45.000Z",
+          "branch_id": 1,
+          "jumlah_titik": 11,
+          "branch_kode": "KLD",
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": false
+        },
+        {
+          "id": 4,
+          "kode": "FT02",
+          "nama": "Fuel Truck FT02",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "aktif": 1,
+          "created_at": "2026-12-04T03:00:23.000Z",
+          "updated_at": "2026-12-06T08:47:56.000Z",
+          "branch_id": 1,
+          "jumlah_titik": 11,
+          "branch_kode": "KLD",
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": false
+        },
+        {
+          "id": 25,
+          "kode": "QAF8-A",
+          "nama": "Tangki QAF8-A QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "aktif": 1,
+          "created_at": "2026-12-06T15:23:31.000Z",
+          "updated_at": "2026-12-06T15:23:31.000Z",
+          "branch_id": 13,
+          "jumlah_titik": 0,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "lintas_cabang": false
+        },
+        {
+          "id": 26,
+          "kode": "QAF8-B",
+          "nama": "Tangki QAF8-B QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "aktif": 1,
+          "created_at": "2026-12-06T15:23:31.000Z",
+          "updated_at": "2026-12-06T15:23:31.000Z",
+          "branch_id": 1,
+          "jumlah_titik": 0,
+          "branch_kode": "KLD",
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": false
+        }
+      ],
+      "total": 9,
+      "page": 1,
+      "perPage": 100,
+      "lastPage": 1
+    }
+  },
+  "GET /fuel-management/master/tanks (tanpa param = cabang aktif; dipakai form)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 25,
+          "kode": "QAF8-A",
+          "nama": "Tangki QAF8-A QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "aktif": 1,
+          "created_at": "2026-12-06T15:23:31.000Z",
+          "updated_at": "2026-12-06T15:23:31.000Z",
+          "branch_id": 13,
+          "jumlah_titik": 0,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "lintas_cabang": false
+        }
+      ],
+      "total": 1,
+      "page": 1,
+      "perPage": 100,
+      "lastPage": 1
+    }
+  },
+  "POST /fuel-management/purchase-orders (+ branch_id opsional; address_id default = alamat default cabang)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "po": {
+        "id": 92,
+        "nomor": null,
+        "tanggal_po": "2026-12-04",
+        "pemasok_id": 341,
+        "nama_barang": "Solar Industri",
+        "qty_liter": 10000,
+        "tanggal_kirim": "2026-12-05",
+        "address_id": 1,
+        "alamat_snapshot": "PT MTK, Kolonodale",
+        "price_period_id": 1,
+        "periode_mulai": "2026-12-01",
+        "periode_akhir": "2026-12-15",
+        "harga_dasar": 18518.52,
+        "oat": 0,
+        "harga_diubah": 1,
+        "profil_snapshot": {
+          "ppn_pct": 11,
+          "use_oat": 1,
+          "use_ppn": 1,
+          "pbbkb_pct": 7.5,
+          "pph22_pct": 0.3,
+          "pph23_pct": 2,
+          "use_pbbkb": 1,
+          "use_pph22": 1,
+          "use_pph23": 0,
+          "tempo_hari": 0,
+          "ppn_jasa_pct": 11,
+          "use_ppn_jasa": 0,
+          "use_rounding": 1,
+          "iuran_migas_pct": 0.25,
+          "use_iuran_migas": 0
+        },
+        "ppn": 2037.04,
+        "pbbkb": 1388.89,
+        "pph22": 55.56,
+        "ppn_jasa": 0,
+        "pph23": 0,
+        "iuran_migas": 0,
+        "rounding": -0.01,
+        "harga_satuan": 22000,
+        "total_per_liter": 22000,
+        "total": 220000000,
+        "top_hari": 0,
+        "catatan": "QA FUEL-008",
+        "branch_id": 13,
+        "status": "DRAFT",
+        "revisi_ke": 0,
+        "approved_rev": null,
+        "createdby": 2439,
+        "submitted_by": null,
+        "submitted_at": null,
+        "approved_by": null,
+        "approved_at": null,
+        "rejected_by": null,
+        "rejected_at": null,
+        "alasan_tolak": null,
+        "created_at": "2026-12-06 23:23:31",
+        "updated_at": "2026-12-06 23:23:31",
+        "branch_kode": "QAF8",
+        "branch_nama": "QA FUEL-008 Makassar (ubah)",
+        "pemasok_kode": "SP329",
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "createdby_nama": "QA E2E Staging",
+        "submitted_by_nama": null,
+        "approved_by_nama": null,
+        "rejected_by_nama": null
+      },
+      "approved_version": null,
+      "revisions": [],
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06 23:23:31",
+          "catatan": "Draft dibuat"
+        }
+      ],
+      "permissions": {
+        "can_edit": true,
+        "can_submit": true,
+        "can_approve": false,
+        "can_reject": false,
+        "can_revise": false,
+        "can_pdf": false,
+        "reason_if_disabled": null
+      },
+      "penerimaan": {
+        "status_terima": "BELUM",
+        "qty_liter": 10000,
+        "terverifikasi": 0,
+        "menunggu": 0,
+        "sisa": 10000,
+        "alasan_tutup": null,
+        "ditutup_at": null,
+        "kedatangan": []
+      }
+    }
+  },
+  "POST /fuel-management/purchase-orders/:id/submit (nomor per awalan cabang; 5142 lanjut urutan lama)": {
+    "status": 200,
+    "j": {
+      "diagnostic": {
+        "ver": 1,
+        "error": false
+      },
+      "rows": {
+        "po": {
+          "id": 92,
+          "nomor": "9208-260001",
+          "tanggal_po": "2026-12-04",
+          "pemasok_id": 341,
+          "nama_barang": "Solar Industri",
+          "qty_liter": 10000,
+          "tanggal_kirim": "2026-12-05",
+          "address_id": 1,
+          "alamat_snapshot": "PT MTK, Kolonodale",
+          "price_period_id": 1,
+          "periode_mulai": "2026-12-01",
+          "periode_akhir": "2026-12-15",
+          "harga_dasar": 18518.52,
+          "oat": 0,
+          "harga_diubah": 1,
+          "profil_snapshot": {
+            "ppn_pct": 11,
+            "use_oat": 1,
+            "use_ppn": 1,
+            "pbbkb_pct": 7.5,
+            "pph22_pct": 0.3,
+            "pph23_pct": 2,
+            "use_pbbkb": 1,
+            "use_pph22": 1,
+            "use_pph23": 0,
+            "tempo_hari": 0,
+            "ppn_jasa_pct": 11,
+            "use_ppn_jasa": 0,
+            "use_rounding": 1,
+            "iuran_migas_pct": 0.25,
+            "use_iuran_migas": 0
+          },
+          "ppn": 2037.04,
+          "pbbkb": 1388.89,
+          "pph22": 55.56,
+          "ppn_jasa": 0,
+          "pph23": 0,
+          "iuran_migas": 0,
+          "rounding": -0.01,
+          "harga_satuan": 22000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "top_hari": 0,
+          "catatan": "QA FUEL-008",
+          "branch_id": 13,
+          "status": "MENUNGGU",
+          "revisi_ke": 0,
+          "approved_rev": null,
+          "createdby": 2439,
+          "submitted_by": 2439,
+          "submitted_at": "2026-12-06 23:23:31",
+          "approved_by": null,
+          "approved_at": null,
+          "rejected_by": null,
+          "rejected_at": null,
+          "alasan_tolak": null,
+          "created_at": "2026-12-06 23:23:31",
+          "updated_at": "2026-12-06 23:23:31",
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "pemasok_kode": "SP329",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "createdby_nama": "QA E2E Staging",
+          "submitted_by_nama": "QA E2E Staging",
+          "approved_by_nama": null,
+          "rejected_by_nama": null
+        },
+        "approved_version": null,
+        "revisions": [
+          {
+            "id": 114,
+            "po_id": 92,
+            "revisi_ke": 0,
+            "snapshot": {
+              "oat": 0,
+              "ppn": 2037.04,
+              "nomor": "9208-260001",
+              "pbbkb": 1388.89,
+              "pph22": 55.56,
+              "pph23": 0,
+              "total": 220000000,
+              "catatan": "QA FUEL-008",
+              "ppn_jasa": 0,
+              "rounding": -0.01,
+              "top_hari": 0,
+              "qty_liter": 10000,
+              "address_id": 1,
+              "pemasok_id": 341,
+              "tanggal_po": "2026-12-04",
+              "harga_dasar": 18518.52,
+              "iuran_migas": 0,
+              "nama_barang": "Solar Industri",
+              "harga_diubah": 1,
+              "harga_satuan": 22000,
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "periode_akhir": "2026-12-15",
+              "periode_mulai": "2026-12-01",
+              "tanggal_kirim": "2026-12-05",
+              "alamat_snapshot": "PT MTK, Kolonodale",
+              "price_period_id": 1,
+              "profil_snapshot": {
+                "ppn_pct": 11,
+                "use_oat": 1,
+                "use_ppn": 1,
+                "pbbkb_pct": 7.5,
+                "pph22_pct": 0.3,
+                "pph23_pct": 2,
+                "use_pbbkb": 1,
+                "use_pph22": 1,
+                "use_pph23": 0,
+                "tempo_hari": 0,
+                "ppn_jasa_pct": 11,
+                "use_ppn_jasa": 0,
+                "use_rounding": 1,
+                "iuran_migas_pct": 0.25,
+                "use_iuran_migas": 0
+              },
+              "total_per_liter": 22000
+            },
+            "alasan_revisi": null,
+            "status": "MENUNGGU",
+            "dibuat_oleh": 2439,
+            "dibuat_at": "2026-12-06 23:23:31",
+            "disetujui_oleh": null,
+            "disetujui_at": null,
+            "ditolak_oleh": null,
+            "ditolak_at": null,
+            "alasan_tolak": null,
+            "dibuat_oleh_nama": "QA E2E Staging",
+            "disetujui_oleh_nama": null,
+            "ditolak_oleh_nama": null
+          }
+        ],
+        "events": [
+          {
+            "aksi": "DIBUAT",
+            "user_id": 2439,
+            "user_nama": "QA E2E Staging",
+            "waktu": "2026-12-06 23:23:31",
+            "catatan": "Draft dibuat"
+          },
+          {
+            "aksi": "DIAJUKAN",
+            "user_id": 2439,
+            "user_nama": "QA E2E Staging",
+            "waktu": "2026-12-06 23:23:31",
+            "catatan": "Nomor 9208-260001"
+          }
+        ],
+        "permissions": {
+          "can_edit": false,
+          "can_submit": false,
+          "can_approve": false,
+          "can_reject": true,
+          "can_revise": false,
+          "can_pdf": false,
+          "reason_if_disabled": "Anda yang membuat/mengajukan PO ini. PO harus disetujui oleh orang lain."
+        },
+        "penerimaan": {
+          "status_terima": "BELUM",
+          "qty_liter": 10000,
+          "terverifikasi": 0,
+          "menunggu": 0,
+          "sisa": 10000,
+          "alasan_tutup": null,
+          "ditutup_at": null,
+          "kedatangan": []
+        }
+      }
+    },
+    "rows": {
+      "po": {
+        "id": 92,
+        "nomor": "9208-260001",
+        "tanggal_po": "2026-12-04",
+        "pemasok_id": 341,
+        "nama_barang": "Solar Industri",
+        "qty_liter": 10000,
+        "tanggal_kirim": "2026-12-05",
+        "address_id": 1,
+        "alamat_snapshot": "PT MTK, Kolonodale",
+        "price_period_id": 1,
+        "periode_mulai": "2026-12-01",
+        "periode_akhir": "2026-12-15",
+        "harga_dasar": 18518.52,
+        "oat": 0,
+        "harga_diubah": 1,
+        "profil_snapshot": {
+          "ppn_pct": 11,
+          "use_oat": 1,
+          "use_ppn": 1,
+          "pbbkb_pct": 7.5,
+          "pph22_pct": 0.3,
+          "pph23_pct": 2,
+          "use_pbbkb": 1,
+          "use_pph22": 1,
+          "use_pph23": 0,
+          "tempo_hari": 0,
+          "ppn_jasa_pct": 11,
+          "use_ppn_jasa": 0,
+          "use_rounding": 1,
+          "iuran_migas_pct": 0.25,
+          "use_iuran_migas": 0
+        },
+        "ppn": 2037.04,
+        "pbbkb": 1388.89,
+        "pph22": 55.56,
+        "ppn_jasa": 0,
+        "pph23": 0,
+        "iuran_migas": 0,
+        "rounding": -0.01,
+        "harga_satuan": 22000,
+        "total_per_liter": 22000,
+        "total": 220000000,
+        "top_hari": 0,
+        "catatan": "QA FUEL-008",
+        "branch_id": 13,
+        "status": "MENUNGGU",
+        "revisi_ke": 0,
+        "approved_rev": null,
+        "createdby": 2439,
+        "submitted_by": 2439,
+        "submitted_at": "2026-12-06 23:23:31",
+        "approved_by": null,
+        "approved_at": null,
+        "rejected_by": null,
+        "rejected_at": null,
+        "alasan_tolak": null,
+        "created_at": "2026-12-06 23:23:31",
+        "updated_at": "2026-12-06 23:23:31",
+        "branch_kode": "QAF8",
+        "branch_nama": "QA FUEL-008 Makassar (ubah)",
+        "pemasok_kode": "SP329",
+        "pemasok_nama": "PT. AKR Corporindo Tbk",
+        "createdby_nama": "QA E2E Staging",
+        "submitted_by_nama": "QA E2E Staging",
+        "approved_by_nama": null,
+        "rejected_by_nama": null
+      },
+      "approved_version": null,
+      "revisions": [
+        {
+          "id": 114,
+          "po_id": 92,
+          "revisi_ke": 0,
+          "snapshot": {
+            "oat": 0,
+            "ppn": 2037.04,
+            "nomor": "9208-260001",
+            "pbbkb": 1388.89,
+            "pph22": 55.56,
+            "pph23": 0,
+            "total": 220000000,
+            "catatan": "QA FUEL-008",
+            "ppn_jasa": 0,
+            "rounding": -0.01,
+            "top_hari": 0,
+            "qty_liter": 10000,
+            "address_id": 1,
+            "pemasok_id": 341,
+            "tanggal_po": "2026-12-04",
+            "harga_dasar": 18518.52,
+            "iuran_migas": 0,
+            "nama_barang": "Solar Industri",
+            "harga_diubah": 1,
+            "harga_satuan": 22000,
+            "pemasok_nama": "PT. AKR Corporindo Tbk",
+            "periode_akhir": "2026-12-15",
+            "periode_mulai": "2026-12-01",
+            "tanggal_kirim": "2026-12-05",
+            "alamat_snapshot": "PT MTK, Kolonodale",
+            "price_period_id": 1,
+            "profil_snapshot": {
+              "ppn_pct": 11,
+              "use_oat": 1,
+              "use_ppn": 1,
+              "pbbkb_pct": 7.5,
+              "pph22_pct": 0.3,
+              "pph23_pct": 2,
+              "use_pbbkb": 1,
+              "use_pph22": 1,
+              "use_pph23": 0,
+              "tempo_hari": 0,
+              "ppn_jasa_pct": 11,
+              "use_ppn_jasa": 0,
+              "use_rounding": 1,
+              "iuran_migas_pct": 0.25,
+              "use_iuran_migas": 0
+            },
+            "total_per_liter": 22000
+          },
+          "alasan_revisi": null,
+          "status": "MENUNGGU",
+          "dibuat_oleh": 2439,
+          "dibuat_at": "2026-12-06 23:23:31",
+          "disetujui_oleh": null,
+          "disetujui_at": null,
+          "ditolak_oleh": null,
+          "ditolak_at": null,
+          "alasan_tolak": null,
+          "dibuat_oleh_nama": "QA E2E Staging",
+          "disetujui_oleh_nama": null,
+          "ditolak_oleh_nama": null
+        }
+      ],
+      "events": [
+        {
+          "aksi": "DIBUAT",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06 23:23:31",
+          "catatan": "Draft dibuat"
+        },
+        {
+          "aksi": "DIAJUKAN",
+          "user_id": 2439,
+          "user_nama": "QA E2E Staging",
+          "waktu": "2026-12-06 23:23:31",
+          "catatan": "Nomor 9208-260001"
+        }
+      ],
+      "permissions": {
+        "can_edit": false,
+        "can_submit": false,
+        "can_approve": false,
+        "can_reject": true,
+        "can_revise": false,
+        "can_pdf": false,
+        "reason_if_disabled": "Anda yang membuat/mengajukan PO ini. PO harus disetujui oleh orang lain."
+      },
+      "penerimaan": {
+        "status_terima": "BELUM",
+        "qty_liter": 10000,
+        "terverifikasi": 0,
+        "menunggu": 0,
+        "sisa": 10000,
+        "alasan_tutup": null,
+        "ditutup_at": null,
+        "kedatangan": []
+      }
+    }
+  },
+  "GET /fuel-management/purchase-orders (baris + branch_*)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 97,
+          "nomor": "9208-260003",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "MENUNGGU",
+          "revisi_ke": 0,
+          "approved_rev": null,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": false
+        },
+        {
+          "id": 96,
+          "nomor": "9208-260004",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "MENUNGGU",
+          "revisi_ke": 0,
+          "approved_rev": null,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": false
+        },
+        {
+          "id": 95,
+          "nomor": "9208-260006",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "MENUNGGU",
+          "revisi_ke": 0,
+          "approved_rev": null,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": false
+        },
+        {
+          "id": 94,
+          "nomor": "9208-260005",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "MENUNGGU",
+          "revisi_ke": 0,
+          "approved_rev": null,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": false
+        },
+        {
+          "id": 93,
+          "nomor": "9208-260002",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "DISETUJUI",
+          "revisi_ke": 0,
+          "approved_rev": 0,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": true
+        },
+        {
+          "id": 92,
+          "nomor": "9208-260001",
+          "tanggal_po": "2026-12-04",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "pemasok_id": 341,
+          "qty_liter": 10000,
+          "total_per_liter": 22000,
+          "total": 220000000,
+          "status": "DISETUJUI",
+          "revisi_ke": 0,
+          "approved_rev": 0,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "can_pdf": true
+        }
+      ],
+      "page": 1,
+      "perPage": 100,
+      "total": 6,
+      "lastPage": 1,
+      "summary": {
+        "bulan": "2026-12",
+        "jumlah_po": 6,
+        "volume": 60000,
+        "nilai": 1320000000,
+        "menunggu": 4
+      }
+    }
+  },
+  "POST /fuel-management/receipts (tangki bukan cabang terpilih 422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tangki harus milik cabang terpilih (QAF8)",
+      "errors": {
+        "tank_id": "Tangki bukan milik cabang terpilih"
+      }
+    },
+    "rows": null
+  },
+  "GET /fuel-management/receipts (+ cabang_id/cabang_kode per baris, tersaring cabang aktif)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 85,
+          "nomor": "TR-2612-0078",
+          "tanggal_terima": "2026-12-06",
+          "po_id": 92,
+          "po_nomor": "9208-260001",
+          "pemasok_nama": "PT. AKR Corporindo Tbk",
+          "transportir_nama": "PT Transportir Sepanjang Masa",
+          "no_plat": "DD 8008 QA",
+          "tank_kode": "QAF8-A",
+          "po_qty_liter": 10000,
+          "qty_surat_jalan": 5000,
+          "total_masuk": 5001.96,
+          "selisih_liter": 1.96,
+          "status": "MENUNGGU",
+          "cabang_id": 13,
+          "cabang_kode": "QAF8",
+          "sisa_berjalan": 4998.04
+        }
+      ],
+      "page": 1,
+      "perPage": 20,
+      "total": 1,
+      "lastPage": 1
+    }
+  },
+  "GET /fuel-management/dispensing (+ cabang_id/cabang_kode per baris)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 238,
+          "nomor": "SK-2612-0066",
+          "tanggal": "2026-12-06",
+          "jam": "10:00",
+          "unit": {
+            "id": 1,
+            "kode": "PC 06",
+            "nama": "Excavator",
+            "kategori": "HE"
+          },
+          "tank": {
+            "id": 25,
+            "kode": "QAF8-A",
+            "nama": "Tangki QAF8-A QA FUEL-008"
+          },
+          "equipment_id": 1,
+          "tank_id": 25,
+          "hm_km": 910500,
+          "hm_sebelumnya": 900563,
+          "selisih_hm": 9937,
+          "uom": "HM",
+          "jumlah": 50,
+          "pekerjaan": "Barging",
+          "catatan": "QA FUEL-008",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-06T15:23:32.000Z",
+          "updated_at": "2026-12-06T15:23:32.000Z",
+          "deleted_at": null,
+          "cabang_id": 13,
+          "cabang_kode": "QAF8"
+        },
+        {
+          "id": 237,
+          "nomor": "SK-2612-0065",
+          "tanggal": "2026-12-06",
+          "jam": "10:00",
+          "unit": {
+            "id": 1,
+            "kode": "PC 06",
+            "nama": "Excavator",
+            "kategori": "HE"
+          },
+          "tank": {
+            "id": 25,
+            "kode": "QAF8-A",
+            "nama": "Tangki QAF8-A QA FUEL-008"
+          },
+          "equipment_id": 1,
+          "tank_id": 25,
+          "hm_km": 900563,
+          "hm_sebelumnya": 3010,
+          "selisih_hm": 897553,
+          "uom": "HM",
+          "jumlah": 100,
+          "pekerjaan": "Mining",
+          "catatan": "QA FUEL-008",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-06T15:23:32.000Z",
+          "updated_at": "2026-12-06T15:23:32.000Z",
+          "deleted_at": null,
+          "cabang_id": 13,
+          "cabang_kode": "QAF8"
+        }
+      ],
+      "total": 2,
+      "total_liter": 150,
+      "page": 1,
+      "per_page": 100
+    }
+  },
+  "POST /fuel-management/master/tanks/:id/move-branch (tanggal < hari operasional 422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tanggal efektif tidak boleh sebelum hari operasional berjalan (2026-12-06)",
+      "errors": {
+        "tanggal_efektif": "Minimal 2026-12-06"
+      }
+    },
+    "rows": null
+  },
+  "POST /fuel-management/master/tanks/:id/move-branch (alasan kosong 422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Alasan wajib diisi",
+      "errors": {
+        "alasan": "Wajib"
+      }
+    },
+    "rows": null
+  },
+  "POST /fuel-management/master/tanks/:id/move-branch {branch_id,tanggal_efektif,alasan}": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "tank": {
+        "id": 26,
+        "kode": "QAF8-B",
+        "nama": "Tangki QAF8-B QA FUEL-008",
+        "kapasitas_liter": 20000,
+        "metode": "LINEAR",
+        "tera_per_cm": 87.6,
+        "aktif": 1,
+        "createdby": 2,
+        "updatedby": 2,
+        "created_at": "2026-12-06T15:23:31.000Z",
+        "updated_at": "2026-12-06T15:23:31.000Z",
+        "branch_id": 1,
+        "branch_kode": "KLD",
+        "branch_nama": "Kolonodale — MTK",
+        "jumlah_titik": 0,
+        "calibrations": []
+      },
+      "riwayat_baru": {
+        "id": 26,
+        "branch_id": 13,
+        "branch_kode": "QAF8",
+        "branch_nama": "QA FUEL-008 Makassar (ubah)",
+        "mulai": "2026-12-08",
+        "selesai": null,
+        "alasan": "QA FUEL-008 pindah site",
+        "dibuat_oleh": 2439,
+        "dibuat_oleh_nama": "QA E2E Staging",
+        "created_at": "2026-12-06 23:23:32",
+        "berlaku_sekarang": false
+      },
+      "berlaku_mulai": "2026-12-08",
+      "efektif_sekarang": false,
+      "cabang_sekarang": {
+        "id": 1,
+        "kode": "KLD",
+        "nama": "Kolonodale — MTK"
+      }
+    }
+  },
+  "GET /fuel-management/master/tanks/:id/branch-history": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "tank": {
+        "id": 26,
+        "kode": "QAF8-B",
+        "nama": "Tangki QAF8-B QA FUEL-008"
+      },
+      "cabang_sekarang": {
+        "id": 1,
+        "kode": "KLD",
+        "nama": "Kolonodale — MTK"
+      },
+      "riwayat": [
+        {
+          "id": 26,
+          "branch_id": 13,
+          "branch_kode": "QAF8",
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "mulai": "2026-12-08",
+          "selesai": null,
+          "alasan": "QA FUEL-008 pindah site",
+          "dibuat_oleh": 2439,
+          "dibuat_oleh_nama": "QA E2E Staging",
+          "created_at": "2026-12-06 23:23:32",
+          "berlaku_sekarang": false
+        },
+        {
+          "id": 25,
+          "branch_id": 1,
+          "branch_kode": "KLD",
+          "branch_nama": "Kolonodale — MTK",
+          "mulai": "2026-12-06",
+          "selesai": "2026-12-07",
+          "alasan": "Tangki baru",
+          "dibuat_oleh": 2,
+          "dibuat_oleh_nama": "kenzie",
+          "created_at": "2026-12-06 23:23:31",
+          "berlaku_sekarang": true
+        }
+      ]
+    }
+  },
+  "GET /fuel-management/reports/purchases?branch_id=1 (filters.branch_id; kosong = semua cabang diizinkan)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "report": "purchases",
+      "judul": "Laporan Pembelian (PO) Solar",
+      "dibuat_wita": "2026-12-06 23:23",
+      "periode": {
+        "dari": "2026-12-01",
+        "sampai": "2026-12-06",
+        "hari": 6,
+        "hari_ini": "2026-12-06"
+      },
+      "filters": {
+        "branch_id": 1,
+        "branch_nama": "Kolonodale — MTK",
+        "pemasok_id": null,
+        "status": "DISETUJUI",
+        "jenis": null
+      },
+      "cards": [
+        {
+          "key": "jumlah_po",
+          "label": "Jumlah PO",
+          "type": "int"
+        },
+        {
+          "key": "volume_liter",
+          "label": "Volume (L)",
+          "type": "num"
+        },
+        {
+          "key": "nilai_rp",
+          "label": "Nilai (Rp)",
+          "type": "rp"
+        }
+      ],
+      "summary": {
+        "hari_ini": {
+          "dari": "2026-12-06",
+          "sampai": "2026-12-06",
+          "jumlah_po": 0,
+          "volume_liter": 0,
+          "nilai_rp": 0
+        },
+        "mtd": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        },
+        "ytd": {
+          "dari": "2026-01-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        },
+        "rentang": {
+          "dari": "2026-12-01",
+          "sampai": "2026-12-06",
+          "jumlah_po": 11,
+          "volume_liter": 188000,
+          "nilai_rp": 4136000000
+        }
+      },
+      "tables": {
+        "per_supplier": {
+          "title": "Pembelian per supplier",
+          "columns": [
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "jumlah_po",
+              "label": "Jumlah PO",
+              "type": "int"
+            },
+            {
+              "key": "po_cash",
+              "label": "PO Cash",
+              "type": "int"
+            },
+            {
+              "key": "po_kredit",
+              "label": "PO Kredit",
+              "type": "int"
+            },
+            {
+              "key": "volume_liter",
+              "label": "Volume (L)",
+              "type": "num"
+            },
+            {
+              "key": "nilai_rp",
+              "label": "Nilai (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "nilai_cash",
+              "label": "Nilai Cash (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "nilai_kredit",
+              "label": "Nilai Kredit (Rp)",
+              "type": "rp"
+            }
+          ],
+          "rows": [
+            {
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jumlah_po": 8,
+              "po_cash": 8,
+              "po_kredit": 0,
+              "volume_liter": 153000,
+              "nilai_rp": 3366000000,
+              "nilai_cash": 3366000000,
+              "nilai_kredit": 0
+            },
+            {
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "jumlah_po": 3,
+              "po_cash": 0,
+              "po_kredit": 3,
+              "volume_liter": 35000,
+              "nilai_rp": 770000000,
+              "nilai_cash": 0,
+              "nilai_kredit": 770000000
+            }
+          ],
+          "total": {
+            "pemasok_nama": "Total",
+            "jumlah_po": 11,
+            "po_cash": 8,
+            "po_kredit": 3,
+            "volume_liter": 188000,
+            "nilai_rp": 4136000000,
+            "nilai_cash": 3366000000,
+            "nilai_kredit": 770000000
+          }
+        },
+        "daftar_po": {
+          "title": "Daftar Purchase Order",
+          "columns": [
+            {
+              "key": "nomor",
+              "label": "Nomor PO",
+              "type": "text"
+            },
+            {
+              "key": "tanggal_po",
+              "label": "Tanggal",
+              "type": "date"
+            },
+            {
+              "key": "pemasok_nama",
+              "label": "Supplier",
+              "type": "text"
+            },
+            {
+              "key": "jatuh_tempo",
+              "label": "Jatuh tempo",
+              "type": "text"
+            },
+            {
+              "key": "qty_liter",
+              "label": "Qty (L)",
+              "type": "num"
+            },
+            {
+              "key": "harga_per_liter",
+              "label": "Harga/L (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "total",
+              "label": "Total (Rp)",
+              "type": "rp"
+            },
+            {
+              "key": "status",
+              "label": "Persetujuan",
+              "type": "text"
+            },
+            {
+              "key": "status_terima",
+              "label": "Status terima",
+              "type": "text"
+            }
+          ],
+          "rows": [
+            {
+              "po_id": 10,
+              "nomor": "5142-260185",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "jatuh_tempo": "13 hari lagi",
+              "jatuh_tempo_tanggal": "2026-12-19",
+              "jatuh_tempo_sisa_hari": 13,
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 10000,
+              "harga_per_liter": 22000,
+              "total": 220000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 14,
+              "nomor": "5142-260186",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 10000,
+              "harga_per_liter": 22000,
+              "total": 220000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 15,
+              "nomor": "5142-260187",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 13000,
+              "harga_per_liter": 22000,
+              "total": 286000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "po_id": 31,
+              "nomor": "5142-260194",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "jatuh_tempo": "13 hari lagi",
+              "jatuh_tempo_tanggal": "2026-12-19",
+              "jatuh_tempo_sisa_hari": 13,
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 5000,
+              "harga_per_liter": 22000,
+              "total": 110000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 32,
+              "nomor": "5142-260195",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "po_id": 33,
+              "nomor": "5142-260196",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 35,
+              "nomor": "5142-260198",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "PENUH"
+            },
+            {
+              "po_id": 36,
+              "nomor": "5142-260199",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 30000,
+              "harga_per_liter": 22000,
+              "total": 660000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 37,
+              "nomor": "5142-260200",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 38,
+              "nomor": "5142-260201",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. AKR Corporindo Tbk",
+              "jatuh_tempo": "Cash",
+              "jatuh_tempo_tanggal": null,
+              "jatuh_tempo_sisa_hari": null,
+              "top_hari": 0,
+              "jenis": "Cash",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            },
+            {
+              "po_id": 39,
+              "nomor": "5142-260202",
+              "tanggal_po": "2026-12-05",
+              "pemasok_nama": "PT. Bunkerindo Jaya Makmur",
+              "jatuh_tempo": "13 hari lagi",
+              "jatuh_tempo_tanggal": "2026-12-19",
+              "jatuh_tempo_sisa_hari": 13,
+              "top_hari": 14,
+              "jenis": "Kredit",
+              "qty_liter": 20000,
+              "harga_per_liter": 22000,
+              "total": 440000000,
+              "status": "DISETUJUI",
+              "status_terima": "DITUTUP"
+            }
+          ],
+          "total": {
+            "nomor": "Total",
+            "qty_liter": 188000,
+            "total": 4136000000
+          }
+        }
+      }
+    }
+  },
+  "GET /fuel-management/reports/access (+ cabang)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "can_read": true,
+      "reports": [
+        "purchases",
+        "receipts",
+        "dispensing",
+        "stock-mutation",
+        "partners",
+        "efficiency",
+        "pit-usage",
+        "soundings"
+      ],
+      "cabang": {
+        "semua_cabang": false,
+        "diizinkan": [
+          {
+            "id": 1,
+            "kode": "KLD",
+            "nama": "Kolonodale — MTK",
+            "awalan_po": "5142",
+            "aktif": 1
+          },
+          {
+            "id": 13,
+            "kode": "QAF8",
+            "nama": "QA FUEL-008 Makassar (ubah)",
+            "awalan_po": "9208",
+            "aktif": 1
+          }
+        ]
+      }
+    }
+  },
+  "GET /fuel-management/reports/purchases?branch_id=9 (403)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Cabang tidak diizinkan untuk Anda",
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "errors": {}
+    },
+    "rows": {
+      "code": "CABANG_TIDAK_DIIZINKAN",
+      "branch_id": 1013
+    }
+  },
+  "GET /fuel-management/transfers/tank-options": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "cabang_aktif": {
+        "id": 13,
+        "kode": "QAF8",
+        "nama": "QA FUEL-008 Makassar (ubah)"
+      },
+      "asal": [
+        {
+          "id": 25,
+          "kode": "QAF8-A",
+          "nama": "Tangki QAF8-A QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "branch_id": 13,
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "lintas_cabang": false
+        }
+      ],
+      "tujuan": [
+        {
+          "id": 3,
+          "kode": "FT01",
+          "nama": "Fuel Truck FT01",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 4,
+          "kode": "FT02",
+          "nama": "Fuel Truck FT02",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 5,
+          "kode": "FT03",
+          "nama": "Fuel Truck FT03",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 6,
+          "kode": "FT04",
+          "nama": "Fuel Truck FT04",
+          "kapasitas_liter": 5000,
+          "metode": "TABEL",
+          "tera_per_cm": null,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 25,
+          "kode": "QAF8-A",
+          "nama": "Tangki QAF8-A QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "branch_id": 13,
+          "branch_nama": "QA FUEL-008 Makassar (ubah)",
+          "lintas_cabang": false
+        },
+        {
+          "id": 26,
+          "kode": "QAF8-B",
+          "nama": "Tangki QAF8-B QA FUEL-008",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 1,
+          "kode": "T01",
+          "nama": "Tangki T01",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 2,
+          "kode": "T02",
+          "nama": "Tangki T02",
+          "kapasitas_liter": 20000,
+          "metode": "LINEAR",
+          "tera_per_cm": 87.6,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        },
+        {
+          "id": 7,
+          "kode": "TDN01",
+          "nama": "Tandon 01",
+          "kapasitas_liter": 5000,
+          "metode": "LINEAR",
+          "tera_per_cm": 48.8,
+          "branch_id": 1,
+          "branch_nama": "Kolonodale — MTK",
+          "lintas_cabang": true
+        }
+      ]
+    }
+  },
+  "POST /fuel-management/transfers (tangki asal bukan cabang aktif 422)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Tangki asal harus milik cabang terpilih (QAF8)",
+      "errors": {
+        "tank_dari_id": "Tangki asal bukan milik cabang terpilih"
+      }
+    },
+    "rows": null
+  },
+  "GET /fuel-management/transfers (lintas cabang tampil di kedua cabang)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "data": [
+        {
+          "id": 241,
+          "nomor": "TRF-2612-0036",
+          "jenis": "ANTAR_TANGKI",
+          "tanggal": "2026-12-06",
+          "jam": "09:00",
+          "jumlah": 200,
+          "tank_dari": {
+            "id": 25,
+            "kode": "QAF8-A"
+          },
+          "tank_ke": {
+            "id": 26,
+            "kode": "QAF8-B"
+          },
+          "mitra": null,
+          "tank_dari_id": 25,
+          "tank_ke_id": 26,
+          "mitra_id": null,
+          "catatan": "QA FUEL-008",
+          "aktif": "Y",
+          "dibuat_oleh": 2439,
+          "diubah_oleh": null,
+          "alasan_ubah": null,
+          "created_at": "2026-12-06T15:23:33.000Z",
+          "updated_at": "2026-12-06T15:23:33.000Z",
+          "deleted_at": null,
+          "cabang_dari_id": "13",
+          "cabang_dari_kode": "QAF8",
+          "cabang_ke_id": "1",
+          "cabang_ke_kode": "KLD",
+          "lintas_cabang": true
+        }
+      ],
+      "total": 1,
+      "total_liter": 200,
+      "page": 1,
+      "per_page": 100
+    }
+  },
+  "GET /fuel-management/stock (+ branch_id/branch_kode, tersaring cabang aktif)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": [
+      {
+        "tank_id": 25,
+        "kode": "QAF8-A",
+        "nama": "Tangki QAF8-A QA FUEL-008",
+        "kapasitas_liter": 20000,
+        "saldo": 8155.96,
+        "branch_id": 13,
+        "branch_kode": "QAF8",
+        "persen": 40.8,
+        "saldo_awal": 3504,
+        "tgl_saldo_awal": "2026-12-01",
+        "total_masuk": 8505.96,
+        "total_keluar": 350,
+        "tgl_terakhir": "2026-12-06",
+        "ada_saldo_awal": true
+      }
+    ]
+  },
+  "GET /fuel-management/branches/:id/summary": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch": {
+        "id": 13,
+        "kode": "QAF8",
+        "nama": "QA FUEL-008 Makassar (ubah)",
+        "awalan_po": "9208"
+      },
+      "hari_operasional": "2026-12-06",
+      "mtd": {
+        "dari": "2026-12-01",
+        "sampai": "2026-12-06"
+      },
+      "tangki": 1,
+      "po_mtd": {
+        "jumlah": 6,
+        "volume": 60000,
+        "nilai": 1320000000,
+        "menunggu": 4
+      },
+      "po_menunggu_mtd": {
+        "jumlah": 4,
+        "volume": 40000,
+        "nilai": 880000000
+      },
+      "menunggu_verifikasi_liter": 0,
+      "solar_keluar_mtd": {
+        "Mining": 100,
+        "Barging": 50,
+        "Eksplorasi": 0,
+        "Operation": 0,
+        "total": 150
+      },
+      "stok_hari_ini": {
+        "total": 8155.96,
+        "per_tangki": [
+          {
+            "tank_id": 25,
+            "kode": "QAF8-A",
+            "nama": "Tangki QAF8-A QA FUEL-008",
+            "kapasitas_liter": 20000,
+            "saldo": 8155.96,
+            "persen": 40.8,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 1752,
+              "selisih": -1752,
+              "ada": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "GET /fuel-management/branches/:id/summary (KLD)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch": {
+        "id": 1,
+        "kode": "KLD",
+        "nama": "Kolonodale — MTK",
+        "awalan_po": "5142"
+      },
+      "hari_operasional": "2026-12-06",
+      "mtd": {
+        "dari": "2026-12-01",
+        "sampai": "2026-12-06"
+      },
+      "tangki": 8,
+      "po_mtd": {
+        "jumlah": 20,
+        "volume": 279000,
+        "nilai": 6188000000,
+        "menunggu": 9
+      },
+      "po_menunggu_mtd": {
+        "jumlah": 9,
+        "volume": 91000,
+        "nilai": 2052000000
+      },
+      "menunggu_verifikasi_liter": 9986.4,
+      "solar_keluar_mtd": {
+        "Mining": 2872.5,
+        "Barging": 530.25,
+        "Eksplorasi": 8,
+        "Operation": 100,
+        "total": 3510.75
+      },
+      "stok_hari_ini": {
+        "total": 27980.01,
+        "per_tangki": [
+          {
+            "tank_id": 3,
+            "kode": "FT01",
+            "nama": "Fuel Truck FT01",
+            "kapasitas_liter": 5000,
+            "saldo": 2171.25,
+            "persen": 43.4,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 1700,
+              "selisih": -469.25,
+              "ada": true
+            }
+          },
+          {
+            "tank_id": 4,
+            "kode": "FT02",
+            "nama": "Fuel Truck FT02",
+            "kapasitas_liter": 5000,
+            "saldo": 297,
+            "persen": 5.9,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 1700,
+              "selisih": 1401,
+              "ada": true
+            }
+          },
+          {
+            "tank_id": 5,
+            "kode": "FT03",
+            "nama": "Fuel Truck FT03",
+            "kapasitas_liter": 5000,
+            "saldo": 3593,
+            "persen": 71.9,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 3500,
+              "selisih": -98,
+              "ada": true
+            }
+          },
+          {
+            "tank_id": 6,
+            "kode": "FT04",
+            "nama": "Fuel Truck FT04",
+            "kapasitas_liter": 5000,
+            "saldo": 0,
+            "persen": 0,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": null,
+              "liter_sonding": null,
+              "selisih": null,
+              "ada": false
+            }
+          },
+          {
+            "tank_id": 26,
+            "kode": "QAF8-B",
+            "nama": "Tangki QAF8-B QA FUEL-008",
+            "kapasitas_liter": 20000,
+            "saldo": 3601,
+            "persen": 18,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": null,
+              "liter_sonding": null,
+              "selisih": null,
+              "ada": false
+            }
+          },
+          {
+            "tank_id": 1,
+            "kode": "T01",
+            "nama": "Tangki T01",
+            "kapasitas_liter": 20000,
+            "saldo": 9035.76,
+            "persen": 45.2,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 9723.6,
+              "selisih": 689.84,
+              "ada": true
+            }
+          },
+          {
+            "tank_id": 2,
+            "kode": "T02",
+            "nama": "Tangki T02",
+            "kapasitas_liter": 20000,
+            "saldo": 9814,
+            "persen": 49.1,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 5256,
+              "selisih": -4556,
+              "ada": true
+            }
+          },
+          {
+            "tank_id": 7,
+            "kode": "TDN01",
+            "nama": "Tandon 01",
+            "kapasitas_liter": 5000,
+            "saldo": -532,
+            "persen": -10.6,
+            "sonding_kemarin": {
+              "date_ops": "2026-12-05",
+              "status": "SELISIH",
+              "liter_sonding": 976,
+              "selisih": 1501,
+              "ada": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "GET /fuel-management/branches/my (belum ada cabang diizinkan)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": false
+    },
+    "rows": {
+      "branch_id": null,
+      "cabang": null,
+      "semua_cabang": false,
+      "belum_dipilih": true,
+      "pesan": "Belum ada cabang yang diizinkan, hubungi admin",
+      "diizinkan": []
+    }
+  },
+  "GET /fuel-management/receipts (user belum pilih cabang, 409)": {
+    "diagnostic": {
+      "ver": 1,
+      "error": true,
+      "message": "Pilih cabang di tab Cabang — belum ada cabang yang diizinkan, hubungi admin",
+      "code": "CABANG_BELUM_DIPILIH",
+      "errors": {}
+    },
+    "rows": {
+      "code": "CABANG_BELUM_DIPILIH"
+    }
+  }
+}

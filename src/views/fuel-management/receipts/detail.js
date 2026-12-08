@@ -56,7 +56,8 @@ import {
   receiptActions,
   receiptStatusChip,
   selisihColor,
-  sortEvents
+  sortEvents,
+  toleransiRows
 } from './utils';
 
 const FAB_SAFE_PX = 80;
@@ -95,6 +96,7 @@ export default function ReceiptDetail() {
 
   const detail = useMemo(() => normalizeReceiptDetail(receiptRaw), [receiptRaw]);
   const r = detail?.receipt;
+  const tol = toleransiRows(r);
   const acts = receiptActions(r, detail?.permissions, receiptAccess);
   const chip = r ? receiptStatusChip(r.status) : null;
   const events = sortEvents(detail?.events || []);
@@ -250,6 +252,12 @@ export default function ReceiptDetail() {
                 <Row label="Selisih vs surat jalan" color={selisihColor(r.selisih_liter, r.selisih_pct)}>
                   {formatSelisih(r.selisih_liter, r.selisih_pct)}
                 </Row>
+                {tol && <Row label={tol.toleransiLabel}>{tol.toleransi}</Row>}
+                {tol && (
+                  <Row label="Tambahan diperlukan" color="warning.main">
+                    {tol.tambahan}
+                  </Row>
+                )}
                 {r.catatan && <Row label="Catatan">{r.catatan}</Row>}
                 <Row label="Dibuat oleh">
                   {r.createdby_nama || '-'} · {formatDateTime(r.created_at)}

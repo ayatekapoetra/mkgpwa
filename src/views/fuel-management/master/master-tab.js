@@ -26,7 +26,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import { Edit2, SearchNormal1, ToggleOff, ToggleOn } from 'iconsax-react';
+import { Clock, Edit2, SearchNormal1, ToggleOff, ToggleOn } from 'iconsax-react';
 
 import Paginate from 'components/Paginate';
 import useDebouncedValue from 'hooks/useDebouncedValue';
@@ -38,6 +38,7 @@ import TransportirDialog from './transportir-dialog';
 import TankDialog from './tank-dialog';
 import FuelRateDialog from './fuel-rate-dialog';
 import TankCalibrationPanel from './tank-calibration-panel';
+import { BranchHistoryDialog, MoveBranchDialog } from './tank-branch-dialogs'; // FUEL-008
 import PricePeriodDialog from './price-period-dialog';
 import DeliveryAddressDialog from './address-dialog';
 import TransferPartnerDialog from './partner-dialog';
@@ -133,13 +134,8 @@ const COLUMNS = {
     { id: 'kode', label: 'Kode', render: (r) => <b>{txt(r.kode)}</b>, minWidth: 80 },
     { id: 'kapasitas', label: 'Kapasitas (L)', align: 'right', render: (r) => formatNumber(r.kapasitas_liter, 2), minWidth: 120 },
     { id: 'metode', label: 'Metode', render: (r) => (r.metode === 'TABEL' ? 'Tabel' : 'Linear'), minWidth: 80 },
-    {
-      id: 'tera',
-      label: 'Tera/cm',
-      align: 'right',
-      render: (r) => (r.metode === 'TABEL' ? `${formatNumber(r.jumlah_titik ?? r.calibration_count ?? 0, 0)} titik` : formatNumber(r.tera_per_cm, 4)),
-      minWidth: 100
-    }
+    // FUEL-008: kolom Tera/cm diganti Cabang (tera/cm tetap bisa dilihat di dialog Edit & panel kalibrasi)
+    { id: 'cabang', label: 'Cabang', render: (r) => txt(r.branch_nama), minWidth: 100 }
   ],
   'fuel-rate': [
     { id: 'model', label: 'Model', render: (r) => <b>{txt(r.model)}</b>, minWidth: 150 },
@@ -212,6 +208,8 @@ export default function MasterTab({ tab, access }) {
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [moveOpen, setMoveOpen] = useState(false); // FUEL-008
+  const [historyTank, setHistoryTank] = useState(null); // FUEL-008
 
   useEffect(() => setPage(1), [debounced, status]);
 
@@ -314,6 +312,20 @@ export default function MasterTab({ tab, access }) {
                   <Chip size="small" color={isAktif(row) ? 'success' : 'default'} label={isAktif(row) ? 'Aktif' : 'Nonaktif'} variant="light" />
                 </TableCell>
                 <TableCell align="right" sx={stickyCell({ whiteSpace: 'nowrap', width: 96 })}>
+                  {tab === 'tangki' && (
+                    <Tooltip title="Riwayat cabang">
+                      <IconButton
+                        size="small"
+                        aria-label={`Riwayat cabang ${NAME_OF[tab](row)}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setHistoryTank(row);
+                        }}
+                      >
+                        <Clock size={18} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {canUpdate && (
                     <>
                       <Tooltip title="Edit">
@@ -355,7 +367,7 @@ export default function MasterTab({ tab, access }) {
       </Box>
       {tab === 'tangki' && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          Klik baris untuk lihat kalibrasi · Edit / Nonaktifkan lewat ikon aksi di kolom kanan
+          Klik baris untuk lihat kalibrasi · Edit / Nonaktifkan lewat ikon aksi di kolom kanan · ikon jam = Riwayat cabang
         </Typography>
       )}
     </>
@@ -387,6 +399,11 @@ export default function MasterTab({ tab, access }) {
           ))}
         </TextField>
         <Box sx={{ flexGrow: 1 }} />
+        {tab === 'tangki' && canUpdate && (
+          <Button variant="outlined" onClick={() => setMoveOpen(true)} sx={{ whiteSpace: 'nowrap' }}>
+            Pindah cabang
+          </Button>
+        )}
         {canInsert && (
           <Button variant="contained" onClick={() => setDialog({ open: true, id: null })} sx={{ whiteSpace: 'nowrap' }}>
             {meta.addLabel}
@@ -414,6 +431,19 @@ export default function MasterTab({ tab, access }) {
       ) : (
         table
       )}
+
+      {moveOpen && (
+        <MoveBranchDialog
+          tanks={list.rows}
+          initialTankId={selected}
+          onClose={() => setMoveOpen(false)}
+          onSaved={() => {
+            setMoveOpen(false);
+            refresh();
+          }}
+        />
+      )}
+      {historyTank && <BranchHistoryDialog tank={historyTank} onClose={() => setHistoryTank(null)} />}
 
       {dialog.open && <FormComp open id={dialog.id} onClose={() => setDialog({ open: false, id: null })} onSaved={onSaved} />}
 
