@@ -50,6 +50,8 @@ import {
   fetchWallets,
   postOrderPayment,
   removeOrderPayment,
+  checkOrderPaymentRollback,
+  ROLLBACK_JOURNAL_ACTIVE,
   deleteOrderPaymentItem,
   fetchPrintDefinition,
   useOrderPaymentAccess,
@@ -66,6 +68,7 @@ import AddItemDialog from './AddItemDialog';
 import { paymentProofStorageKey, applyPaymentAttachmentChange } from './payment-proofs';
 import { canRescheduleDueDate } from "./rescheduleDueDateHelpers";
 import RescheduleDueDateModal from "./RescheduleDueDateModal";
+import RollbackJournalBlockedDialog from "./RollbackJournalBlockedDialog";
 
 const money = (v) =>
   new Intl.NumberFormat("id-ID", {
@@ -419,6 +422,9 @@ export default function OrderPaymentDetailPage() {
   const [posting, setPosting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [rollbackOpen, setRollbackOpen] = useState(false);
+  const [rollbackChecking, setRollbackChecking] = useState(false);
+  const [rollbackCheck, setRollbackCheck] = useState(null);
+  const [journalBlock, setJournalBlock] = useState(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [removeItemTarget, setRemoveItemTarget] = useState(null);
@@ -428,7 +434,7 @@ export default function OrderPaymentDetailPage() {
   const [automaticPrint, setAutomaticPrint] = useState(false);
   const automaticPrintId = useRef(null);
   const mutationLock = useRef(false);
-  const busy = posting || removing || attachmentBusy;
+  const busy = posting || removing || attachmentBusy || rollbackChecking;
   const validTrxDate = moment(trxDate, "YYYY-MM-DD", true).isValid();
 
   const canReschedule = canRescheduleDueDate(permissions);
@@ -812,6 +818,27 @@ export default function OrderPaymentDetailPage() {
     }
   };
 
+  // Rollback hanya boleh bila jurnal faktur/pembayaran di mkgkeu sudah di-reverse; BE tetap memvalidasi ulang.
+  const handleRollbackClick = async () => {
+    if (rollbackChecking) return;
+    setRollbackChecking(true);
+    try {
+      const result = await checkOrderPaymentRollback(id);
+      if (result && result.allowed === false) {
+        setJournalBlock(result);
+        return;
+      }
+      setRollbackCheck(result);
+      setRollbackOpen(true);
+    } catch {
+      // Pemeriksaan gagal (mis. jaringan/BE lama): lanjutkan ke konfirmasi; DELETE tetap ditolak 409 bila jurnal aktif.
+      setRollbackCheck(null);
+      setRollbackOpen(true);
+    } finally {
+      setRollbackChecking(false);
+    }
+  };
+
   const handleRollback = async () => {
     if (mutationLock.current) return;
     mutationLock.current = true;
@@ -830,6 +857,11 @@ export default function OrderPaymentDetailPage() {
       });
       router.push("/orders-payments");
     } catch (err) {
+      if (err?.code === ROLLBACK_JOURNAL_ACTIVE) {
+        setRollbackOpen(false);
+        setJournalBlock(err.details || { blockers: [] });
+        return;
+      }
       openNotification({
         open: true,
         title: "Gagal rollback",
@@ -886,6 +918,8 @@ export default function OrderPaymentDetailPage() {
     .join(" · ") || row.penerima || "—";
   const canPost = permissions.can_post && pending;
   const canRemove = permissions.can_delete && pending;
+  const reversedJournals = (rollbackCheck?.journals || []).filter((j) => j.reversed);
+  const deactivatedCount = (rollbackCheck?.cleared_invoice_ids || []).length;
   const canAddItem = (permissions.can_update || permissions.can_create) && pending;
   const canRemoveItem = (permissions.can_update || permissions.can_delete) && pending;
 
@@ -1296,9 +1330,10 @@ export default function OrderPaymentDetailPage() {
                variant="outlined"
                color="error"
                 disabled={busy}
-                onClick={() => setRollbackOpen(true)}
+                onClick={handleRollbackClick}
+                startIcon={rollbackChecking ? <CircularProgress size={14} color="inherit" /> : null}
                >
-                 {removing ? "Rollback..." : "Rollback Pembayaran"}
+                 {removing ? "Rollback..." : rollbackChecking ? "Memeriksa jurnal…" : "Rollback Pembayaran"}
                </Button>
              ) : null}
            </Stack>
@@ -1353,7 +1388,7 @@ export default function OrderPaymentDetailPage() {
                  </ListItemIcon>
                  <ListItemText
                    primary="Data pembayaran dan alokasi faktur akan dihapus."
-                   secondary="Faktur yang sudah tercatat di akuntansi tetap disimpan dan dipakai lagi saat PO diajukan ulang."
+                   secondary="Faktur yang jurnalnya sudah di-reverse di akuntansi dinonaktifkan; faktur yang jurnalnya belum terbentuk tetap disimpan dan dipakai lagi saat PO diajukan ulang."
                  />
                </ListItem>
                <ListItem disableGutters>
@@ -1363,6 +1398,15 @@ export default function OrderPaymentDetailPage() {
                  <ListItemText primary="PO dikembalikan ke status verify dan PD ke approval." />
                </ListItem>
              </List>
+             {reversedJournals.length ? (
+               <Alert severity="info" sx={{ mt: 1.5, borderRadius: 2 }}>
+                 Jurnal di akuntansi sudah di-reverse untuk:{" "}
+                 {reversedJournals.map((j) => `${j.document_code}${j.keu_journal_no ? ` (${j.keu_journal_no})` : ""}`).join(", ")}.
+                 {deactivatedCount
+                   ? ` ${deactivatedCount} faktur akan dinonaktifkan agar pengajuan ulang membentuk faktur dan jurnal baru.`
+                   : ""}
+               </Alert>
+             ) : null}
            </DialogContent>
            <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
              <Button
@@ -1383,6 +1427,13 @@ export default function OrderPaymentDetailPage() {
              </Button>
            </DialogActions>
           </Dialog>
+
+          <RollbackJournalBlockedDialog
+            open={Boolean(journalBlock)}
+            onClose={() => setJournalBlock(null)}
+            paymentCode={row.kdbayar || `Pembayaran #${id}`}
+            info={journalBlock}
+          />
 
           <AddItemDialog
             open={addItemOpen}
