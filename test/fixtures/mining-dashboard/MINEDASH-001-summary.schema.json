@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MINEDASH-001 proposed success contract, PRD v1",
+  "description": "Design artifact only. Not evidence of a deployed API. Review access and penyewa Fuel policy with PM.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["diagnostic", "rows"],
+  "properties": {
+    "diagnostic": {"type":"object","additionalProperties":false,"required":["ver","error"],"properties":{"ver":{"const":1},"error":{"const":false}}},
+    "rows": {
+      "type":"object", "additionalProperties":false,
+      "required":["contract_version","as_of","generated_at","timezone","period","filters","production","fuel","inventory"],
+      "properties": {
+        "contract_version":{"const":1},
+        "as_of":{"$ref":"#/$defs/date"},
+        "generated_at":{"type":"string","format":"date-time"},
+        "timezone":{"const":"Asia/Makassar"},
+        "period":{"type":"object","additionalProperties":false,"required":["from","to","days_elapsed","days_in_month"],"properties":{"from":{"$ref":"#/$defs/date"},"to":{"$ref":"#/$defs/date"},"days_elapsed":{"type":"integer","minimum":1,"maximum":31},"days_in_month":{"type":"integer","minimum":28,"maximum":31}}},
+        "filters":{"type":"object","additionalProperties":false,"required":["area","penyewa","fuel_scope"],"properties":{
+          "area":{"type":["string","null"]},"penyewa":{"type":["integer","null"],"minimum":1},
+          "fuel_scope":{"type":"object","additionalProperties":false,"required":["mode","branch_ids","area_mapping_applied","fuel_penyewa_applied","warnings"],"properties":{
+            "mode":{"enum":["ALL_ALLOWED_BRANCHES","MAPPED_ALLOWED_BRANCHES"]},"branch_ids":{"type":"array","uniqueItems":true,"items":{"type":"integer","minimum":1}},"area_mapping_applied":{"type":"boolean"},"fuel_penyewa_applied":{"const":false},"warnings":{"type":"array","items":{"type":"string"}}
+          }}
+        }},
+        "production":{"type":"object","additionalProperties":false,"required":["unit","cards","stripping_ratio","daily","cumulative"],"properties":{
+          "unit":{"const":"MT"},
+          "cards":{"type":"object","additionalProperties":false,"required":["ore","ob","quarry","ore_barging"],"properties":{"ore":{"$ref":"#/$defs/card"},"ob":{"$ref":"#/$defs/card"},"quarry":{"$ref":"#/$defs/card"},"ore_barging":{"$ref":"#/$defs/unavailableCard"}}},
+          "stripping_ratio":{"type":"object","additionalProperties":false,"required":["actual","plan"],"properties":{"actual":{"$ref":"#/$defs/metric"},"plan":{"$ref":"#/$defs/metric"}}},
+          "daily":{"type":"array","minItems":1,"maxItems":31,"items":{"type":"object","additionalProperties":false,"required":["date","ore","ob"],"properties":{"date":{"$ref":"#/$defs/date"},"ore":{"$ref":"#/$defs/dayProduction"},"ob":{"$ref":"#/$defs/dayProduction"}}}},
+          "cumulative":{"type":"array","minItems":1,"maxItems":31,"items":{"type":"object","additionalProperties":false,"required":["date","ore_actual_mt","ore_plan_mt","barging_actual_mt","barging_plan_mt"],"properties":{"date":{"$ref":"#/$defs/date"},"ore_actual_mt":{"$ref":"#/$defs/metric"},"ore_plan_mt":{"$ref":"#/$defs/metric"},"barging_actual_mt":{"const":"-"},"barging_plan_mt":{"const":"-"}}}}
+        }},
+        "fuel":{"type":"object","additionalProperties":false,"required":["unit","mtd","stock_today","ratios","mining_composition","daily"],"properties":{
+          "unit":{"const":"L"},
+          "mtd":{"type":"object","additionalProperties":false,"required":["in_liters","out_liters","out_by_job"],"properties":{"in_liters":{"$ref":"#/$defs/metric"},"out_liters":{"$ref":"#/$defs/metric"},"out_by_job":{"type":"object","additionalProperties":false,"required":["mining","operation","barging","eksplorasi","rental","unclassified"],"properties":{"mining":{"$ref":"#/$defs/metric"},"operation":{"$ref":"#/$defs/metric"},"barging":{"$ref":"#/$defs/metric"},"eksplorasi":{"$ref":"#/$defs/metric"},"rental":{"$ref":"#/$defs/metric"},"unclassified":{"$ref":"#/$defs/metric"}}}}},
+          "stock_today":{"type":"object","additionalProperties":false,"required":["as_of","basis","total_liters","tanks"],"properties":{"as_of":{"$ref":"#/$defs/date"},"basis":{"const":"LIVE_STOK_SOLAR"},"total_liters":{"$ref":"#/$defs/metric"},"tanks":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["tank_id","kode","nama","liters"],"properties":{"tank_id":{"type":"integer","minimum":1},"kode":{"type":"string"},"nama":{"type":"string"},"liters":{"$ref":"#/$defs/metric"}}}}}},
+          "ratios":{"type":"object","additionalProperties":false,"required":["unit","mining","excavator","dt","barging","barging_liters"],"properties":{"unit":{"const":"L/MT"},"mining":{"$ref":"#/$defs/metric"},"excavator":{"$ref":"#/$defs/metric"},"dt":{"$ref":"#/$defs/metric"},"barging":{"const":"-"},"barging_liters":{"$ref":"#/$defs/metric"}}},
+          "mining_composition":{"type":"array","minItems":9,"maxItems":9,"items":{"type":"object","additionalProperties":false,"required":["key","liters","pct","liter_per_mt"],"properties":{"key":{"enum":["EXCAVATOR","DT","WT","VIBRO","DOZER","GRADER","TL","LV","OTHER"]},"liters":{"$ref":"#/$defs/metric"},"pct":{"$ref":"#/$defs/metric"},"liter_per_mt":{"$ref":"#/$defs/metric"}}}},
+          "daily":{"type":"array","minItems":1,"maxItems":31,"items":{"type":"object","additionalProperties":false,"required":["date","in_liters","out_liters","mining_liters","ore_mt","mining_liter_per_mt"],"properties":{"date":{"$ref":"#/$defs/date"},"in_liters":{"$ref":"#/$defs/metric"},"out_liters":{"$ref":"#/$defs/metric"},"mining_liters":{"$ref":"#/$defs/metric"},"ore_mt":{"$ref":"#/$defs/metric"},"mining_liter_per_mt":{"$ref":"#/$defs/metric"}}}}
+        }},
+        "inventory":{"type":"object","additionalProperties":false,"required":["eto_mt","efo_mt","total_ore_mt","daily_ore_barging_mt","note"],"properties":{"eto_mt":{"const":"-"},"efo_mt":{"const":"-"},"total_ore_mt":{"const":"-"},"daily_ore_barging_mt":{"const":"-"},"note":{"const":"menunggu fitur input"}}}
+      }
+    }
+  },
+  "$defs": {
+    "date":{"type":"string","format":"date","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "metric":{"oneOf":[{"type":"number"},{"const":"-"}]},
+    "card":{"type":"object","additionalProperties":false,"required":["actual_mt","survey_mt","plan_mtd_mt","achievement_pct","delta_mt"],"properties":{"actual_mt":{"$ref":"#/$defs/metric"},"survey_mt":{"const":"-"},"plan_mtd_mt":{"$ref":"#/$defs/metric"},"achievement_pct":{"$ref":"#/$defs/metric"},"delta_mt":{"$ref":"#/$defs/metric"}}},
+    "unavailableCard":{"type":"object","additionalProperties":false,"required":["actual_mt","survey_mt","plan_mtd_mt","achievement_pct","delta_mt"],"properties":{"actual_mt":{"const":"-"},"survey_mt":{"const":"-"},"plan_mtd_mt":{"const":"-"},"achievement_pct":{"const":"-"},"delta_mt":{"const":"-"}}},
+    "dayProduction":{"type":"object","additionalProperties":false,"required":["actual_mt","plan_mt","achievement_pct"],"properties":{"actual_mt":{"$ref":"#/$defs/metric"},"plan_mt":{"$ref":"#/$defs/metric"},"achievement_pct":{"$ref":"#/$defs/metric"}}}
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "diagnostic": {
+    "ver": 1,
+    "error": false
+  },
+  "rows": {
+    "contract_version": 1,
+    "as_of": "2026-12-01",
+    "generated_at": "2026-12-12T22:00:00+08:00",
+    "timezone": "Asia/Makassar",
+    "period": {
+      "from": "2026-12-01",
+      "to": "2026-12-01",
+      "days_elapsed": 1,
+      "days_in_month": 31
+    },
+    "filters": {
+      "area": "MORUT",
+      "penyewa": 1,
+      "fuel_scope": {
+        "mode": "ALL_ALLOWED_BRANCHES",
+        "branch_ids": [
+          1
+        ],
+        "area_mapping_applied": false,
+        "fuel_penyewa_applied": false,
+        "warnings": [
+          "AREA_FUEL_UNMAPPED",
+          "FUEL_PENYEWA_NOT_APPLIED"
+        ]
+      }
+    },
+    "production": {
+      "unit": "MT",
+      "cards": {
+        "ore": {
+          "actual_mt": "-",
+          "survey_mt": "-",
+          "plan_mtd_mt": "-",
+          "achievement_pct": "-",
+          "delta_mt": "-"
+        },
+        "ob": {
+          "actual_mt": "-",
+          "survey_mt": "-",
+          "plan_mtd_mt": "-",
+          "achievement_pct": "-",
+          "delta_mt": "-"
+        },
+        "quarry": {
+          "actual_mt": "-",
+          "survey_mt": "-",
+          "plan_mtd_mt": "-",
+          "achievement_pct": "-",
+          "delta_mt": "-"
+        },
+        "ore_barging": {
+          "actual_mt": "-",
+          "survey_mt": "-",
+          "plan_mtd_mt": "-",
+          "achievement_pct": "-",
+          "delta_mt": "-"
+        }
+      },
+      "stripping_ratio": {
+        "actual": "-",
+        "plan": "-"
+      },
+      "daily": [
+        {
+          "date": "2026-12-01",
+          "ore": {
+            "actual_mt": "-",
+            "plan_mt": "-",
+            "achievement_pct": "-"
+          },
+          "ob": {
+            "actual_mt": "-",
+            "plan_mt": "-",
+            "achievement_pct": "-"
+          }
+        }
+      ],
+      "cumulative": [
+        {
+          "date": "2026-12-01",
+          "ore_actual_mt": "-",
+          "ore_plan_mt": "-",
+          "barging_actual_mt": "-",
+          "barging_plan_mt": "-"
+        }
+      ]
+    },
+    "fuel": {
+      "unit": "L",
+      "mtd": {
+        "in_liters": "-",
+        "out_liters": "-",
+        "out_by_job": {
+          "mining": "-",
+          "operation": "-",
+          "barging": "-",
+          "eksplorasi": "-",
+          "rental": "-",
+          "unclassified": "-"
+        }
+      },
+      "stock_today": {
+        "as_of": "2026-12-12",
+        "basis": "LIVE_STOK_SOLAR",
+        "total_liters": "-",
+        "tanks": []
+      },
+      "ratios": {
+        "unit": "L/MT",
+        "mining": "-",
+        "excavator": "-",
+        "dt": "-",
+        "barging": "-",
+        "barging_liters": "-"
+      },
+      "mining_composition": [
+        {
+          "key": "EXCAVATOR",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "DT",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "WT",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "VIBRO",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "DOZER",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "GRADER",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "TL",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "LV",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        },
+        {
+          "key": "OTHER",
+          "liters": "-",
+          "pct": "-",
+          "liter_per_mt": "-"
+        }
+      ],
+      "daily": [
+        {
+          "date": "2026-12-01",
+          "in_liters": "-",
+          "out_liters": "-",
+          "mining_liters": "-",
+          "ore_mt": "-",
+          "mining_liter_per_mt": "-"
+        }
+      ]
+    },
+    "inventory": {
+      "eto_mt": "-",
+      "efo_mt": "-",
+      "total_ore_mt": "-",
+      "daily_ore_barging_mt": "-",
+      "note": "menunggu fitur input"
+    }
+  }
+}

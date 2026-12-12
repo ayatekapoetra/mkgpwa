@@ -26,6 +26,15 @@ import {
 
 const PANELS = [
   {
+    slug: 'mining-dashboard',
+    href: '/panel/mining-dashboard',
+    title: 'Mining Dashboard',
+    description: 'Produksi vs plan, konsumsi dan rasio Fuel, serta kesiapan stok ore dan barging.',
+    category: 'Produksi',
+    color: 'info',
+    icon: PresentionChart
+  },
+  {
     slug: 'site-monitoring',
     href: '/panel/site-monitoring',
     title: 'Site Monitoring',
