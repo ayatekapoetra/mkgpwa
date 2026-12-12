@@ -26,10 +26,11 @@ import {
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import { ArrowDown2, DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, Trash, Wallet3 } from 'iconsax-react';
+import { ArrowDown2, DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, ReceiptText, Trash, Wallet3 } from 'iconsax-react';
 import useUser from 'hooks/useUser';
 
 import MainCard from 'components/MainCard';
+import PaymentProofList from 'components/PaymentProofList';
 import AccountingPanel from './AccountingPanel';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import BtnBack from 'components/BtnBack';
@@ -557,6 +558,16 @@ export default function PengajuanDanaDetailPage() {
                     ))}
                   </Stack>
                 </SectionCard>
+
+                {(row.payment_proofs || []).length > 0 && (
+                  <SectionCard
+                    title="Bukti Pembayaran"
+                    subtitle={`${row.payment_proofs.length} pembayaran sudah dibayar beserta bukti transfernya`}
+                    icon={<ReceiptText size={20} />}
+                  >
+                    <PaymentProofList proofs={row.payment_proofs} />
+                  </SectionCard>
+                )}
 
                 {row.status === 'close' && <AccountingPanel row={row} canValidate={permissions?.can_validate} />}
 
