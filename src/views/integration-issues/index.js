@@ -62,7 +62,9 @@ import { useStockReconciliation } from 'api/stock-reconciliation';
 import OutboxActionDialog from './OutboxActionDialog';
 import StockReconciliationPanel from './StockReconciliationPanel';
 import ReversalPanel from './ReversalPanel';
+import RejectionPanel from './RejectionPanel';
 import { useIntegrationReversals } from 'api/integration-reversals';
+import { useIntegrationRejections } from 'api/integration-rejections';
 import {
   COMPANY_OPTIONS,
   EMPTY_SUMMARY,
@@ -615,9 +617,10 @@ function OutboxScreen() {
 const PAGE_TABS = {
   outbox: { label: 'Outbox Integrasi Akunting', crumb: 'Outbox Integrasi' },
   reversal: { label: 'Reverse Jurnal', crumb: 'Reverse Jurnal' },
+  rejection: { label: 'Jurnal Ditolak', crumb: 'Jurnal Ditolak' },
   stock: { label: 'Rekonsiliasi Stok', crumb: 'Rekonsiliasi Stok' }
 };
-const LINKABLE_TABS = ['stock', 'reversal'];
+const LINKABLE_TABS = ['stock', 'reversal', 'rejection'];
 
 // Page-level tabs; the active tab is kept in ?tab= so it can be linked directly.
 export default function IntegrationIssuesScreen() {
@@ -627,6 +630,8 @@ export default function IntegrationIssuesScreen() {
   const newAlerts = report?.new_alerts || 0;
   const { counts: reversalCounts } = useIntegrationReversals({ status: 'OPEN', perPage: 1 });
   const openReversals = reversalCounts?.OPEN || 0;
+  const { counts: rejectionCounts } = useIntegrationRejections({ status: 'OPEN', perPage: 1 });
+  const openRejections = rejectionCounts?.OPEN || 0;
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
@@ -661,6 +666,19 @@ export default function IntegrationIssuesScreen() {
             }
           />
           <Tab
+            value="rejection"
+            label={
+              <Stack direction="row" spacing={1} alignItems="center">
+                <span>{PAGE_TABS.rejection.label}</span>
+                {openRejections > 0 && (
+                  <Tooltip title="Jurnal Menunggu Post yang ditolak akuntan di mkgkeu dan belum ditangani di mkgapp">
+                    <Chip size="small" color="error" label={openRejections.toLocaleString('id-ID')} sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                  </Tooltip>
+                )}
+              </Stack>
+            }
+          />
+          <Tab
             value="stock"
             label={
               <Stack direction="row" spacing={1} alignItems="center">
@@ -675,7 +693,15 @@ export default function IntegrationIssuesScreen() {
           />
         </Tabs>
       </Box>
-      {tab === 'stock' ? <StockReconciliationPanel /> : tab === 'reversal' ? <ReversalPanel /> : <OutboxScreen />}
+      {tab === 'stock' ? (
+        <StockReconciliationPanel />
+      ) : tab === 'reversal' ? (
+        <ReversalPanel />
+      ) : tab === 'rejection' ? (
+        <RejectionPanel />
+      ) : (
+        <OutboxScreen />
+      )}
     </Fragment>
   );
 }
