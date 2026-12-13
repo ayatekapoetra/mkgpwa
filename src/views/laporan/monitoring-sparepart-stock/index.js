@@ -30,6 +30,8 @@ const defaults = () => ({
   bisnis_id: '',
   gudang_id: '',
   rack_id: '',
+  // label tampilan rack terpilih (opsi rack dicari di server, tidak dimuat penuh); tidak dikirim ke API
+  rack_label: '',
   kode: '',
   numpart: '',
   nama: '',
