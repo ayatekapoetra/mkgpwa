@@ -34,6 +34,7 @@ import { APP_DEFAULT_PATH } from 'config';
 import { openNotification } from 'api/notification';
 import { deleteDailyBreakdown, useBreakdownDetail } from 'api/daily-breakdown-form';
 import { calculateDuration, formatBreakdownAt, formatDateIssue, getItemStatusLabel, getStatusInfo, parseApiDate } from 'views/maintenance/breakdown/utils';
+import { FILE_BASE_URL } from 'utils/fileUrl';
 
 moment.locale('id');
 
@@ -47,7 +48,7 @@ const formatTime = (value, fallbackFormat = 'DD-MM-YYYY HH:mm') => {
   return m ? m.format('HH:mm') : '-';
 };
 
-const PHOTO_BASE = 'https://cdn.makkuragatama.id/';
+const PHOTO_BASE = `${FILE_BASE_URL}/`;
 
 const resolvePhoto = (photo) => {
   if (!photo) return '';

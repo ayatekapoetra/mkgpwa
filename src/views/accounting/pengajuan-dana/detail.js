@@ -26,10 +26,11 @@ import {
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import { ArrowDown2, DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, Trash, Wallet3 } from 'iconsax-react';
+import { ArrowDown2, DocumentDownload, DocumentUpload, InfoCircle, NoteText, Profile2User, ReceiptText, Trash, Wallet3 } from 'iconsax-react';
 import useUser from 'hooks/useUser';
 
 import MainCard from 'components/MainCard';
+import PaymentProofList from 'components/PaymentProofList';
 import AccountingPanel from './AccountingPanel';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import BtnBack from 'components/BtnBack';
@@ -50,6 +51,15 @@ import {
   useShowPengajuanDana,
   verifyPengajuanDana
 } from 'api/pengajuan-dana';
+import { describePengajuanDanaError, PD_ERROR_TOAST_MS } from './error-message';
+
+const ACTION_FAILED_TITLE = {
+  approve: 'Gagal menyetujui pengajuan',
+  reject: 'Gagal menolak pengajuan',
+  return: 'Gagal mengembalikan pengajuan',
+  verify: 'Gagal memverifikasi pengajuan',
+  delete: 'Gagal menghapus pengajuan'
+};
 
 const formatCurrency = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
 
@@ -253,7 +263,14 @@ export default function PengajuanDanaDetailPage() {
       handleCloseDialog();
       await Promise.all([mutate(), mutatePermissions()]);
     } catch (error) {
-      openNotification({ open: true, title: 'error', message: error?.message || 'Gagal memproses aksi', alert: { color: 'error' } });
+      const failed = describePengajuanDanaError(error, ACTION_FAILED_TITLE[dialog] || 'Gagal memproses aksi');
+      openNotification({
+        open: true,
+        title: failed.title,
+        message: failed.message,
+        alert: { color: 'error' },
+        autoHideDuration: PD_ERROR_TOAST_MS
+      });
     } finally {
       setLoadingAction(false);
     }
@@ -541,6 +558,16 @@ export default function PengajuanDanaDetailPage() {
                     ))}
                   </Stack>
                 </SectionCard>
+
+                {(row.payment_proofs || []).length > 0 && (
+                  <SectionCard
+                    title="Bukti Pembayaran"
+                    subtitle={`${row.payment_proofs.length} pembayaran sudah dibayar beserta bukti transfernya`}
+                    icon={<ReceiptText size={20} />}
+                  >
+                    <PaymentProofList proofs={row.payment_proofs} />
+                  </SectionCard>
+                )}
 
                 {row.status === 'close' && <AccountingPanel row={row} canValidate={permissions?.can_validate} />}
 

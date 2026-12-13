@@ -64,7 +64,8 @@ export default function ShowUserAccess() {
   const { id } = useParams();
   const { data: existingAccess, dataLoading, dataError } = useShowUserAccess(id);
 
-  const userName = existingAccess[0]?.user?.nmlengkap || existingAccess[0]?.nmuser || `User #${id}`;
+  const userName =
+    existingAccess[0]?.user?.nama_lengkap || existingAccess[0]?.user?.nmlengkap || existingAccess[0]?.nmuser || `User #${id}`;
   const userType = existingAccess[0]?.user?.usertype;
 
   // useMemo: Formik memakai `enableReinitialize`, sehingga objek baru setiap

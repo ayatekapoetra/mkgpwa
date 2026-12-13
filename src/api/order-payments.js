@@ -13,6 +13,7 @@ export const endpoints = {
   detail: (id) => `/scm/order-payments/${id}`,
   post: (id) => `/scm/order-payments/${id}/post`,
   remove: (id) => `/scm/order-payments/${id}`,
+  rollbackCheck: (id) => `/scm/order-payments/${id}/rollback-check`,
   debitCoas: (id) => (id && id !== "debit-coas" ? `/scm/order-payments/${id}/debit-coas` : "/scm/order-payments/debit-coas"),
   items: (id) => `/scm/order-payments/${id}/items`,
   item: (id, itemId) => `/scm/order-payments/${id}/items/${itemId}`,
@@ -229,18 +230,38 @@ export async function postOrderPayment(id, body) {
   return res?.data?.rows ?? res?.data?.data ?? res?.data;
 }
 
-export async function removeOrderPayment(id) {
-  const res = await axiosServices.delete(endpoints.remove(id), {
-    skipOfflineQueue: true,
-  });
-  const diag = res?.data?.diagnostic;
-  if (diag?.error) {
-    throw new Error(
-      typeof diag.error === "string"
-        ? diag.error
-        : "Gagal melakukan rollback pembayaran",
-    );
+export const ROLLBACK_JOURNAL_ACTIVE = "PAYMENT_ROLLBACK_JOURNAL_ACTIVE";
+
+function rollbackError(source, fallback) {
+  const diag = source?.diagnostic || source?.response?.data?.diagnostic || {};
+  const message = typeof diag.error === "string" ? diag.error : source?.message || fallback;
+  return Object.assign(new Error(message), { code: diag.code || null, details: diag.details || null });
+}
+
+/**
+ * Prasyarat rollback: jurnal mkgkeu (faktur/pembayaran) harus sudah di-reverse akuntan.
+ * rows = { allowed, pending, journals[], blockers[], cleared_invoice_ids[], notice_table_ready, synced?, sync_error? }
+ */
+export async function checkOrderPaymentRollback(id) {
+  try {
+    const res = await axiosServices.get(endpoints.rollbackCheck(id), { skipOfflineQueue: true });
+    return res?.data?.rows ?? null;
+  } catch (err) {
+    throw rollbackError(err, "Gagal memeriksa status jurnal akuntansi");
   }
+}
+
+export async function removeOrderPayment(id) {
+  let res;
+  try {
+    res = await axiosServices.delete(endpoints.remove(id), {
+      skipOfflineQueue: true,
+    });
+  } catch (err) {
+    throw rollbackError(err, "Gagal melakukan rollback pembayaran");
+  }
+  const diag = res?.data?.diagnostic;
+  if (diag?.error) throw rollbackError(res.data, "Gagal melakukan rollback pembayaran");
   return res?.data?.rows ?? res?.data?.data ?? res?.data;
 }
 

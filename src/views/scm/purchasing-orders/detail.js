@@ -32,6 +32,7 @@ import { openNotification } from "api/notification";
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import MainCard from "components/MainCard";
+import PaymentProofList from "components/PaymentProofList";
 import useUser from "hooks/useUser";
 import { APP_DEFAULT_PATH } from "config";
 import {
@@ -431,6 +432,22 @@ export default function PurchaseOrderDetail() {
               onDelete={handleDeleteAttachment}
               uploading={uploading}
             />
+            {(row.payment_proofs || []).length > 0 && (
+              <Box
+                sx={{
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  p: 2,
+                }}
+              >
+                <Typography variant="h6">Bukti Pembayaran</Typography>
+                <Typography variant="caption" color="text.secondary" display="block" mb={1.5}>
+                  {row.payment_proofs.length} pembayaran sudah dibayar beserta bukti transfernya
+                </Typography>
+                <PaymentProofList proofs={row.payment_proofs} />
+              </Box>
+            )}
             {row.status === "close" && (
               <DownstreamLinks row={row} reconciliation={reconciliation.data} />
             )}

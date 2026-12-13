@@ -11,8 +11,9 @@ import {
   Typography,
 } from "@mui/material";
 import { DocumentText, Trash } from "iconsax-react";
+import { FILE_BASE_URL } from "utils/fileUrl";
 
-const S3_BASE = "https://cdn.makkuragatama.id";
+const S3_BASE = FILE_BASE_URL;
 
 const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 

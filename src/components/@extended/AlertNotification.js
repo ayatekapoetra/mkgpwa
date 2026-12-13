@@ -64,13 +64,18 @@ const AlertNotification = () => {
   if (notification) {
     return (
       <Fragment>
-        <MuiSnackbar open={notification.open} autoHideDuration={5000} onClose={handleClose} anchorOrigin={notification.anchorOrigin}>
+        <MuiSnackbar
+          open={notification.open}
+          autoHideDuration={notification.autoHideDuration || 5000}
+          onClose={handleClose}
+          anchorOrigin={notification.anchorOrigin}
+        >
           <Alert
             onClose={handleClose}
             severity={notification.alert.color}
             variant={notification.variant}
             icon={<MessageQuestion variant="Bold" />}
-            sx={{ width: '100%' }}
+            sx={{ width: '100%', maxWidth: 560 }}
           >
             <AlertTitle>{notification.title}</AlertTitle>
             <Typography variant="h6" sx={{ whiteSpace: 'pre-line' }}>

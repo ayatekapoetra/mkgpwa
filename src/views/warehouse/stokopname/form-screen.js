@@ -106,6 +106,7 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
             nama: item.nm_barang,
             num_part: item.num_part,
             manufacture_name: item.manufacture_name,
+            satuan: item.satuan,
             stn_pakai: item.stn_pakai
           }
         }))

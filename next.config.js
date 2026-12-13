@@ -24,6 +24,12 @@ const nextConfig = {
         pathname: "/**",
       },
       {
+        // Pengganti CDN saat S3 tidak dapat diakses (lihat src/utils/fileUrl.js)
+        protocol: "https",
+        hostname: "apinext.makkuragatama.id",
+        pathname: "/**",
+      },
+      {
         protocol: "https",
         hostname: "apimkglocal.makkuragatama.id",
         pathname: "/**",
@@ -69,7 +75,7 @@ const nextConfig = {
     };
 
     config.output.webassemblyModuleFilename = "static/wasm/[modulehash].wasm";
-    
+
     return config;
   },
 };

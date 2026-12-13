@@ -16,7 +16,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Add, ArrowDown2, ArrowUp2, DocumentDownload, DocumentUpload, Trash } from "iconsax-react";
+import { Add, ArrowDown2, ArrowRight2, ArrowUp2, DocumentDownload, DocumentUpload, Trash } from "iconsax-react";
+import { openNotification } from "api/notification";
 
 import { formatRaw, parseInput } from "./NumberField";
 import { money } from "./utils";
@@ -151,8 +152,84 @@ function AmountInput({ value, onChange, ...props }) {
   );
 }
 
+/** Pilihan aksi tombol "Format & Upload Excel": unduh format atau upload file yang sudah diisi. */
+function ExcelChoiceDialog({ open, meta, onClose, onDownload, onUpload }) {
+  const options = [
+    {
+      key: "download",
+      icon: DocumentDownload,
+      color: "primary",
+      title: "Unduh format Excel",
+      text: (
+        <>
+          File <b>{templateFileName(meta)}</b> dengan kolom sesuai jenis jasa. Isi sheet <b>Rincian</b>, lalu kembali untuk upload.
+        </>
+      ),
+      onClick: onDownload,
+    },
+    {
+      key: "upload",
+      icon: DocumentUpload,
+      color: "success",
+      title: "Upload file Excel",
+      text: "Sudah punya file yang diisi? Pilih file .xlsx / .xls / .csv, cek pratinjau, lalu pakai sebagai rincian.",
+      onClick: onUpload,
+    },
+  ];
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>Rincian dari Excel</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Apa yang ingin Anda lakukan?
+        </Typography>
+        <Stack spacing={1.25}>
+          {options.map(({ key, icon: Icon, color, title, text, onClick }) => (
+            <Box
+              key={key}
+              component="button"
+              type="button"
+              onClick={onClick}
+              data-testid={`excel-choice-${key}`}
+              sx={{
+                all: "unset",
+                boxSizing: "border-box",
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: 1.5,
+                p: 1.5,
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 2,
+                cursor: "pointer",
+                transition: "border-color 150ms ease, background-color 150ms ease",
+                "&:hover, &:focus-visible": { borderColor: `${color}.main`, bgcolor: "action.hover" },
+              }}
+            >
+              <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: `${color}.lighter`, color: `${color}.main` }}>
+                <Icon size={22} variant="Bulk" />
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="subtitle2">{title}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {text}
+                </Typography>
+              </Box>
+              <ArrowRight2 size={16} />
+            </Box>
+          ))}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Batal</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 /**
- * Dialog upload Excel rincian. Format sudah diunduh saat tombol dibuka; bisa diunduh ulang dari sini.
+ * Dialog upload Excel rincian. Format bisa diunduh dari sini bila belum punya.
  * File dibaca di browser (tidak dikirim ke server) lalu dipratinjau sebelum dipakai.
  */
 function ExcelDialog({ open, columns, meta, hasRows, onClose, onApply }) {
@@ -217,11 +294,11 @@ function ExcelDialog({ open, columns, meta, hasRows, onClose, onApply }) {
             sx={{ py: 0 }}
             action={
               <Button size="small" color="inherit" startIcon={<DocumentDownload size={16} />} onClick={() => downloadTemplate(columns, meta)}>
-                Unduh lagi
+                Unduh format
               </Button>
             }
           >
-            Format <b>{templateFileName(meta)}</b> sudah diunduh. Isi sheet <b>Rincian</b> mulai baris 2 (kolom <b>{AMOUNT_HEADER}</b> wajib angka), simpan, lalu unggah di sini.
+            Gunakan format <b>{templateFileName(meta)}</b>. Isi sheet <b>Rincian</b> mulai baris 2 (kolom <b>{AMOUNT_HEADER}</b> wajib angka), simpan, lalu unggah di sini.
           </Alert>
 
           <Box
@@ -362,6 +439,7 @@ const cellSx = { px: 0.75, py: 0.25, borderBottom: "1px solid", borderColor: "di
 export default function LineDetails({ lineNo, columns: templateColumns, itemName = "", itemCode = "", details, onChange }) {
   const [open, setOpen] = useState(details.length > 0);
   const [excelOpen, setExcelOpen] = useState(false);
+  const [choiceOpen, setChoiceOpen] = useState(false);
   const columns = detailColumns(templateColumns, details);
   const totalCents = detailsTotalCents(details);
 
@@ -374,13 +452,18 @@ export default function LineDetails({ lineNo, columns: templateColumns, itemName
   };
   const removeRow = (index) => onChange(details.filter((_, i) => i !== index));
   const meta = { itemName, itemCode };
-  // Tombol Excel: unduh format sesuai kolom jenis jasa sekaligus membuka dialog upload.
-  const openExcel = () => {
+  // Tombol Excel: user memilih unduh format (sesuai kolom jenis jasa) atau upload file yang sudah diisi.
+  const downloadExcel = () => {
+    setChoiceOpen(false);
     try {
       downloadTemplate(columns, meta);
-    } catch {
-      // Gagal unduh tidak menghalangi upload; format bisa diunduh ulang dari dialog.
+      openNotification({ open: true, title: "Format diunduh", message: `${templateFileName(meta)} — isi sheet Rincian lalu upload kembali.`, alert: { color: "success" } });
+    } catch (err) {
+      openNotification({ open: true, title: "Gagal", message: `Format Excel gagal diunduh: ${err?.message || "coba lagi"}.`, alert: { color: "error" } });
     }
+  };
+  const uploadExcel = () => {
+    setChoiceOpen(false);
     setExcelOpen(true);
   };
   const applyExcel = (rows, mode) => {
@@ -403,8 +486,8 @@ export default function LineDetails({ lineNo, columns: templateColumns, itemName
           Rincian {details.length ? `(${details.length} baris · Rp ${money(totalCents / 100)})` : "(opsional)"}
         </Button>
         <Stack direction="row" spacing={1}>
-          <Tooltip title="Unduh format Excel sesuai kolom jenis jasa, lalu upload file yang sudah diisi">
-            <Button size="small" startIcon={<DocumentDownload size={16} />} onClick={openExcel}>
+          <Tooltip title="Unduh format Excel sesuai kolom jenis jasa, atau upload file yang sudah diisi">
+            <Button size="small" startIcon={<DocumentDownload size={16} />} onClick={() => setChoiceOpen(true)}>
               Format &amp; Upload Excel
             </Button>
           </Tooltip>
@@ -491,6 +574,7 @@ export default function LineDetails({ lineNo, columns: templateColumns, itemName
         </Stack>
       </Collapse>
 
+      <ExcelChoiceDialog open={choiceOpen} meta={meta} onClose={() => setChoiceOpen(false)} onDownload={downloadExcel} onUpload={uploadExcel} />
       <ExcelDialog open={excelOpen} columns={columns} meta={meta} hasRows={details.length > 0} onClose={() => setExcelOpen(false)} onApply={applyExcel} />
     </Box>
   );

@@ -47,10 +47,11 @@ import { addWorkOrderAction, closeWorkOrder, deleteWorkOrderAction, getTeknisiOp
 import { calculateDuration, formatBreakdownAt, formatDateIssue, getWorkOrderStatusInfo, parseApiDate, WORK_ORDER_STATUS } from '../breakdown/utils';
 import MaterialRequestTab from './MaterialRequestTab';
 import StatusHistoryTab from './StatusHistoryTab';
+import { FILE_BASE_URL } from 'utils/fileUrl';
 
 moment.locale('id');
 
-const PHOTO_BASE = 'https://cdn.makkuragatama.id/';
+const PHOTO_BASE = `${FILE_BASE_URL}/`;
 
 const resolvePhoto = (photo) => {
   if (!photo) return '';
@@ -448,7 +449,7 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
 
                       <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Paper variant="outlined" sx={{ p: 1.5, transition: 'border-color 0.2s', '&:hover': { borderColor: 'primary.main' } }}>
-                          
+
                           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                               <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>{nama} (Penanggung jawab)</Typography>

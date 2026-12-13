@@ -24,7 +24,8 @@ const initialState = {
   actionButton: false,
   maxStack: 3,
   dense: false,
-  iconVariant: 'usedefault'
+  iconVariant: 'usedefault',
+  autoHideDuration: 5000
 };
 
 export function useGetNotification() {
@@ -40,7 +41,7 @@ export function useGetNotification() {
 }
 
 export function openNotification(notification) {
-  const { title, action, open, message, anchorOrigin, variant, alert, transition, close, actionButton } = notification;
+  const { title, action, open, message, anchorOrigin, variant, alert, transition, close, actionButton, autoHideDuration } = notification;
 
   mutate(
     endpoints.key,
@@ -59,7 +60,9 @@ export function openNotification(notification) {
         },
         transition: transition || initialState.transition,
         close: close || initialState.close,
-        actionButton: actionButton || initialState.actionButton
+        actionButton: actionButton || initialState.actionButton,
+        // Reset per notification so a long error toast does not make later toasts linger.
+        autoHideDuration: autoHideDuration || initialState.autoHideDuration
       };
     },
     false

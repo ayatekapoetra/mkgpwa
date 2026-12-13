@@ -445,7 +445,8 @@ test('Tahap 5: Verified standard key naming in 9 migrated Setting, HC, Accountin
     { file: '../src/views/setting/kegiatan-tag/index.js', key: 'mkg_filter_setting_kegiatan_tag' },
     { file: '../src/views/setting/timesheet-tag/index.js', key: 'mkg_filter_setting_timesheet_tag' },
     { file: '../src/views/setting/wa-config-breakdown/index.js', key: 'mkg_filter_setting_wa_config_breakdown' },
-    { file: '../src/views/integration-issues/index.js', key: 'mkg_filter_integration_issues' },
+    // Outbox redesign changed the filter shape (status OPEN/ATTENTION/...), so it uses a new key.
+    { file: '../src/views/integration-issues/index.js', key: 'mkg_filter_integration_outbox' },
     { file: '../src/views/human-capital/absensi-karyawan/index.js', key: 'mkg_filter_hc_absensi_karyawan' },
     { file: '../src/views/accounting/pengajuan-dana/index.js', key: 'mkg_filter_accounting_pengajuan_dana' },
     { file: '../src/views/other/penugasan-kerja/index.js', key: 'mkg_filter_other_penugasan_kerja' },

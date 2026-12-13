@@ -42,7 +42,8 @@ const statusConfig = {
   draft: { color: 'default', label: 'Draft' },
   open: { color: 'info', label: 'Open' },
   approval: { color: 'warning', label: 'Approval' },
-  close: { color: 'success', label: 'Close' }
+  close: { color: 'success', label: 'Close' },
+  cancel: { color: 'error', label: 'Dibatalkan' }
 };
 
 const formatCurrency = (value) => {
@@ -96,6 +97,7 @@ export default function StokopnameScreen() {
             <Chip size="small" label={`Open: ${summary.open || 0}`} variant="outlined" color="info" />
             <Chip size="small" label={`Approval: ${summary.approval || 0}`} variant="outlined" color="warning" />
             <Chip size="small" label={`Close: ${summary.close || 0}`} variant="outlined" color="success" />
+            <Chip size="small" label={`Dibatalkan: ${summary.cancel || 0}`} variant="outlined" color="error" />
             {/* <Chip size="small" label={`Total Nilai: ${formatCurrency(summary.total_diff_value)}`} color="primary" /> */}
           </Stack>
         ) : null}
