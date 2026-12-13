@@ -142,7 +142,7 @@ const errorFromBlob = async (blob, fallback) => {
 };
 
 export async function downloadMonitoringSparepartStock(params, format) {
-  const query = buildMonitoringSparepartStockQuery({ ...params, page: undefined, perPage: undefined });
+  const query = buildMonitoringSparepartStockQuery({ ...params, rack_label: undefined, page: undefined, perPage: undefined });
   const extension = format === 'pdf' ? 'pdf' : 'xlsx';
   const fallback = `monitoring-sparepart-stock.${extension}`;
   try {
