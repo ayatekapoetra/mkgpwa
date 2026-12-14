@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import DetailActions from "./DetailActions";
 import { useParams } from "next/navigation";
 import {
@@ -11,33 +12,26 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   Grid,
   IconButton,
   Stack,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import { DocumentText, Edit, Gallery, Receipt2 } from "iconsax-react";
 
 import {
-  updateFakturPembelian,
   useCorrectionHistory,
   useFakturPembelianDetail,
 } from "api/faktur-pembelian";
-import { openNotification } from "api/notification";
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import MainCard from "components/MainCard";
 import { APP_DEFAULT_PATH } from "config";
 
 
-import CorrectionFormDialog from "views/scm/faktur-pembelian/CorrectionFormDialog";
+import CorrectionFormDialog, { CORRECTION_FIELD_LABEL } from "views/scm/faktur-pembelian/CorrectionFormDialog";
 
 import {
   formatDate,
@@ -66,10 +60,7 @@ export default function FakturPembelianDetailPage() {
     Boolean(id),
   );
   const permissions = row?.permissions || {};
-  const [editOpen, setEditOpen] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ kode: "", date_faktur: "", title: "", penerima: "" });
 
   const header = row?.header || null;
   const termins = row?.termins || [];
@@ -80,47 +71,9 @@ export default function FakturPembelianDetailPage() {
 
 
 
-  const canEdit = Boolean(row?.permissions?.can_update);
-
-  const openEdit = () => {
-    setForm({
-      kode: header?.kode || "",
-      date_faktur: header?.date_faktur ? String(header.date_faktur).slice(0, 10) : "",
-      title: header?.title || "",
-      penerima: header?.penerima || "",
-    });
-    setEditOpen(true);
-  };
-
-  const submitEdit = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await updateFakturPembelian(header.id, {
-        kode: form.kode,
-        date_faktur: form.date_faktur || null,
-        title: form.title,
-        penerima: form.penerima,
-      });
-      openNotification({
-        open: true,
-        title: "Berhasil",
-        message: "Faktur berhasil diperbarui",
-        alert: { color: "success" },
-      });
-      setEditOpen(false);
-      await refresh();
-    } catch (err) {
-      openNotification({
-        open: true,
-        title: "Gagal",
-        message: err?.message || "Gagal memperbarui faktur",
-        alert: { color: "error" },
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  // No. invoice vendor, tanggal faktur, penerima, rekening & bank hanya lewat koreksi (maker-checker).
+  const canRequestCorrection = Boolean(permissions.can_request_correction);
+  const pendingCorrection = corrections.find((c) => c.status === "MENUNGGU_VERIFIKASI") || null;
 
   if (loading) {
     return (
@@ -155,21 +108,12 @@ export default function FakturPembelianDetailPage() {
         title={<BtnBack href="/faktur-pembelian" />}
         secondary={
           <Stack direction="row" spacing={1} alignItems="center">
-            {canEdit ? (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Edit size={16} />}
-                onClick={openEdit}
-              >
-                Edit
-              </Button>
-            ) : null}
-            {canEdit ? (
+            {canRequestCorrection ? (
               <Button
                 size="small"
                 variant="outlined"
                 color="warning"
+                startIcon={<Edit size={16} />}
                 onClick={() => setCorrectionOpen(true)}
               >
                 Ajukan Koreksi
@@ -233,6 +177,21 @@ export default function FakturPembelianDetailPage() {
           </Stack>
         </Box>
 
+        {pendingCorrection && (
+          <Alert
+            severity="warning"
+            sx={{ mt: 2 }}
+            action={
+              <Button component={Link} href="/faktur-pembelian/koreksi" color="inherit" size="small">
+                Buka antrian
+              </Button>
+            }
+          >
+            Pengajuan koreksi #{pendingCorrection.id} menunggu persetujuan. Perubahan belum berlaku dan
+            faktur belum dapat di-rollback sampai pengajuan diputuskan.
+          </Alert>
+        )}
+
         <Grid container spacing={2} mt={1.5}>
           <Grid item xs={12} md={6}>
             <Card variant="outlined">
@@ -256,9 +215,9 @@ export default function FakturPembelianDetailPage() {
                   <Grid item xs={6}>
                     <Stack direction="row" alignItems="center" spacing={0.5}>
                       <Field label="No. Invoice Vendor" value={header.kode} />
-                      {canEdit ? (
-                        <Tooltip title="Edit No. Invoice Vendor">
-                          <IconButton size="small" onClick={openEdit}>
+                      {canRequestCorrection ? (
+                        <Tooltip title="Ajukan koreksi No. Invoice Vendor">
+                          <IconButton size="small" onClick={() => setCorrectionOpen(true)}>
                             <Edit size={14} />
                           </IconButton>
                         </Tooltip>
@@ -530,7 +489,6 @@ export default function FakturPembelianDetailPage() {
         open={correctionOpen}
         onClose={() => setCorrectionOpen(false)}
         faktur={header}
-        items={items}
         onSuccess={async () => {
           await Promise.all([refresh(), refreshHistory()]);
         }}
@@ -572,7 +530,7 @@ export default function FakturPembelianDetailPage() {
                     >
                       <Typography variant="body2" fontWeight={700}>
                         #{c.id} ·{" "}
-                        {c.tipe_koreksi === "FULL" ? "Koreksi penuh" : "Narasi / rekening"}
+                        {c.tipe_koreksi === "FULL" ? "Koreksi nominal (lama)" : "Koreksi data faktur"}
                       </Typography>
                       <Chip
                         size="small"
@@ -595,6 +553,11 @@ export default function FakturPembelianDetailPage() {
                     <Typography variant="body2" sx={{ mt: 0.75 }}>
                       {c.alasan}
                     </Typography>
+                    {Array.isArray(c.perubahan) && c.perubahan.map((p) => (
+                      <Typography key={p.field} variant="caption" display="block" sx={{ overflowWrap: "anywhere" }}>
+                        {CORRECTION_FIELD_LABEL[p.field] || p.field}: {p.sebelum ?? "—"} → {p.sesudah ?? "—"}
+                      </Typography>
+                    ))}
                     {c.alasan_penolakan && (
                       <Typography variant="caption" color="error" display="block" sx={{ mt: 0.5 }}>
                         Alasan penolakan: {c.alasan_penolakan}
@@ -654,64 +617,6 @@ export default function FakturPembelianDetailPage() {
 
       <DetailActions key={id} id={id} header={header} permissions={permissions} refresh={refresh} />
 
-      <Dialog
-        open={editOpen}
-        onClose={() => (saving ? null : setEditOpen(false))}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>Edit Faktur Pembelian</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2.5} mt={0.5}>
-            <TextField
-              fullWidth
-              size="small"
-              label="No. Invoice Vendor"
-              value={form.kode}
-              onChange={(e) => setForm((p) => ({ ...p, kode: e.target.value }))}
-              helperText="Nomor faktur dari pemasok (boleh dikosongkan)"
-            />
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="Tanggal Faktur"
-              InputLabelProps={{ shrink: true }}
-              value={form.date_faktur}
-              onChange={(e) => setForm((p) => ({ ...p, date_faktur: e.target.value }))}
-            />
-            <TextField
-              fullWidth
-              size="small"
-              label="Penerima"
-              value={form.penerima}
-              onChange={(e) => setForm((p) => ({ ...p, penerima: e.target.value }))}
-            />
-            <TextField
-              fullWidth
-              size="small"
-              label="Catatan"
-              multiline
-              minRows={2}
-              value={form.title}
-              onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-            />
-            <Alert severity="info">
-              Tanggal jatuh tempo tidak diubah di sini. Gunakan tombol
-              <strong> Edit Jatuh Tempo / Narasi</strong> agar perubahan tercatat
-              di audit dan memerlukan persetujuan.
-            </Alert>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setEditOpen(false)} disabled={saving}>
-            Batal
-          </Button>
-          <Button variant="contained" onClick={submitEdit} disabled={saving}>
-            {saving ? "Menyimpan…" : "Simpan"}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </>
   );
 }

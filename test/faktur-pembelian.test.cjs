@@ -149,7 +149,7 @@ test('faktur pembelian API exposes updateFakturPembelian PUT to detail endpoint'
     'utils/axios': { __esModule: true, default: fakeAxios, fetcher: async () => ({}) }
   });
 
-  const result = await api.updateFakturPembelian(93, { kode: 'INV/1', date_faktur: '2026-11-05' });
+  const result = await api.updateFakturPembelian(93, { next_due_date: '2026-11-05', narasi: 'catatan' });
   const put = calls.find((c) => c[0] === 'put');
   assert.equal(put[1], '/scm/faktur-pembelian/93');
   assert.equal(put[3].skipOfflineQueue, true);
@@ -161,4 +161,36 @@ test('faktur pembelian list renders a Detail action per row', async () => {
   const code = await compile('src/views/scm/faktur-pembelian/list.js');
   assert.match(code, /faktur-pembelian\/\$\{row\.id\}/);
   assert.match(code, /Detail/);
+});
+
+test('detail hook keeps correction/note permission flags from server', async () => {
+  const payload = { rows: { header: { id: 1 }, permissions: { can_update: false, can_edit_note: true, can_request_correction: true, can_approve_correction: 'Y', unknown_flag: true } } };
+  const api = loadModule(await compile('src/api/faktur-pembelian.js'), {
+    react: { useMemo: (fn) => fn() },
+    swr: { __esModule: true, default: () => ({ data: payload }) },
+    'utils/axios': { __esModule: true, default: {}, fetcher: async () => ({}) }
+  });
+  const { row } = api.useFakturPembelianDetail(1);
+  assert.equal(row.permissions.can_update, false);
+  assert.equal(row.permissions.can_edit_note, true);
+  assert.equal(row.permissions.can_request_correction, true);
+  assert.equal(row.permissions.can_approve_correction, true);
+  assert.equal(row.permissions.unknown_flag, undefined);
+});
+
+test('correction errors surface server message, hint, and code from interceptor-shaped rejection', async () => {
+  const body = { diagnostic: { ver: 3, error: 'Pembuat pengajuan tidak boleh menyetujui pengajuannya sendiri', code: 'SEGREGATION_OF_DUTIES' }, rows: null };
+  const api = loadModule(await compile('src/api/faktur-pembelian.js'), {
+    react: { useMemo: (fn) => fn() },
+    swr: { __esModule: true, default: () => ({ data: null }) },
+    // utils/axios me-reject dengan body respons, bukan AxiosError.
+    'utils/axios': { __esModule: true, default: { post: async () => { throw body; } }, fetcher: async () => ({}) }
+  });
+  const error = await api.approveInvoiceCorrection(7).then(() => null, (e) => e);
+  assert.equal(error.message, 'Pembuat pengajuan tidak boleh menyetujui pengajuannya sendiri');
+  assert.equal(error.code, 'SEGREGATION_OF_DUTIES');
+  const text = api.correctionErrorMessage(error);
+  assert.match(text, /tidak boleh menyetujui pengajuannya sendiri\n.*user lain.*izin Approve.*\nKode: SEGREGATION_OF_DUTIES$/);
+  const generic = await api.rejectInvoiceCorrection(7, 'x').then(() => null, (e) => e);
+  assert.equal(generic.code, 'SEGREGATION_OF_DUTIES');
 });
