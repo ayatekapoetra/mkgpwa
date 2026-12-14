@@ -17,12 +17,17 @@ import { DocumentDownload } from 'iconsax-react';
 
 import MainCard from 'components/MainCard';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
-import AlertNotification from 'components/@extended/AlertNotification';
 import BtnBack from 'components/BtnBack';
 import { APP_DEFAULT_PATH } from 'config';
 import { openNotification } from 'api/notification';
 import { useGetGudang } from 'api/gudang';
-import { useShowStokopname, createStokopnameDraft, updateStokopnameDraft, downloadStokopnameTemplate } from 'api/stokopname';
+import {
+  useShowStokopname,
+  createStokopnameDraft,
+  updateStokopnameDraft,
+  downloadStokopnameTemplate,
+  getStokopnameErrorMessage
+} from 'api/stokopname';
 
 import StokopnameForm, { createEmptyItem } from './form';
 
@@ -65,11 +70,12 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
       anchor.click();
       anchor.remove();
       window.URL.revokeObjectURL(url);
-      openNotification({ title: 'success', message: 'Template stockopname berhasil diunduh', alert: { color: 'success' } });
+      openNotification({ open: true, title: 'Berhasil', message: 'Template stockopname berhasil diunduh', alert: { color: 'success' } });
     } catch (error) {
       openNotification({
-        title: 'error',
-        message: error?.response?.data?.message || error?.message || 'Gagal mengunduh template',
+        open: true,
+        title: 'Unduh template gagal',
+        message: getStokopnameErrorMessage(error, { label: 'mengunduh template' }),
         alert: { color: 'error' }
       });
     } finally {
@@ -139,7 +145,8 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
       if (mode === 'edit') {
         await updateStokopnameDraft(id, payload);
         openNotification({
-          title: 'success',
+          open: true,
+          title: 'Berhasil',
           message: 'Draft Stockopname berhasil diperbarui',
           alert: { color: 'success' }
         });
@@ -147,7 +154,8 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
       } else {
         const result = await createStokopnameDraft(payload);
         openNotification({
-          title: 'success',
+          open: true,
+          title: 'Berhasil',
           message: 'Draft Stockopname berhasil dibuat',
           alert: { color: 'success' }
         });
@@ -155,9 +163,11 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
       }
     } catch (error) {
       openNotification({
-        title: 'error',
-        message: error?.response?.data?.message || error?.message || 'Gagal menyimpan draft',
-        alert: { color: 'error' }
+        open: true,
+        title: 'Simpan draft gagal',
+        message: getStokopnameErrorMessage(error, { action: mode === 'edit' ? 'update' : 'create', label: 'menyimpan draft' }),
+        alert: { color: 'error' },
+        autoHideDuration: 12000
       });
     } finally {
       setSubmitting(false);
@@ -184,7 +194,6 @@ export default function StokopnameFormScreen({ id = null, mode = 'create' }) {
       <MainCard 
         title={<BtnBack href={mode === 'edit' ? `/warehouse/stokopname/${id}` : '/warehouse/stokopname'} />} 
         content>
-        <AlertNotification />
         <Formik enableReinitialize initialValues={initialValues} validationSchema={validationSchema} onSubmit={handleSubmit}>
           {(formikProps) => (
             <Stack spacing={3}>

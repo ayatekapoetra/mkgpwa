@@ -12,6 +12,49 @@ export const endpoints = {
   optionsUsers: '/warehouse/stokopnames/options/users'
 };
 
+// Hak akses (sys_accesspermission) yang dibutuhkan tiap aksi dokumen.
+const ACTION_PERMISSION = {
+  create: 'insert',
+  update: 'update',
+  'request-approval': 'validate',
+  approve: 'approve',
+  close: 'accept',
+  cancel: 'remove'
+};
+
+/**
+ * Pesan error yang bisa dipahami user untuk aksi Stockopname.
+ * `error` bisa berupa body JSON BE ({ message, code, errors }) hasil interceptor axios,
+ * Error biasa (offline), atau AxiosError tanpa response (server tidak terjangkau).
+ */
+export function getStokopnameErrorMessage(error, { action, label = 'memproses aksi' } = {}) {
+  const code = error?.code;
+  const rawMessage = String(error?.message || error?.response?.data?.message || '').trim();
+
+  if (code === 'FORBIDDEN' || rawMessage === 'Forbidden') {
+    const perm = ACTION_PERMISSION[action];
+    return `Anda tidak memiliki hak akses untuk ${label}.${perm ? `\nMinta admin mengaktifkan hak "${perm}" pada menu Stockopname di Setting Akses Menu.` : ''}`;
+  }
+  if (code === 'INVALID_STATUS_TRANSITION') {
+    return `${rawMessage}\nStatus dokumen mungkin sudah diubah oleh user lain. Data halaman ini sudah dimuat ulang.`;
+  }
+  if (rawMessage.includes('rack_id') || rawMessage.includes('ER_BAD_NULL_ERROR') || rawMessage.includes('RACK_NULL')) {
+    return 'Terjadi kesalahan rekap stok. Silakan hubungi administrator untuk memperbaiki data dokumen ini.';
+  }
+  if (rawMessage === 'Network Error' || code === 'ERR_NETWORK') {
+    return 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+  }
+
+  // Validasi (422): tampilkan maksimal 3 pesan field pertama.
+  const fieldErrors = error?.errors && typeof error.errors === 'object' ? Object.values(error.errors).flat().filter(Boolean) : [];
+  if (fieldErrors.length) {
+    const extra = fieldErrors.length > 3 ? `\n…dan ${fieldErrors.length - 3} kesalahan lain` : '';
+    return `Data belum valid:\n${fieldErrors.slice(0, 3).join('\n')}${extra}`;
+  }
+
+  return rawMessage || `Gagal ${label}. Silakan coba lagi.`;
+}
+
 const buildQueryString = (params = {}) => {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
