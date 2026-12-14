@@ -3,7 +3,7 @@ import useSWR from 'swr';
 
 import axiosServices, { fetcher } from 'utils/axios';
 
-// Jurnal integrasi "Menunggu Post" yang ditolak akuntan di mkgkeu — tab "Jurnal Ditolak" di /integration-issues.
+// Jurnal integrasi mkgkeu (Disetujui, belum di-post) yang ditolak akuntan — tab "Jurnal Ditolak" di /integration-issues.
 const endpoint = '/integration-issues/rejections';
 const EMPTY_COUNTS = { OPEN: 0, RESOLVED: 0 };
 

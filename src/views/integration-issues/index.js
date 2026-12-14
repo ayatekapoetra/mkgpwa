@@ -671,7 +671,7 @@ export default function IntegrationIssuesScreen() {
               <Stack direction="row" spacing={1} alignItems="center">
                 <span>{PAGE_TABS.rejection.label}</span>
                 {openRejections > 0 && (
-                  <Tooltip title="Jurnal Menunggu Post yang ditolak akuntan di mkgkeu dan belum ditangani di mkgapp">
+                  <Tooltip title="Jurnal integrasi (Disetujui, belum di-post) yang ditolak akuntan di mkgkeu dan belum ditangani di mkgapp">
                     <Chip size="small" color="error" label={openRejections.toLocaleString('id-ID')} sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
                   </Tooltip>
                 )}

@@ -187,7 +187,7 @@ export default function RejectionPanel() {
   return (
     <Stack spacing={2}>
       <Alert severity="info" icon={<InfoCircle size={18} />}>
-        Jurnal dari mkgapp yang <b>ditolak akuntan di mkgkeu</b> saat masih <b>Menunggu Post</b>. Jurnal yang ditolak tidak pernah masuk buku
+        Jurnal dari mkgapp yang <b>ditolak akuntan di mkgkeu</b> saat masih berstatus <b>Disetujui</b> (belum di-post). Jurnal yang ditolak tidak pernah masuk buku
         besar, sehingga dokumen sumbernya perlu diperbaiki atau dibatalkan di mkgapp mengikuti langkah di setiap kartu. Pembayaran yang
         jurnalnya ditolak sudah boleh di-rollback. Data ditarik otomatis berkala dari akuntansi.
       </Alert>
