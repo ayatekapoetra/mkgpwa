@@ -27,7 +27,6 @@ import Typography from '@mui/material/Typography';
 import MainCard from 'components/MainCard';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import BtnBack from 'components/BtnBack';
-import AlertNotification from 'components/@extended/AlertNotification';
 import { APP_DEFAULT_PATH } from 'config';
 import { openNotification } from 'api/notification';
 import {
@@ -36,10 +35,17 @@ import {
   requestApprovalStokopname,
   approveStokopname,
   closeStokopname,
-  cancelStokopname
+  cancelStokopname,
+  getStokopnameErrorMessage
 } from 'api/stokopname';
 
 moment.locale('id');
+
+const ACTIONS = {
+  'request-approval': { label: 'Request Approval', run: requestApprovalStokopname, success: 'Dokumen berhasil diajukan approval' },
+  approve: { label: 'Approve', run: approveStokopname, success: 'Dokumen berhasil disetujui, stok rack sudah disesuaikan' },
+  close: { label: 'Close', run: closeStokopname, success: 'Dokumen berhasil ditutup' }
+};
 
 const statusConfig = {
   draft: { color: 'default', label: 'Draft' },
@@ -82,12 +88,13 @@ export default function StokopnameShowScreen({ id }) {
     try {
       const result = await cancelStokopname(id, cancelReason.trim());
       if (result && result.success === false) throw new Error(result.message || 'Gagal membatalkan dokumen');
-      openNotification({ title: 'success', message: result?.message || 'Dokumen berhasil dibatalkan', alert: { color: 'success' } });
+      openNotification({ open: true, title: 'Berhasil', message: result?.message || 'Dokumen berhasil dibatalkan', alert: { color: 'success' } });
       setCancelOpen(false);
       setCancelReason('');
       mutate();
     } catch (error) {
-      setCancelError(error?.response?.data?.message || error?.message || 'Gagal membatalkan dokumen');
+      if (error?.code === 'INVALID_STATUS_TRANSITION') mutate();
+      setCancelError(getStokopnameErrorMessage(error, { action: 'cancel', label: 'membatalkan dokumen' }));
     } finally {
       setActing('');
     }
@@ -98,32 +105,21 @@ export default function StokopnameShowScreen({ id }) {
   const permissions = data?.permissions || null;
 
   const handleAction = async (action) => {
+    const config = ACTIONS[action];
+    if (!config) return;
     setActing(action);
     try {
-      let message = '';
-      if (action === 'request-approval') {
-        await requestApprovalStokopname(id);
-        message = 'Dokumen berhasil diajukan approval';
-      } else if (action === 'approve') {
-        await approveStokopname(id);
-        message = 'Dokumen berhasil disetujui';
-      } else if (action === 'close') {
-        await closeStokopname(id);
-        message = 'Dokumen berhasil ditutup';
-      }
-      openNotification({ title: 'success', message, alert: { color: 'success' } });
+      await config.run(id);
+      openNotification({ open: true, title: 'Berhasil', message: config.success, alert: { color: 'success' } });
       mutate();
     } catch (error) {
-      const rawMsg = error?.response?.data?.message || error?.message || 'Gagal memproses aksi';
-      const friendlyMsg =
-        action === 'approve' &&
-        (rawMsg.includes('rack_id') || rawMsg.includes('ER_BAD_NULL_ERROR') || rawMsg.includes('RACK_NULL'))
-          ? 'Terjadi kesalahan rekap stok. Silakan hubungi administrator untuk memperbaiki data dokumen ini.'
-          : rawMsg;
+      if (error?.code === 'INVALID_STATUS_TRANSITION' || error?.code === 'NOT_FOUND') mutate();
       openNotification({
-        title: 'error',
-        message: friendlyMsg,
-        alert: { color: 'error' }
+        open: true,
+        title: `${config.label} gagal`,
+        message: getStokopnameErrorMessage(error, { action, label: config.label.toLowerCase() }),
+        alert: { color: 'error' },
+        autoHideDuration: 12000
       });
     } finally {
       setActing('');
@@ -156,7 +152,6 @@ export default function StokopnameShowScreen({ id }) {
         ]}
       />
       <MainCard title={<BtnBack href="/warehouse/stokopname" />} content>
-        <AlertNotification />
         <Stack spacing={3}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Chip size="small" label={status.label} color={status.color} sx={{ textTransform: 'capitalize', fontWeight: 600 }} />
@@ -315,7 +310,11 @@ export default function StokopnameShowScreen({ id }) {
             onChange={(event) => setCancelReason(event.target.value)}
             helperText="Minimal 5 karakter, mis. hitungan sudah tidak berlaku"
           />
-          {cancelError ? <Alert severity="error" sx={{ mt: 2 }}>{cancelError}</Alert> : null}
+          {cancelError ? (
+            <Alert severity="error" sx={{ mt: 2, whiteSpace: 'pre-line' }}>
+              {cancelError}
+            </Alert>
+          ) : null}
         </DialogContent>
         <DialogActions>
           <Button color="secondary" onClick={() => setCancelOpen(false)} disabled={acting === 'cancel'}>

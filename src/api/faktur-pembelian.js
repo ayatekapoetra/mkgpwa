@@ -37,6 +37,11 @@ const permissionDefaults = {
   can_upload_attachment: false,
   can_replace_attachment: false,
   can_remove_attachment: false,
+  // Koreksi faktur & edit catatan (lihat FakturPembelianController.show).
+  can_edit_note: false,
+  can_request_correction: false,
+  can_view_correction_queue: false,
+  can_approve_correction: false,
 };
 
 const isOn = (v) =>
@@ -246,13 +251,39 @@ export async function createPaymentPlans(body) {
 // PRD-APINV-002 Tahap 1 — Koreksi faktur pembelian
 // ---------------------------------------------------------------------------
 
-const correctionError = (error, fallback) =>
-  new Error(
-    error?.response?.data?.diagnostic?.error ||
-      error?.response?.data?.diagnostic?.message ||
-      error?.message ||
-      fallback,
-  );
+/** Saran tindak lanjut per kode error koreksi (lihat InvoiceCorrectionService & controller). */
+export const CORRECTION_ERROR_HINTS = {
+  SEGREGATION_OF_DUTIES:
+    "Persetujuan/penolakan harus dilakukan user lain yang memiliki izin Approve pada menu Antrian Koreksi Faktur.",
+  FORBIDDEN: "Minta administrator memberi izin yang sesuai pada menu Faktur Pembelian / Antrian Koreksi Faktur.",
+  INVALID_STATUS: "Pengajuan ini sudah diputuskan oleh user lain. Muat ulang antrian untuk melihat status terbaru.",
+  NOT_FOUND: "Pengajuan atau fakturnya tidak ditemukan (mungkin faktur sudah di-rollback). Muat ulang antrian.",
+  FULL_CORRECTION_DISABLED: "Tolak pengajuan ini, lalu lakukan Rollback faktur dan buat ulang dengan nilai yang benar.",
+  DUPLICATE_KODE: "Periksa kembali No. invoice vendor. Bila nomornya salah, tolak dan minta pengaju mengajukan ulang.",
+  CORRECTION_PENDING: "Faktur ini masih punya pengajuan yang menunggu. Tunggu sampai diputuskan di Antrian Koreksi Faktur.",
+  NO_CHANGES: "Ubah minimal satu field sebelum mengajukan koreksi.",
+  ALASAN_REQUIRED: "Isi alasan terlebih dahulu.",
+  FIELD_NOT_CORRECTABLE: "Catatan diubah langsung lewat tombol Edit Jatuh Tempo / Catatan.",
+};
+
+/** Error koreksi dengan pesan server, kode, dan saran tindak lanjut. */
+const correctionError = (error, fallback) => {
+  // Interceptor axios me-reject dengan body respons ({ diagnostic }), bukan objek AxiosError.
+  const diagnostic = error?.response?.data?.diagnostic || error?.diagnostic || null;
+  const serverMessage = typeof diagnostic?.error === "string" ? diagnostic.error : diagnostic?.message;
+  const err = new Error(serverMessage || error?.message || fallback);
+  err.code = diagnostic?.code || error?.code || null;
+  err.hint = CORRECTION_ERROR_HINTS[err.code] || null;
+  return err;
+};
+
+/** Teks multi-baris untuk toast/alert: pesan server, saran, dan kode error. */
+export function correctionErrorMessage(error, fallback = "Terjadi kesalahan") {
+  const lines = [error?.message || fallback];
+  if (error?.hint) lines.push(error.hint);
+  if (error?.code) lines.push(`Kode: ${error.code}`);
+  return lines.join("\n");
+}
 
 /** Antrian pengajuan koreksi untuk Accounting. */
 export function useCorrectionQueue(params = {}, enabled = true) {
@@ -287,6 +318,8 @@ export function useCorrectionQueue(params = {}, enabled = true) {
       perPage: Number(meta.limit) || 25,
       total: Number(meta.total) || rows.length,
       lastPage: Number(meta.total_pages) || 1,
+      counts: meta.counts || {},
+      permissions: payload?.permissions || {},
       loading: isLoading,
       validating: isValidating,
       error,

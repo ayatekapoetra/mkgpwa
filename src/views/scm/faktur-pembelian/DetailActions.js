@@ -5,7 +5,8 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import { decideVoidRequest, useVoidRequests, requestVoidFakturPembelian, rollbackFakturPembelian, sendFakturToPayment, updateFakturPembelian } from "api/faktur-pembelian";
 
 const isOn = (value) => value === true || value === 1 || ["Y", "1", "TRUE"].includes(String(value).toUpperCase());
-const administrative = "Approval administratif saja. Tidak membatalkan faktur atau membalik jurnal.";
+const administrative = "Request Void hanya mencatat permintaan & keputusan pembatalan untuk audit. Faktur, pembayaran, dan jurnal TIDAK berubah.";
+const voidHowTo = "Untuk benar-benar membatalkan: rollback pembayarannya terlebih dahulu, lalu Rollback faktur ini.";
 
 export default function DetailActions({ id, header, permissions = {}, refresh }) {
   const [dialog, setDialog] = useState("");
@@ -42,6 +43,9 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
   const canRollback = isOn(permissions.can_rollback);
   const canVoid = isOn(permissions.can_request_void) && !pending;
   const canDecide = isOn(permissions.can_approve_void) && Boolean(pending);
+  // Catatan boleh diubah kapan saja; jatuh tempo hanya sebelum ada pembayaran.
+  const canEditDueDate = isOn(permissions.can_update);
+  const canEditNote = canEditDueDate || isOn(permissions.can_edit_note);
   const decision = dialog === "approve" ? "APPROVED" : "REJECTED";
 
   const openDialog = (action) => {
@@ -55,7 +59,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
 
   const submit = async (action) => {
     if (lock.current || inactive || needsRefresh) return;
-    if (action === "edit" && (!isOn(permissions.can_update) || !dueDate)) return;
+    if (action === "edit" && (!canEditNote || (canEditDueDate && !dueDate))) return;
     if (action === "payment" && !canSend) return;
     if (action === "rollback" && (!canRollback || !reason.trim())) return;
     if (action === "void" && (!canVoid || voidDisabled || !reason.trim())) return;
@@ -65,8 +69,8 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
     setMessage(null);
     try {
       if (action === "edit") {
-        await updateFakturPembelian(id, { next_due_date: dueDate, narasi });
-        setMessage({ severity: "success", text: "Jatuh tempo dan narasi disimpan." });
+        await updateFakturPembelian(id, canEditDueDate ? { next_due_date: dueDate, narasi } : { narasi });
+        setMessage({ severity: "success", text: canEditDueDate ? "Jatuh tempo dan catatan disimpan." : "Catatan disimpan." });
       } else if (action === "payment") {
         const result = await sendFakturToPayment(id);
         if (result?.failed?.length || result?.created?.length !== 1) throw new Error(result?.failed?.map((item) => item.message).join("; ") || "Rencana pembayaran belum terkonfirmasi. Muat ulang detail sebelum mencoba lagi.");
@@ -101,7 +105,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
     <Box sx={{ borderTop: "1px solid", borderColor: "divider", mt: 2 }}>
       <Stack spacing={1.5} sx={{ p: 2 }}>
         <Typography variant="subtitle2">Approval Request Void</Typography>
-        <Typography variant="caption">{administrative}</Typography>
+        <Typography variant="caption">{administrative} {voidHowTo}</Typography>
         {loading && <Typography role="status">Memuat riwayat Request Void…</Typography>}
         {error && <Alert severity="warning">{error.code === "VOID_SCHEMA_MISSING" ? "fitur belum tersedia" : error.message || "Gagal memuat riwayat Request Void. Muat ulang untuk mencoba lagi."}</Alert>}
         {!loading && !error && <>
@@ -120,7 +124,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
           {message && <Alert severity={message.severity}>{message.text}</Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} flexWrap="wrap">
             <Button variant="contained" disabled={disabled || !canSend} onClick={() => submit("payment")}>Kirim Ke Pembayaran</Button>
-            {isOn(permissions.can_update) && <Button variant="outlined" disabled={disabled} onClick={() => openDialog("edit")}>Edit Jatuh Tempo / Narasi</Button>}
+            {canEditNote && <Button variant="outlined" disabled={disabled} onClick={() => openDialog("edit")}>{canEditDueDate ? "Edit Jatuh Tempo / Catatan" : "Edit Catatan"}</Button>}
             {canRollback && <Button color="error" variant="outlined" disabled={disabled} onClick={() => openDialog("rollback")}>Rollback</Button>}
             {canVoid && <Button color="warning" variant="outlined" disabled={voidDisabled} onClick={() => openDialog("void")}>Request Void</Button>}
             {canDecide && <>
@@ -134,22 +138,22 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
       </Box>
       <Dialog open={Boolean(dialog)} onClose={() => { if (!busy) setDialog(""); }} fullWidth maxWidth="sm" aria-labelledby="faktur-action-title">
         <Box component="form" onSubmit={(event) => { event.preventDefault(); return submit(dialog); }}>
-          <DialogTitle id="faktur-action-title">{dialog === "edit" ? "Edit terbatas" : dialog === "rollback" ? "Konfirmasi Rollback" : ["approve", "reject"].includes(dialog) ? `${decision === "APPROVED" ? "Setujui" : "Tolak"} Request Void` : "Request Void"}</DialogTitle>
+          <DialogTitle id="faktur-action-title">{dialog === "edit" ? (canEditDueDate ? "Edit Jatuh Tempo / Catatan" : "Edit Catatan") : dialog === "rollback" ? "Konfirmasi Rollback" : ["approve", "reject"].includes(dialog) ? `${decision === "APPROVED" ? "Setujui" : "Tolak"} Request Void` : "Request Void"}</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {dialog === "edit" ? <>
-                <TextField autoFocus required label="Jatuh Tempo" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} InputLabelProps={{ shrink: true }} disabled={busy} />
-                <TextField label="Catatan / Narasi" multiline minRows={3} value={narasi} onChange={(event) => setNarasi(event.target.value)} disabled={busy} />
-                <Typography variant="body2">Nilai, qty, harga, PPN, item, dan nominal termin tidak dapat diubah.</Typography>
+                <TextField autoFocus={canEditDueDate} required={canEditDueDate} label="Jatuh Tempo" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} InputLabelProps={{ shrink: true }} disabled={busy || !canEditDueDate} helperText={canEditDueDate ? undefined : "Terkunci karena faktur sudah memiliki pembayaran."} />
+                <TextField autoFocus={!canEditDueDate} label="Catatan / Narasi" multiline minRows={3} value={narasi} onChange={(event) => setNarasi(event.target.value)} disabled={busy} inputProps={{ maxLength: 255 }} />
+                <Typography variant="body2">No. invoice vendor, tanggal faktur, penerima, rekening, dan bank diubah lewat <b>Ajukan Koreksi</b> (perlu persetujuan). Nilai, qty, harga, PPN, dan item tidak dapat diubah — gunakan Rollback lalu buat ulang.</Typography>
               </> : <>
-                <Alert severity="warning">{dialog === "rollback" ? "Faktur akan dinonaktifkan. PO/PD tetap close. Tindakan ini tidak membuka kembali dokumen sumber." : administrative}</Alert>
+                <Alert severity="warning">{dialog === "rollback" ? "Faktur akan dinonaktifkan. PO/PD tetap close. Tindakan ini tidak membuka kembali dokumen sumber." : `${administrative} ${voidHowTo}`}</Alert>
                 <TextField autoFocus required label="Alasan" multiline minRows={3} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} />
               </>}
             </Stack>
           </DialogContent>
           <DialogActions>
             <Button disabled={busy} onClick={() => setDialog("")}>Batal</Button>
-            <Button type="submit" variant="contained" disabled={busy || (dialog === "edit" ? !dueDate : !reason.trim())}>{busy ? "Menyimpan…" : "Konfirmasi"}</Button>
+            <Button type="submit" variant="contained" disabled={busy || (dialog === "edit" ? canEditDueDate && !dueDate : !reason.trim())}>{busy ? "Menyimpan…" : "Konfirmasi"}</Button>
           </DialogActions>
         </Box>
       </Dialog>

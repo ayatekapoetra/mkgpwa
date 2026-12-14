@@ -66,7 +66,8 @@ import {
   Hospital,
   Lifebuoy,
   Framer,
-  GasStation
+  GasStation,
+  Clock
 } from 'iconsax-react';
 
 const normalizeIconKey = (value) =>
@@ -150,6 +151,8 @@ const iconMap = {
   Hospital: Hospital,
   Lifebuoy: Lifebuoy,
   Receipt21: Receipt21,
+  // Antrian Koreksi Faktur (sys_submenupermission id 64, icon 'Clock')
+  Clock: Clock,
   // Aliases for common names`
   dom: Diagram,
   equipment: Truck,

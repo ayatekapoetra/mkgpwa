@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Alert,
+  Badge,
   Box,
   Button,
   CircularProgress,
@@ -10,9 +12,10 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { Filter as FilterIcon, Refresh as RefreshIcon } from "iconsax-react";
+import { Clock, Filter as FilterIcon, Refresh as RefreshIcon } from "iconsax-react";
 
 import {
+  useCorrectionQueue,
   useFakturPembelianAccess,
   useFakturPembelianSummary,
   useGetFakturPembelian,
@@ -46,6 +49,8 @@ export default function FakturPembelianPage() {
   } = useFakturPembelianAccess();
 
   const canRead = Boolean(permissions?.can_read);
+  // Jumlah pengajuan koreksi yang menunggu persetujuan (limit 1: cukup ambil total).
+  const { total: pendingCorrections } = useCorrectionQueue({ status: "MENUNGGU_VERIFIKASI", limit: 1 }, canRead);
 
   const listParams = useMemo(
     () => ({
@@ -152,6 +157,11 @@ export default function FakturPembelianPage() {
         secondary={
           canRead ? (
             <Stack direction="row" spacing={1.5} alignItems="center">
+              <Badge color="warning" badgeContent={pendingCorrections} max={99}>
+                <Button component={Link} href="/faktur-pembelian/koreksi" variant="outlined" color="warning" startIcon={<Clock size={18} />}>
+                  Antrian Koreksi
+                </Button>
+              </Badge>
               <IconButton
                 color="secondary"
                 onClick={() => {
