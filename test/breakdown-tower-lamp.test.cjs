@@ -16,7 +16,8 @@ const compiled = Promise.all([apiFile, formFile, utilsFile].map(async (file) => 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const towerLamp = { id: 900, kode: 'TL-001', nama: 'Tower Lamp 6 kW', kategori: 'TL' };
 const towerLampTLS = { id: 901, kode: 'TLS-001', nama: 'Tower Lamp Solar', kategori: 'TLS' };
-const production = [{ id: 1, kode: 'EX-001', kategori: 'HE' }, { id: 2, kode: 'LT-001', kategori: 'LT' }, towerLampTLS];
+const forklift = { id: 720, kode: 'FL 03', nama: 'Forklift', kategori: 'FL' };
+const allEquipment = [{ id: 1, kode: 'EX-001', kategori: 'HE' }, { id: 2, kode: 'LT-001', kategori: 'LT' }, towerLampTLS, towerLamp, forklift];
 
 async function load(file, dependencies) {
   const module = { exports: {} };
@@ -35,11 +36,11 @@ function transport({ paginated = false, failure, duplicate = false } = {}) {
     async get(url, config) {
       requests.push({ url, config });
       if (failure === url) throw new Error('Network error');
-      if (url === '/master/equipment/produksi') return { data: { rows: duplicate ? [...production, { ...towerLamp, id: '900' }, { ...towerLampTLS, id: '901' }] : production } };
+      assert.notEqual(url, '/master/equipment/produksi', '/produksi membatasi kategori; breakdown harus memakai /master/equipment/list');
       if (url === '/master/equipment/list') {
-        assert.equal(config.params.kategori, 'TL');
-        const lamps = [towerLamp];
-        return { data: { rows: paginated ? { data: lamps, page: 1, lastPage: 1 } : lamps } };
+        assert.equal(config?.params?.kategori, undefined, 'daftar equipment breakdown tidak boleh dibatasi kategori');
+        const rows = duplicate ? [...allEquipment, { ...towerLamp, id: '900' }, { ...forklift, id: '720' }] : allEquipment;
+        return { data: { rows: paginated ? { data: rows, page: 1, lastPage: 1 } : rows } };
       }
       const data = {
         '/master/cabang/list': [{ id: 3, nama: 'Site' }],
@@ -67,42 +68,35 @@ async function api(client, hooks = { useMemo: (factory) => factory() }, detail) 
 }
 
 for (const paginated of [false, true]) {
-  test(`breakdown masters include TL alongside existing HE/LT/TLS for ${paginated ? 'paginated' : 'flat'} equipment responses`, async () => {
+  test(`breakdown masters load every active equipment category (HE/LT/TLS/TL/FL) for ${paginated ? 'paginated' : 'flat'} responses`, async () => {
     const client = transport({ paginated });
     const { getBreakdownMasters } = await api(client);
     const result = await getBreakdownMasters();
-    assert.deepEqual(Array.from(result.equipments, (row) => row.kategori), ['HE', 'LT', 'TLS', 'TL']);
+    assert.deepEqual(Array.from(result.equipments, (row) => row.kategori), ['HE', 'LT', 'TLS', 'TL', 'FL']);
     assert.equal(result.equipments.find((row) => row.id === 900).nama, towerLamp.nama);
     assert.equal(result.equipments.find((row) => row.id === 901).nama, towerLampTLS.nama);
+    assert.equal(result.equipments.find((row) => row.id === 720).kode, forklift.kode);
     assert.equal(result._failed.length, 0);
     assert.equal(result.pengawases[0].id, 7);
-    assert.equal(client.requests.length, 7);
-    assert.equal(Object.hasOwn(result, 'towerLamps'), false);
+    assert.equal(client.requests.length, 6);
+    assert.equal(client.requests.filter((r) => r.url.startsWith('/master/equipment/')).length, 1);
   });
 }
 
-test('merged equipment uses unique IDs even when production already includes Tower Lamp TL and TLS', async () => {
+test('equipment options stay unique by ID even when the response repeats an ID as string', async () => {
   const { getBreakdownMasters } = await api(transport({ duplicate: true }));
   const result = await getBreakdownMasters();
-  assert.equal(result.equipments.length, 4);
+  assert.equal(result.equipments.length, 5);
   assert.equal(result.equipments.filter((row) => String(row.id) === '900').length, 1);
-  assert.equal(result.equipments.filter((row) => String(row.id) === '901').length, 1);
+  assert.equal(result.equipments.filter((row) => String(row.id) === '720').length, 1);
 });
 
-test('a TL request failure preserves production options and reports the missing category', async () => {
+test('an equipment request failure keeps other masters and reports equipments as failed', async () => {
   const { getBreakdownMasters } = await api(transport({ failure: '/master/equipment/list' }));
   const result = await getBreakdownMasters();
-  assert.deepEqual(Array.from(result.equipments, (row) => row.kategori), ['HE', 'LT', 'TLS']);
-  assert.ok(result._failed.includes('equipment TL'));
+  assert.equal(result.equipments.length, 0);
+  assert.deepEqual(Array.from(result._failed), ['equipments']);
   assert.equal(result.lokasis.length, 1);
-});
-
-test('TL remains available if the production request fails', async () => {
-  const { getBreakdownMasters } = await api(transport({ failure: '/master/equipment/produksi' }));
-  const result = await getBreakdownMasters();
-  assert.equal(result.equipments.length, 1);
-  assert.equal(result.equipments[0].kategori, 'TL');
-  assert.ok(result._failed.includes('equipments'));
 });
 
 function hookRuntime() {
@@ -188,18 +182,33 @@ test('the edit form resolves a stored TL equipment ID against the loaded options
   assert.equal(equipment.props.isOptionEqualToValue(equipment.props.value, { id: '900' }), true);
 });
 
-test('towerLamps response supporting TLS category is accepted and merged without duplicate IDs', async () => {
-  const client = transport();
-  const origGet = client.get;
-  client.get = async (url, config) => {
-    if (url === '/master/equipment/list') {
-      return { data: { rows: [towerLamp, { id: 902, kode: 'TLS-002', nama: 'Tower Lamp Mobile', kategori: 'TLS' }] } };
-    }
-    return origGet(url, config);
-  };
-  const { getBreakdownMasters } = await api(client);
-  const result = await getBreakdownMasters();
-  assert.ok(result.equipments.find((row) => row.id === 902 && row.kategori === 'TLS'));
+test('Forklift (FL) is selectable in the actual create form and submitted as equipment_id', async () => {
+  const f = await formFixture();
+  let nodes = f.render();
+  const equipment = autocomplete(nodes, 'Equipment');
+  const fl = equipment.props.options.find((row) => row.kategori === 'FL');
+  assert.ok(fl, 'equipment kategori FL harus ada di pilihan');
+  assert.match(equipment.props.getOptionLabel(fl), /FL 03.*Forklift/);
+  equipment.props.onChange(null, fl);
+  for (const label of ['Lokasi Kerja', 'Pengawas', 'Penyewa']) {
+    const input = autocomplete(nodes, label);
+    input.props.onChange(null, input.props.options[0]);
+  }
+  nodes.find((node) => node.type === 'TextField' && node.props.label === 'Waktu Breakdown').props.onChange({ target: { value: '2026-12-14T08:00' } });
+  nodes.find((node) => node.type === 'Select' && node.props.label === 'Kategori *').props.onChange({ target: { value: 'ELECTRICAL' } });
+  nodes.find((node) => node.type === 'TextField' && node.props.label === 'Deskripsi Problem').props.onChange({ target: { value: 'Forklift tidak bisa start' } });
+  nodes = f.render();
+  assert.equal(autocomplete(nodes, 'Equipment').props.value.id, 720);
+  await nodes.find((node) => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.equal(f.client.posts.length, 1);
+  assert.equal(f.client.posts[0].body.equipment_id, 720);
+});
+
+test('the edit form resolves a stored FL equipment ID against the loaded options', async () => {
+  const f = await formFixture({ id: 57, equipment_id: '720', breakdown_at: '2026-12-14 08:00:00', items: [] });
+  const equipment = autocomplete(f.render(), 'Equipment');
+  assert.equal(equipment.props.value.id, 720);
+  assert.equal(equipment.props.value.kategori, 'FL');
 });
 
 test('Tower Lamp TLS is selectable in the actual create form and submitted as equipment_id', async () => {

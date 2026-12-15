@@ -112,7 +112,8 @@ export function toPollItem(row) {
       method: item.metode || null,
       quantity: decimal(item.qty || 1, `Qty item ${row.kode}`),
       unit: item.satuan || item.barang?.satuan || null,
-      unit_price: decimal(item.harga || item.harga_satuan || 0, `Harga item ${row.kode}`, 2),
+      // trx_pengajuan_nonpart_items.harga = DECIMAL(20,3): harga satuan sah sampai 3 desimal (mis. 413.468/liter).
+      unit_price: decimal(item.harga || item.harga_satuan || 0, `Harga item ${row.kode}`, 3),
       grand_total: decimal(item.grandtotal || item.total || 0, `Total item ${row.kode}`, 2),
       coa_code: item.biaya_coa?.kode || null,
       coa_name: item.biaya_coa?.nama || null,

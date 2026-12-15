@@ -82,12 +82,26 @@ test('missing source items render a recoverable per-document error', () => {
   assertCannotSend(html);
 });
 
+test('unit price with 3 decimals (DECIMAL(20,3) column) is accepted', () => {
+  const fixture = { ...valid, items: [{ ...valid.items[0], qty: '1500', harga: '413.468', grandtotal: '688424.22' }], total: '688424.22' };
+  const html = render([fixture]);
+  assert.doesNotMatch(html, /memiliki lebih dari/);
+  assert.match(html, /PD-SYNTHETIC-ONLY/);
+});
+
 test('unsupported precision stays rejected without rounding or a global error page', () => {
-  const fixture = { ...valid, items: [{ ...valid.items[0], harga: '100.001' }] };
+  const fixture = { ...valid, items: [{ ...valid.items[0], harga: '100.0001' }] };
   const before = JSON.stringify(fixture);
   const html = render([fixture]);
-  assert.match(html, /Harga item PD-SYNTHETIC-ONLY memiliki lebih dari 2 desimal/);
+  assert.match(html, /Harga item PD-SYNTHETIC-ONLY memiliki lebih dari 3 desimal/);
   assert.equal(JSON.stringify(fixture), before, 'Validation must not change source amounts');
+  assertCannotSend(html);
+});
+
+test('grand total keeps the 2-decimal limit', () => {
+  const fixture = { ...valid, items: [{ ...valid.items[0], grandtotal: '100.005' }] };
+  const html = render([fixture]);
+  assert.match(html, /Total item PD-SYNTHETIC-ONLY memiliki lebih dari 2 desimal/);
   assertCannotSend(html);
 });
 

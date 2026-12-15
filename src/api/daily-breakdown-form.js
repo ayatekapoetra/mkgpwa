@@ -131,16 +131,16 @@ export async function downloadBreakdownPdf(params = {}) {
 }
 
 export async function getBreakdownMasters() {
-  const labels = ['cabangs', 'equipments', 'lokasis', 'penyewas', 'shifts', 'pengawases', 'towerLamps'];
+  const labels = ['cabangs', 'equipments', 'lokasis', 'penyewas', 'shifts', 'pengawases'];
   const requests = [
     axiosServices.get('/master/cabang/list'),
-    axiosServices.get('/master/equipment/produksi'),
+    // Semua equipment aktif tanpa batas kategori. /master/equipment/produksi hanya memuat
+    // HE/DT/LT/LV/AD/MD/TLS/TL, sehingga FL, GS, KP, TG, TR, WM dll. tidak bisa dipilih.
+    axiosServices.get('/master/equipment/list'),
     axiosServices.get('/master/lokasi-kerja/list'),
     axiosServices.get('/master/penyewa/list'),
     axiosServices.get('/master/shift/list'),
-    axiosServices.get('/master/karyawan/pengawas'),
-    // /produksi includes LT, but does not include the distinct TL (Tower Lamp) category.
-    axiosServices.get('/master/equipment/list', { params: { kategori: 'TL' } })
+    axiosServices.get('/master/karyawan/pengawas')
   ];
 
   const results = await Promise.allSettled(requests);
@@ -153,17 +153,12 @@ export async function getBreakdownMasters() {
       out[label] = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.rows) ? payload.rows : [];
     } else {
       out[label] = [];
-      _failed.push(label === 'towerLamps' ? 'equipment TL' : label);
+      _failed.push(label);
     }
   });
   const equipments = new Map();
-  const towerLamps = out.towerLamps.filter((item) => {
-    const kat = String(item?.kategori || '').trim().toUpperCase();
-    return kat === 'TL' || kat === 'TLS';
-  });
-  [...out.equipments, ...towerLamps].forEach((item) => {
+  out.equipments.forEach((item) => {
     if (item?.id != null) equipments.set(String(item.id), item);
   });
-  delete out.towerLamps;
   return { ...out, equipments: [...equipments.values()], _failed };
 }
