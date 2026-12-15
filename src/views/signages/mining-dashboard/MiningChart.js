@@ -114,8 +114,8 @@ export function FuelCompositionChart({ title, items = [], barColor, lineColor, b
           return <g key={item.key}>
             <title>{`${item.name}: Liter ${formatMetric(item.liters)}; Rasio ${formatMetric(item.literPerMt)} ${rightUnit}`}</title>
             {value !== null && <rect x={x(i) - slot * 0.3} y={y(value)} width={slot * 0.6} height={Math.max(0, BASELINE - y(value))} fill={barColor} rx="1" />}
-            <text x={x(i)} y={BASELINE + 13} fill={muted} fontSize="11" textAnchor="middle">
-              {lines.map((line, li) => <tspan key={li} x={x(i)} dy={li === 0 ? 0 : 13}>{line}</tspan>)}
+            <text x={x(i)} y={BASELINE + 14} fill={muted} fontSize="12" textAnchor="middle">
+              {lines.map((line, li) => <tspan key={li} x={x(i)} dy={li === 0 ? 0 : 14}>{line}</tspan>)}
             </text>
           </g>;
         })}
