@@ -72,16 +72,24 @@ export function FuelCompositionChart({ title, items = [], barColor, lineColor, b
   const lineValues = items.map((item) => chartValue(item.literPerMt)).filter((v) => v !== null);
   const max = Math.max(1, ...barValues) * 1.1;
   const rightMax = Math.max(1, ...lineValues) * 1.1;
-  // Revisi 15 Des 2026 (om boz): label sumbu X dulu dirotasi -45° sehingga area
-  // plot bar/line hanya memakai y 35-220 dari viewBox 320 tinggi. Label horizontal
-  // dipilih supaya pendek (Excavator, Vibro, Dozer, Grader, Tower Light, Lainnya)
-  // tetap satu baris, sedangkan nama dengan singkatan berkurung ("Dump Truck
-  // (DT)", "Water Truck (WT)", "Light Vehicle (LV)") dipecah 2 baris via <tspan>
-  // (pendekatan R2-b) + font label diperkecil 13→11 (R2-a) agar 9 kategori tidak
-  // overlap meski slot melebar. Ruang vertikal yang dibebaskan dari rotasi
-  // dipakai utk memperbesar plot: baseline turun 220→280 dan area plot naik
-  // 185→242 (+31%); area horizontal dilebarkan 800→850 (100-950, +6%) (R3).
-  const LEFT = 100;
+  // Revisi 15 Des 2026 (om boz, koreksi t_8878291d via t_df490c4c): label sumbu X
+  // HARUS fontSize 20, persis sama dgn fontSize empty-state "menunggu fitur
+  // input" di chart yang sama (baris ~126), bukan 12. Font 20 jauh lebih lebar
+  // (+67% dari 12) sehingga nama berkurung ("Dump Truck (DT)", "Water Truck
+  // (WT)", "Light Vehicle (LV)", "Tower Light") disingkat jadi DT/WT/LV/TL
+  // tanpa kurung (R2) — 1 baris per label, tspan 2-baris dibuang karena baris
+  // pertama ("Dump Truck" dll) sendiri sudah lebih lebar dari slot yang ada.
+  // Nama lain (Excavator, Vibro, Dozer, Grader, Lainnya) dibiarkan utuh — sudah
+  // cukup pendek bahkan di font 20. Diukur nyata via getComputedTextLength()
+  // (Arial/Roboto fallback) di font-size 20: terlebar "Excavator" 88.9px,
+  // terlebar ke-2 "Lainnya" 70.1px; pasangan terlebar bersebelahan butuh slot
+  // >= (88.9+70.1)/2 = 79.5. LEFT digeser 100→60 (ruang label sumbu-Y kiri
+  // masih cukup, angka Liter kiri max ~6 digit) agar slot naik 94.4→98.9,
+  // sisa margin ~19.4 unit per sisi terburuk — aman dari overlap utk 9
+  // kategori apa pun urutannya (diurutkan by Liter DESC, order data-dependent).
+  // RIGHT/TOP/BASELINE/PLOT_HEIGHT TIDAK diubah (posisi/tinggi chart & area
+  // plot tetap, tidak menambah tinggi slide — R3 no-scroll tetap dijaga).
+  const LEFT = 60;
   const RIGHT = 950;
   const TOP = 38;
   const BASELINE = 280;
@@ -89,10 +97,8 @@ export function FuelCompositionChart({ title, items = [], barColor, lineColor, b
   const slot = (RIGHT - LEFT) / Math.max(1, items.length);
   const x = (index) => LEFT + slot * (index + 0.5);
   const y = (value, right = false) => BASELINE - value / (right ? rightMax : max) * PLOT_HEIGHT;
-  const nameLines = (name) => {
-    const match = name.match(/^(.*) (\([^)]*\))$/);
-    return match ? [match[1], match[2]] : [name];
-  };
+  const AXIS_LABEL_OVERRIDE = { 'Dump Truck (DT)': 'DT', 'Water Truck (WT)': 'WT', 'Light Vehicle (LV)': 'LV', 'Tower Light': 'TL' };
+  const axisLabel = (name) => AXIS_LABEL_OVERRIDE[name] || name;
   return (
     <Box sx={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', flex: '1 1 auto', overflow: 'hidden' }}>
       <Typography component="h3" fontWeight={800} sx={{ fontSize: 'clamp(12px, 1.3vh, 15px)', flexShrink: 0 }}>{title}</Typography>
@@ -110,13 +116,10 @@ export function FuelCompositionChart({ title, items = [], barColor, lineColor, b
         {!empty && <line x1={LEFT} x2={RIGHT} y1={BASELINE} y2={BASELINE} stroke={theme.palette.divider} />}
         {items.map((item, i) => {
           const value = chartValue(item.liters);
-          const lines = nameLines(item.name);
           return <g key={item.key}>
             <title>{`${item.name}: Liter ${formatMetric(item.liters)}; Rasio ${formatMetric(item.literPerMt)} ${rightUnit}`}</title>
             {value !== null && <rect x={x(i) - slot * 0.3} y={y(value)} width={slot * 0.6} height={Math.max(0, BASELINE - y(value))} fill={barColor} rx="1" />}
-            <text x={x(i)} y={BASELINE + 14} fill={muted} fontSize="12" textAnchor="middle">
-              {lines.map((line, li) => <tspan key={li} x={x(i)} dy={li === 0 ? 0 : 14}>{line}</tspan>)}
-            </text>
+            <text x={x(i)} y={BASELINE + 16} fill={muted} fontSize="20" textAnchor="middle">{axisLabel(item.name)}</text>
           </g>;
         })}
         {!empty && lineSegments(items.map((item) => item.literPerMt)).map((segment, i) => <g key={i} data-axis="right">
