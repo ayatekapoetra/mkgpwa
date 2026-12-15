@@ -59,7 +59,7 @@ export default function MiningDashboardScreen() {
               flexShrink: 0,
               width: 'clamp(34px, 5vh, 48px)',
               height: 'clamp(34px, 5vh, 48px)',
-              borderRadius: '50%',
+              borderRadius: '22%',
               border: '2px solid',
               borderColor: 'primary.main',
               color: 'primary.main',
