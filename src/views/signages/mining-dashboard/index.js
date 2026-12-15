@@ -56,19 +56,17 @@ export default function MiningDashboardScreen() {
             role="img"
             aria-label="Logo Mining Dashboard"
             sx={{
-              flexShrink: 0,
-              width: 'clamp(34px, 5vh, 48px)',
-              height: 'clamp(34px, 5vh, 48px)',
-              borderRadius: '22%',
+              width: 38,
+              height: 38,
               border: '2px solid',
-              borderColor: 'primary.main',
-              color: 'primary.main',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 'clamp(13px, 1.9vh, 18px)',
-              fontWeight: 800,
-              letterSpacing: 0.5
+              borderColor: 'info.main',
+              borderRadius: 2,
+              display: 'grid',
+              placeItems: 'center',
+              color: 'info.main',
+              fontSize: 13,
+              fontWeight: 900,
+              boxShadow: `0 0 18px ${alpha(theme.palette.info.main, 0.25)}`
             }}
           >
             MD
