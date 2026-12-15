@@ -53,7 +53,10 @@ test('Top 3 Excavator/DT paling boros Fuel cards: empty state shows "menunggu fi
   assert.ok(filledHtml.includes('6.800,00 L'));
   // Filled Top 3 cards themselves must not show the empty-state note (other unrelated
   // empty metrics on this slide, e.g. Fuel Ratio Barging, legitimately still show it).
-  const topBorosSection = filledHtml.slice(filledHtml.indexOf('Top 3 Excavator Paling Boros Fuel (MTD)'), filledHtml.indexOf('Komposisi Fuel Mining per Jenis Unit'));
+  // Layout 15 Des 2026 (koreksi posisi): Top 3 cards now sit to the RIGHT of
+  // the Komposisi chart (same row), so they render AFTER it in the DOM.
+  assert.ok(filledHtml.indexOf('Komposisi Fuel Mining per Jenis Unit') < filledHtml.indexOf('Top 3 Excavator Paling Boros Fuel (MTD)'));
+  const topBorosSection = filledHtml.slice(filledHtml.indexOf('Top 3 Excavator Paling Boros Fuel (MTD)'));
   assert.ok(!topBorosSection.includes('menunggu fitur input'));
   // top_boros missing entirely (defensive) still renders empty-state, not blank/error.
   const missingHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: {} } }));

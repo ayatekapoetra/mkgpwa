@@ -69,9 +69,9 @@ export function ProductionSlide({ data = {} }) {
 }
 
 const jobNames = { mining: 'Mining', operation: 'Operation', barging: 'Barging', eksplorasi: 'Eksplorasi', rental: 'Rental', unclassified: 'Belum dikategorikan' };
-function TopBorosCard({ label, items = [] }) {
+function TopBorosCard({ label, items = [], sx = {} }) {
   const rows = (items || []).slice(0, 3);
-  return <Paper variant="outlined" sx={panelSx}>
+  return <Paper variant="outlined" sx={{ ...panelSx, ...sx }}>
     <Typography component="h3" sx={{ fontSize: 'clamp(10px, 1.05vh, 13px)', fontWeight: 800, mb: 'clamp(2px, 0.4vh, 6px)', flexShrink: 0 }}>{label}</Typography>
     {rows.length === 0
       ? <Typography sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', color: 'text.secondary' }}>- · {emptyNote}</Typography>
@@ -105,13 +105,15 @@ export function FuelSlide({ data = {}, warnings = [] }) {
       <Metric label="Fuel Ratio DT (Mining)" value={ratios.dt} unit="L/MT" color="warning" note="Liter DT Mining / ton Ore" />
       <Metric label="Fuel Ratio Barging" value="-" unit="L/MT" color="secondary" note={`Ore Barging: - · ${emptyNote}`}><Typography sx={{ fontSize: 'clamp(9px, 0.9vh, 12px)' }}>Liter Barging: {formatMetric(ratios.barging_liters)} L</Typography></Metric>
     </Box>
-    <Box sx={{ ...grid(2), flexShrink: 0 }}>
-      <TopBorosCard label="Top 3 Excavator Paling Boros Fuel (MTD)" items={topBoros.excavator} />
-      <TopBorosCard label="Top 3 DT Paling Boros Fuel (MTD)" items={topBoros.dt} />
+    <Box sx={{ ...grid(2), gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.65fr) minmax(0, 1fr)' }, flexShrink: 0, height: 'clamp(170px, 26vh, 280px)' }}>
+      <Paper variant="outlined" sx={panelSx}>
+        <FuelCompositionChart title="Komposisi Fuel Mining per Jenis Unit" items={buildFuelCompositionChart(data.mining_composition)} barColor={theme.palette.info.main} lineColor={theme.palette.success.main} />
+      </Paper>
+      <Stack spacing="clamp(4px, 0.6vh, 8px)" sx={{ minHeight: 0, minWidth: 0 }}>
+        <TopBorosCard label="Top 3 Excavator Paling Boros Fuel (MTD)" items={topBoros.excavator} sx={{ flex: '1 1 0', minHeight: 0 }} />
+        <TopBorosCard label="Top 3 DT Paling Boros Fuel (MTD)" items={topBoros.dt} sx={{ flex: '1 1 0', minHeight: 0 }} />
+      </Stack>
     </Box>
-    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(170px, 26vh, 280px)' }}>
-      <FuelCompositionChart title="Komposisi Fuel Mining per Jenis Unit" items={buildFuelCompositionChart(data.mining_composition)} barColor={theme.palette.info.main} lineColor={theme.palette.success.main} />
-    </Paper>
   </Stack>;
 }
 export function InventorySlide() {
