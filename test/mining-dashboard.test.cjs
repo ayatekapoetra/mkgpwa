@@ -50,6 +50,25 @@ test('summary envelope rejects diagnostic errors and malformed success instead o
   const rows = { contract_version: 1, production: {}, fuel: {}, inventory: {}, filters: {}, period: {} };
   assert.equal(decodeSummary({ diagnostic: { error: false }, rows }), rows);
 });
+test('fuel composition chart data: all 9 units always present, sorted Liter DESC (Pareto)', async () => {
+  const { buildFuelCompositionChart } = await model();
+  const empty = buildFuelCompositionChart([]);
+  assert.equal(empty.length, 9);
+  assert.deepEqual(empty.map((item) => item.key), ['EXCAVATOR', 'DT', 'WT', 'VIBRO', 'DOZER', 'GRADER', 'TL', 'LV', 'OTHER']);
+  assert.ok(empty.every((item) => item.liters === null));
+  const composition = [
+    { key: 'EXCAVATOR', liters: 500, pct: 25, liter_per_mt: 1.2 },
+    { key: 'DT', liters: 1500, pct: 75, liter_per_mt: 0.8 },
+    { key: 'WT', liters: '-', pct: '-', liter_per_mt: '-' },
+  ];
+  const sorted = buildFuelCompositionChart(composition);
+  assert.equal(sorted.length, 9);
+  assert.deepEqual(sorted.map((item) => item.key).slice(0, 2), ['DT', 'EXCAVATOR']);
+  assert.equal(sorted[0].liters, 1500); assert.equal(sorted[0].literPerMt, 0.8);
+  // unavailable units sort last but keep stable FUEL_GROUP_NAMES order among themselves
+  const unavailableTail = sorted.slice(2).map((item) => item.key);
+  assert.deepEqual(unavailableTail, ['WT', 'VIBRO', 'DOZER', 'GRADER', 'TL', 'LV', 'OTHER']);
+});
 test('route protected by unchanged middleware and Panel Index links new panel', () => {
   const middleware = fs.readFileSync(path.resolve(__dirname, '../middleware.js'), 'utf8');
   assert.ok(!middleware.includes('mining-dashboard'));

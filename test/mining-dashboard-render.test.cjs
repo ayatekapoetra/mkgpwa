@@ -51,3 +51,23 @@ test('chart uses gaps, paired bars, accessible exact decimal values and separate
   const html = renderToStaticMarkup(React.createElement(Chart, { title: 'Harian', rows: [{ date: '2026-12-01', actual: 1200.5, plan: '-', ratio: 0 }], bars: [{ key: 'actual', label: 'Aktual', color: '#00f' }, { key: 'plan', label: 'Plan', color: '#f00' }], lines: [{ key: 'ratio', label: 'Rasio', color: '#0f0', right: true }], unit: 'MT', rightUnit: '%' }));
   assert.ok(html.includes('1.200,50')); assert.ok(html.includes('Plan: -')); assert.ok(html.includes('Rasio: 0,00')); assert.ok(html.includes('data-axis="right"'));
 });
+test('fuel composition combo chart: Pareto-sorted bar+line, all 9 units, no table/scrollbar, empty state message', async () => {
+  const { FuelCompositionChart } = await load('src/views/signages/mining-dashboard/MiningChart.js');
+  const { buildFuelCompositionChart } = await load('src/views/signages/mining-dashboard/miningDashboardTransform.js');
+  const emptyHtml = renderToStaticMarkup(React.createElement(FuelCompositionChart, { title: 'Komposisi Fuel Mining per Jenis Unit', items: buildFuelCompositionChart([]), barColor: '#00f', lineColor: '#0a0' }));
+  assert.ok(!emptyHtml.includes('<table')); assert.ok(!emptyHtml.includes('overflow:auto')); assert.ok(!emptyHtml.includes('overflow:scroll'));
+  assert.ok(emptyHtml.includes('menunggu fitur input'));
+  for (const name of ['Excavator', 'Dump Truck', 'Water Truck', 'Vibro', 'Dozer', 'Grader', 'Tower Light', 'Light Vehicle', 'Lainnya']) assert.ok(emptyHtml.includes(name));
+  const composition = [
+    { key: 'EXCAVATOR', liters: 500, pct: 25, liter_per_mt: 1.2 },
+    { key: 'DT', liters: 1500, pct: 75, liter_per_mt: 0.8 },
+  ];
+  const items = buildFuelCompositionChart(composition);
+  const html = renderToStaticMarkup(React.createElement(FuelCompositionChart, { title: 'Komposisi Fuel Mining per Jenis Unit', items, barColor: '#00f', lineColor: '#0a0' }));
+  assert.ok(!html.includes('<table'));
+  assert.ok(!html.includes('menunggu fitur input'));
+  // Pareto order: largest Liter (Dump Truck, 1500) appears before Excavator (500) as an x-axis label.
+  assert.ok(html.indexOf('Dump Truck (DT)') < html.indexOf('>Excavator<'));
+  assert.ok(html.includes('data-axis="right"'));
+  for (const name of ['Excavator', 'Dump Truck', 'Water Truck', 'Vibro', 'Dozer', 'Grader', 'Tower Light', 'Light Vehicle', 'Lainnya']) assert.ok(html.includes(name));
+});

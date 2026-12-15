@@ -11,6 +11,24 @@ export function lineSegments(values) {
   if (current.length) segments.push(current);
   return segments;
 }
+// Fixed display order (not the Pareto chart order) used as the stable tiebreak
+// when liter totals are equal/unavailable, so the empty state keeps a predictable layout.
+export const FUEL_GROUP_NAMES = { EXCAVATOR: 'Excavator', DT: 'Dump Truck (DT)', WT: 'Water Truck (WT)', VIBRO: 'Vibro', DOZER: 'Dozer', GRADER: 'Grader', TL: 'Tower Light', LV: 'Light Vehicle (LV)', OTHER: 'Lainnya' };
+// Combo-chart data for "Komposisi Fuel Mining per Jenis Unit": always returns all
+// 9 units (no hiding/merging), sorted by Liter DESC (Pareto) so the overlay line
+// never implies a time trend — the X axis is a unit-type category, not a date.
+// Ties/unavailable values fall back to FUEL_GROUP_NAMES order (stable).
+export function buildFuelCompositionChart(composition = []) {
+  const items = Object.entries(FUEL_GROUP_NAMES).map(([key, name], order) => {
+    const row = (composition || []).find((item) => item.key === key) || {};
+    return { key, name, order, liters: chartValue(row.liters), literPerMt: chartValue(row.liter_per_mt), pct: chartValue(row.pct) };
+  });
+  return items.sort((a, b) => {
+    const av = a.liters === null ? -Infinity : a.liters;
+    const bv = b.liters === null ? -Infinity : b.liters;
+    return bv !== av ? bv - av : a.order - b.order;
+  });
+}
 export const PENYEWA_WARNING = 'Filter Penyewa hanya berlaku untuk Produksi dan Plan. Liter Fuel mencakup seluruh penyewa pada cabang yang dapat Anda akses; rasio memakai Ore penyewa terpilih sehingga cakupannya berbeda.';
 export function scopeWarnings(summary, filters) {
   const warnings = [];

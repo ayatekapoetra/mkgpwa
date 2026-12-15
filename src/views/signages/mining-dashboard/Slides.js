@@ -7,8 +7,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { getNeonCardSx } from '../production-monitoring/neonStyle';
-import MiningChart from './MiningChart';
-import { chartValue, formatMetric } from './miningDashboardTransform';
+import MiningChart, { FuelCompositionChart } from './MiningChart';
+import { buildFuelCompositionChart, chartValue, formatMetric } from './miningDashboardTransform';
 
 const grid = (columns) => ({ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${columns}, minmax(0, 1fr))` }, gap: 'clamp(6px, 1vh, 12px)', minWidth: 0 });
 const panelSx = { p: 'clamp(6px, 1.1vh, 12px)', borderRadius: 2, minWidth: 0, minHeight: 0, backgroundImage: 'none', display: 'flex', flexDirection: 'column', overflow: 'hidden' };
@@ -69,7 +69,6 @@ export function ProductionSlide({ data = {} }) {
 }
 
 const jobNames = { mining: 'Mining', operation: 'Operation', barging: 'Barging', eksplorasi: 'Eksplorasi', rental: 'Rental', unclassified: 'Belum dikategorikan' };
-const groupNames = { EXCAVATOR: 'Excavator', DT: 'Dump Truck (DT)', WT: 'Water Truck (WT)', VIBRO: 'Vibro', DOZER: 'Dozer', GRADER: 'Grader', TL: 'Tower Light', LV: 'Light Vehicle (LV)', OTHER: 'Lainnya' };
 export function FuelSlide({ data = {}, warnings = [] }) {
   const theme = useTheme();
   const mtd = data.mtd || {};
@@ -91,16 +90,8 @@ export function FuelSlide({ data = {}, warnings = [] }) {
       <Metric label="Fuel Ratio DT (Mining)" value={ratios.dt} unit="L/MT" color="warning" note="Liter DT Mining / ton Ore" />
       <Metric label="Fuel Ratio Barging" value="-" unit="L/MT" color="secondary" note={`Ore Barging: - · ${emptyNote}`}><Typography sx={{ fontSize: 'clamp(9px, 0.9vh, 12px)' }}>Liter Barging: {formatMetric(ratios.barging_liters)} L</Typography></Metric>
     </Box>
-    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0 }}>
-      <Typography component="h3" sx={{ fontSize: 'clamp(12px, 1.3vh, 15px)', fontWeight: 800, mb: 'clamp(2px, 0.5vh, 8px)', flexShrink: 0 }}>Komposisi Fuel Mining per Jenis Unit</Typography>
-      <Box sx={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 'clamp(110px, 20vh, 220px)' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-        <thead><tr><th style={{ textAlign: 'left' }}>Jenis Unit</th><th>Proporsi</th><th>Persen</th><th>Liter</th><th>L/MT Ore</th></tr></thead>
-        <tbody>{Object.entries(groupNames).map(([key, name]) => {
-          const row = (data.mining_composition || []).find((item) => item.key === key) || {};
-          const pct = chartValue(row.pct);
-          return <tr key={key}><th style={{ textAlign: 'left', padding: '3px 0', fontWeight: 600 }}>{name}</th><td style={{ width: '38%' }}><Box sx={{ bgcolor: 'action.hover', height: 7, mr: 2, borderRadius: 1 }}>{pct !== null && <Box sx={{ width: `${Math.max(0, Math.min(100, pct))}%`, bgcolor: 'info.main', height: '100%', borderRadius: 1 }} />}</Box></td><td style={{ textAlign: 'center' }}>{formatMetric(row.pct)}{pct !== null ? '%' : ''}</td><td style={{ textAlign: 'center' }}>{formatMetric(row.liters)}</td><td style={{ textAlign: 'center' }}>{formatMetric(row.liter_per_mt)}</td></tr>;
-        })}</tbody>
-      </table></Box>
+    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(170px, 24vh, 260px)' }}>
+      <FuelCompositionChart title="Komposisi Fuel Mining per Jenis Unit" items={buildFuelCompositionChart(data.mining_composition)} barColor={theme.palette.info.main} lineColor={theme.palette.success.main} />
     </Paper>
   </Stack>;
 }
