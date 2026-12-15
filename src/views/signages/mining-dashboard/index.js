@@ -51,7 +51,30 @@ export default function MiningDashboardScreen() {
   return <Box component="main" sx={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', px: { xs: 1.5, lg: 2.5 }, pr: { lg: '80px' }, py: 'clamp(6px, 1vh, 14px)', color: 'text.primary', background: `radial-gradient(circle at 18% 0, ${alpha(theme.palette.primary.main, 0.14)}, transparent 32%), ${dark ? '#07111d' : theme.palette.background.default}` }}>
     <Box sx={{ maxWidth: 1920, mx: 'auto', width: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <Stack component="header" direction={{ xs: 'column', lg: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ lg: 'center' }} sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', pb: 'clamp(4px, 0.8vh, 12px)', mb: 'clamp(4px, 0.8vh, 12px)' }}>
-        <Box><Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography><Typography component="h1" sx={{ fontSize: 'clamp(16px, 2.2vh, 24px)', fontWeight: 900 }}>MINING DASHBOARD</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>MTD s/d {filters.date} · WITA</Typography></Box>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box
+            role="img"
+            aria-label="Logo Mining Dashboard"
+            sx={{
+              flexShrink: 0,
+              width: 'clamp(34px, 5vh, 48px)',
+              height: 'clamp(34px, 5vh, 48px)',
+              borderRadius: '50%',
+              border: '2px solid',
+              borderColor: 'primary.main',
+              color: 'primary.main',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 'clamp(13px, 1.9vh, 18px)',
+              fontWeight: 800,
+              letterSpacing: 0.5
+            }}
+          >
+            MD
+          </Box>
+          <Box><Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography><Typography component="h1" sx={{ fontSize: 'clamp(16px, 2.2vh, 24px)', fontWeight: 900 }}>MINING DASHBOARD</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>MTD s/d {filters.date} · WITA</Typography></Box>
+        </Stack>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
           <TextField select size="small" label="Area" value={filters.area} onChange={setFilter('area')} sx={{ minWidth: 140 }}><MenuItem value="all">Semua Area</MenuItem>{options.areas.map((area) => <MenuItem key={area} value={area}>{area}</MenuItem>)}</TextField>
           <TextField select size="small" label="Penyewa" value={filters.penyewa} onChange={setFilter('penyewa')} disabled={options.loading} sx={{ minWidth: 155, maxWidth: 260 }}><MenuItem value="all">Semua Penyewa</MenuItem>{options.penyewa.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.initial || `Penyewa ${item.id}`}</MenuItem>)}</TextField>
