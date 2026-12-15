@@ -48,10 +48,10 @@ export default function MiningDashboardScreen() {
     if (event.target.value) setFilters((current) => ({ ...current, [key]: event.target.value }));
   };
   const penyewaLabel = filters.penyewa === 'all' ? 'Semua penyewa' : options.penyewa.find((item) => String(item.id) === filters.penyewa)?.nama || filters.penyewa;
-  return <Box component="main" sx={{ minHeight: '100vh', px: { xs: 1.5, lg: 2.5 }, pr: { lg: '80px' }, py: 1.5, color: 'text.primary', background: `radial-gradient(circle at 18% 0, ${alpha(theme.palette.primary.main, 0.14)}, transparent 32%), ${dark ? '#07111d' : theme.palette.background.default}` }}>
-    <Box sx={{ maxWidth: 1920, mx: 'auto' }}>
-      <Stack component="header" direction={{ xs: 'column', lg: 'row' }} spacing={1.5} justifyContent="space-between" alignItems={{ lg: 'center' }} sx={{ borderBottom: '1px solid', borderColor: 'divider', pb: 1.5, mb: 1.5 }}>
-        <Box><Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography><Typography component="h1" sx={{ fontSize: 24, fontWeight: 900 }}>MINING DASHBOARD</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>MTD s/d {filters.date} · WITA</Typography></Box>
+  return <Box component="main" sx={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', px: { xs: 1.5, lg: 2.5 }, pr: { lg: '80px' }, py: 'clamp(6px, 1vh, 14px)', color: 'text.primary', background: `radial-gradient(circle at 18% 0, ${alpha(theme.palette.primary.main, 0.14)}, transparent 32%), ${dark ? '#07111d' : theme.palette.background.default}` }}>
+    <Box sx={{ maxWidth: 1920, mx: 'auto', width: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <Stack component="header" direction={{ xs: 'column', lg: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ lg: 'center' }} sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', pb: 'clamp(4px, 0.8vh, 12px)', mb: 'clamp(4px, 0.8vh, 12px)' }}>
+        <Box><Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography><Typography component="h1" sx={{ fontSize: 'clamp(16px, 2.2vh, 24px)', fontWeight: 900 }}>MINING DASHBOARD</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>MTD s/d {filters.date} · WITA</Typography></Box>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
           <TextField select size="small" label="Area" value={filters.area} onChange={setFilter('area')} sx={{ minWidth: 140 }}><MenuItem value="all">Semua Area</MenuItem>{options.areas.map((area) => <MenuItem key={area} value={area}>{area}</MenuItem>)}</TextField>
           <TextField select size="small" label="Penyewa" value={filters.penyewa} onChange={setFilter('penyewa')} disabled={options.loading} sx={{ minWidth: 155, maxWidth: 260 }}><MenuItem value="all">Semua Penyewa</MenuItem>{options.penyewa.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.initial || `Penyewa ${item.id}`}</MenuItem>)}</TextField>
@@ -59,18 +59,18 @@ export default function MiningDashboardScreen() {
           <Button variant={presentation.running ? 'contained' : 'outlined'} color={presentation.running ? 'error' : 'primary'} onClick={() => dispatch({ type: presentation.running ? 'stop' : 'start' })}>{presentation.running ? 'Stop' : 'Start'}</Button>
         </Stack>
       </Stack>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-        <Box><Typography component="h2" sx={{ fontSize: 26, fontWeight: 900 }}>{titles[presentation.index]}</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>Area: {filters.area === 'all' ? 'Semua' : filters.area} · Penyewa: {penyewaLabel} · Periode {data?.period?.from || '-'} — {filters.date}</Typography></Box>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 'clamp(2px, 0.6vh, 8px)' }}>
+        <Box><Typography component="h2" sx={{ fontSize: 'clamp(17px, 2.4vh, 26px)', fontWeight: 900 }}>{titles[presentation.index]}</Typography><Typography color="text.secondary" sx={{ fontSize: 12 }}>Area: {filters.area === 'all' ? 'Semua' : filters.area} · Penyewa: {penyewaLabel} · Periode {data?.period?.from || '-'} — {filters.date}</Typography></Box>
         <Typography color="text.secondary" sx={{ fontSize: 11 }}>Refresh 60 detik{summary.isValidating ? ' · Memperbarui…' : ''} · Terakhir: {data?.generated_at || '-'}</Typography>
       </Stack>
-      {options.error && <Alert severity="warning" sx={{ mb: 1 }}>Opsi filter gagal dimuat. Muat ulang halaman untuk mencoba kembali.</Alert>}
-      {summary.error && <Alert severity="error" action={<Button color="inherit" onClick={() => summary.mutate()} disabled={summary.isValidating}>Coba lagi</Button>} sx={{ mb: 1 }}>{miningDashboardErrorMessage(summary.error)}</Alert>}
-      {!data ? (summary.isLoading ? <Skeleton variant="rounded" height={650} aria-label="Memuat Mining Dashboard" /> : !summary.error && <Alert severity="info">Data belum tersedia untuk filter ini.</Alert>) : <Box key={presentation.index}>
+      {options.error && <Alert severity="warning" sx={{ mb: 1, flexShrink: 0 }}>Opsi filter gagal dimuat. Muat ulang halaman untuk mencoba kembali.</Alert>}
+      {summary.error && <Alert severity="error" action={<Button color="inherit" onClick={() => summary.mutate()} disabled={summary.isValidating}>Coba lagi</Button>} sx={{ mb: 1, flexShrink: 0 }}>{miningDashboardErrorMessage(summary.error)}</Alert>}
+      {!data ? (summary.isLoading ? <Skeleton variant="rounded" height={650} aria-label="Memuat Mining Dashboard" /> : !summary.error && <Alert severity="info">Data belum tersedia untuk filter ini.</Alert>) : <Box key={presentation.index} sx={{ flex: '1 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {presentation.index === 0 && <ProductionSlide data={data.production} />}
         {presentation.index === 1 && <FuelSlide data={data.fuel} warnings={warnings} />}
         {presentation.index === 2 && <InventorySlide />}
       </Box>}
-      <Paper component="footer" variant="outlined" sx={{ mt: 1.5, p: 1, backgroundImage: 'none' }}>
+      <Paper component="footer" variant="outlined" sx={{ flexShrink: 0, mt: 'clamp(4px, 0.8vh, 12px)', p: 1, backgroundImage: 'none' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1}>
           <Typography sx={{ fontSize: 12, minWidth: 230 }}>{!presentation.running ? 'Presentasi berhenti' : presentation.paused ? 'Dijeda' : `Slide berikutnya dalam ${presentation.countdown} detik`}</Typography>
           <Stack direction="row" spacing={1}><Button size="small" variant="outlined" aria-label="Slide sebelumnya" onClick={() => dispatch({ type: 'go', delta: -1 })}>◀</Button><Button size="small" variant="outlined" disabled={!presentation.running} onClick={() => dispatch({ type: 'pause' })}>{presentation.paused ? '▶ Lanjut' : '❚❚ Jeda'}</Button><Button size="small" variant="outlined" aria-label="Slide berikutnya" onClick={() => dispatch({ type: 'go', delta: 1 })}>▶</Button></Stack>
