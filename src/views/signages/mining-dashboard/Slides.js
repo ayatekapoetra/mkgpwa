@@ -69,10 +69,25 @@ export function ProductionSlide({ data = {} }) {
 }
 
 const jobNames = { mining: 'Mining', operation: 'Operation', barging: 'Barging', eksplorasi: 'Eksplorasi', rental: 'Rental', unclassified: 'Belum dikategorikan' };
+function TopBorosCard({ label, items = [] }) {
+  const rows = (items || []).slice(0, 3);
+  return <Paper variant="outlined" sx={panelSx}>
+    <Typography component="h3" sx={{ fontSize: 'clamp(10px, 1.05vh, 13px)', fontWeight: 800, mb: 'clamp(2px, 0.4vh, 6px)', flexShrink: 0 }}>{label}</Typography>
+    {rows.length === 0
+      ? <Typography sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', color: 'text.secondary' }}>- · {emptyNote}</Typography>
+      : <Stack spacing={0.25} sx={{ flex: '1 1 auto', minHeight: 0 }}>
+          {rows.map((item, i) => <Box key={item.equipment_id ?? item.kode ?? i} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
+            <Typography noWrap sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', minWidth: 0 }}>{i + 1}. {item.nama || item.kode || '-'}{item.kode && item.nama ? ` (${item.kode})` : ''}</Typography>
+            <Typography sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', fontWeight: 700, flexShrink: 0 }}>{formatMetric(item.liter_mtd)} L</Typography>
+          </Box>)}
+        </Stack>}
+  </Paper>;
+}
 export function FuelSlide({ data = {}, warnings = [] }) {
   const theme = useTheme();
   const mtd = data.mtd || {};
   const ratios = data.ratios || {};
+  const topBoros = data.top_boros || {};
   return <Stack spacing="clamp(5px, 0.8vh, 10px)" sx={{ height: '100%', minHeight: 0 }}>
     {warnings.length > 0 && <Box sx={{ flexShrink: 0 }}>{warnings.map((warning) => <Alert severity="warning" key={warning} sx={{ py: 0.25, fontSize: 13 }}>{warning}</Alert>)}</Box>}
     <Box sx={{ ...grid(2), gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' }, flex: '1 1 auto', minHeight: 0 }}>
@@ -90,7 +105,11 @@ export function FuelSlide({ data = {}, warnings = [] }) {
       <Metric label="Fuel Ratio DT (Mining)" value={ratios.dt} unit="L/MT" color="warning" note="Liter DT Mining / ton Ore" />
       <Metric label="Fuel Ratio Barging" value="-" unit="L/MT" color="secondary" note={`Ore Barging: - · ${emptyNote}`}><Typography sx={{ fontSize: 'clamp(9px, 0.9vh, 12px)' }}>Liter Barging: {formatMetric(ratios.barging_liters)} L</Typography></Metric>
     </Box>
-    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(210px, 32vh, 340px)' }}>
+    <Box sx={{ ...grid(2), flexShrink: 0 }}>
+      <TopBorosCard label="Top 3 Excavator Paling Boros Fuel (MTD)" items={topBoros.excavator} />
+      <TopBorosCard label="Top 3 DT Paling Boros Fuel (MTD)" items={topBoros.dt} />
+    </Box>
+    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(170px, 26vh, 280px)' }}>
       <FuelCompositionChart title="Komposisi Fuel Mining per Jenis Unit" items={buildFuelCompositionChart(data.mining_composition)} barColor={theme.palette.info.main} lineColor={theme.palette.success.main} />
     </Paper>
   </Stack>;

@@ -26,6 +26,39 @@ test('slide components render unavailable inventory, survey and barging without 
   const fuel = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: { as_of: '2026-12-12' } }, warnings: ['PERINGATAN CAKUPAN'] }));
   assert.ok(fuel.includes('PERINGATAN CAKUPAN')); assert.ok(fuel.includes('2026-12-12')); assert.ok(fuel.includes('Fuel Ratio Barging'));
 });
+test('Top 3 Excavator/DT paling boros Fuel cards: empty state shows "menunggu fitur input", filled state renders BE order as-is', async () => {
+  const { FuelSlide } = await load('src/views/signages/mining-dashboard/Slides.js');
+  const emptyHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: {}, top_boros: { excavator: [], dt: [] } } }));
+  assert.ok(emptyHtml.includes('Top 3 Excavator Paling Boros Fuel (MTD)'));
+  assert.ok(emptyHtml.includes('Top 3 DT Paling Boros Fuel (MTD)'));
+  assert.ok(emptyHtml.includes('- · menunggu fitur input'));
+  const topBoros = {
+    excavator: [
+      { equipment_id: 1, kode: 'EX-01', nama: 'Excavator Satu', liter_mtd: 5200.5 },
+      { equipment_id: 2, kode: 'EX-02', nama: 'Excavator Dua', liter_mtd: 4100 },
+      { equipment_id: 3, kode: 'EX-03', nama: 'Excavator Tiga', liter_mtd: 3000 }
+    ],
+    dt: [
+      { equipment_id: 11, kode: 'DT-01', nama: 'Dump Truck Satu', liter_mtd: 6800 },
+      { equipment_id: 12, kode: 'DT-02', nama: 'Dump Truck Dua', liter_mtd: 5500 },
+      { equipment_id: 13, kode: 'DT-03', nama: 'Dump Truck Tiga', liter_mtd: 4200 }
+    ]
+  };
+  const filledHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: {}, top_boros: topBoros } }));
+  // BE already sorts desc; FE must render as-is (no re-sort) — first row stays the largest liter_mtd.
+  assert.ok(filledHtml.indexOf('Excavator Satu (EX-01)') < filledHtml.indexOf('Excavator Dua (EX-02)'));
+  assert.ok(filledHtml.indexOf('Excavator Dua (EX-02)') < filledHtml.indexOf('Excavator Tiga (EX-03)'));
+  assert.ok(filledHtml.indexOf('Dump Truck Satu (DT-01)') < filledHtml.indexOf('Dump Truck Dua (DT-02)'));
+  assert.ok(filledHtml.includes('5.200,50 L'));
+  assert.ok(filledHtml.includes('6.800,00 L'));
+  // Filled Top 3 cards themselves must not show the empty-state note (other unrelated
+  // empty metrics on this slide, e.g. Fuel Ratio Barging, legitimately still show it).
+  const topBorosSection = filledHtml.slice(filledHtml.indexOf('Top 3 Excavator Paling Boros Fuel (MTD)'), filledHtml.indexOf('Komposisi Fuel Mining per Jenis Unit'));
+  assert.ok(!topBorosSection.includes('menunggu fitur input'));
+  // top_boros missing entirely (defensive) still renders empty-state, not blank/error.
+  const missingHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: {} } }));
+  assert.ok(missingHtml.includes('- · menunggu fitur input'));
+});
 test('final BE fixture renders all slides and persistent Fuel warnings in both themes', async () => {
   const { ThemeProvider, createTheme } = require('@mui/material/styles');
   const fixture = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures/mining-dashboard/MINEDASH-001-final-serialized-synthesized.json'), 'utf8')).rows;
