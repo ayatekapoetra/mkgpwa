@@ -90,7 +90,7 @@ export function FuelSlide({ data = {}, warnings = [] }) {
       <Metric label="Fuel Ratio DT (Mining)" value={ratios.dt} unit="L/MT" color="warning" note="Liter DT Mining / ton Ore" />
       <Metric label="Fuel Ratio Barging" value="-" unit="L/MT" color="secondary" note={`Ore Barging: - · ${emptyNote}`}><Typography sx={{ fontSize: 'clamp(9px, 0.9vh, 12px)' }}>Liter Barging: {formatMetric(ratios.barging_liters)} L</Typography></Metric>
     </Box>
-    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(170px, 24vh, 260px)' }}>
+    <Paper variant="outlined" sx={{ ...panelSx, flexShrink: 0, height: 'clamp(210px, 32vh, 340px)' }}>
       <FuelCompositionChart title="Komposisi Fuel Mining per Jenis Unit" items={buildFuelCompositionChart(data.mining_composition)} barColor={theme.palette.info.main} lineColor={theme.palette.success.main} />
     </Paper>
   </Stack>;

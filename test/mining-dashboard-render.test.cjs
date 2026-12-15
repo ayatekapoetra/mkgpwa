@@ -67,7 +67,11 @@ test('fuel composition combo chart: Pareto-sorted bar+line, all 9 units, no tabl
   assert.ok(!html.includes('<table'));
   assert.ok(!html.includes('menunggu fitur input'));
   // Pareto order: largest Liter (Dump Truck, 1500) appears before Excavator (500) as an x-axis label.
-  assert.ok(html.indexOf('Dump Truck (DT)') < html.indexOf('>Excavator<'));
+  // Label horizontal (revisi 15 Des 2026) memecah "Dump Truck (DT)" jadi 2 <tspan>,
+  // jadi dicek per-baris, bukan string utuh "Dump Truck (DT)".
+  assert.ok(html.indexOf('Dump Truck') < html.indexOf('>Excavator<'));
+  assert.ok(html.includes('>Dump Truck<')); assert.ok(html.includes('>(DT)<'));
+  assert.ok(!html.includes('rotate(-45'));
   assert.ok(html.includes('data-axis="right"'));
   for (const name of ['Excavator', 'Dump Truck', 'Water Truck', 'Vibro', 'Dozer', 'Grader', 'Tower Light', 'Light Vehicle', 'Lainnya']) assert.ok(html.includes(name));
 });
