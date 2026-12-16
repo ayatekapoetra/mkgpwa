@@ -25,9 +25,13 @@ const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 // intensity dinaikkan. Override literal blur radius lebih besar KHUSUS dark mode
 // (nilai sudah PM tes & verifikasi vision_analyze — JANGAN diubah lagi). Light mode
 // tetap pakai hasil getNeonCardSx apa adanya (target visual owner = signage dark-mode).
-const panelSx = (theme) => {
+// t_9c83b4fe: `accentColor` opsional — default TETAP theme.palette.info.main (satu
+// warna cyan) utk Slide 1/4/5/6/7 yang belum pass argumen ini. Slide 2&3
+// (Top10Column) pass warna beda per kartu metrik.
+const panelSx = (theme, accentColor) => {
   const dark = theme.palette.mode === 'dark';
-  const rgb = toRgb(theme.palette.info.main);
+  const color = accentColor || theme.palette.info.main;
+  const rgb = toRgb(color);
   return {
     p: 'clamp(6px, 1.1vh, 12px)',
     borderRadius: 1.5,
@@ -36,7 +40,7 @@ const panelSx = (theme) => {
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
-    ...getNeonCardSx(theme.palette.info.main, dark, false, 2.5),
+    ...getNeonCardSx(color, dark, false, 2.5),
     ...(dark ? {
       background: `linear-gradient(145deg, rgba(${rgb},0.22) 0%, rgba(8,24,38,0.97) 50%, rgba(${rgb},0.45) 100%)`,
       boxShadow: `inset 0 0 28px rgba(${rgb},0.35), 0 0 16px rgba(${rgb},0.95), 0 0 42px rgba(${rgb},0.65), 0 0 70px rgba(${rgb},0.25), 0 10px 20px rgba(0,0,0,0.4)`
@@ -44,6 +48,23 @@ const panelSx = (theme) => {
     '& > *': { position: 'relative', zIndex: 1 }
   };
 };
+// t_9c83b4fe: resolve METRIC_DEFS.accent -> warna tema. 'secondary' SENGAJA
+// tidak pakai theme.palette.secondary.main langsung — sudah dicek di
+// src/themes/theme/default.js (preset 'default', aktif di config.js) &
+// theme7/8.js: secondary.main dark/light mode selalu abu-abu (dari skala
+// secondaryColors, bukan warna ungu/indigo). Owner minta tampilan ungu/indigo,
+// jadi dipakai fallback custom indigo `#6366f1` (bukan token tema) sesuai
+// instruksi kartu. warning/info/success SUDAH sesuai token tema (oranye/
+// teal/hijau) jadi langsung dipakai.
+const ACCENT_SECONDARY_FALLBACK = '#6366f1';
+function resolveAccentColor(theme, accent) {
+  if (accent === 'secondary') return ACCENT_SECONDARY_FALLBACK;
+  return theme.palette[accent]?.main || theme.palette.info.main;
+}
+// Test-only exports (scripts/verify-breakdown-accent-colors.cjs) — tidak
+// dipakai komponen lain, jangan dihapus tanpa update script verifikasi.
+export const __panelSx = panelSx;
+export const __resolveAccentColor = resolveAccentColor;
 const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
 
 // ---------- Slide 1 — Status Breakdown per Kategori & Status (AC-03, AC-04) ----------
@@ -90,9 +111,10 @@ export function StatusByCategorySlide({ query, stopDate }) {
 // MTTFS mengecualikan unit tanpa event servis (array lebih pendek, bukan value 0).
 function Top10Column({ metric, rows }) {
   const theme = useTheme();
+  const accentColor = resolveAccentColor(theme, metric.accent);
   const items = Array.isArray(rows?.[metric.key]) ? rows[metric.key].slice(0, 10) : [];
   return (
-    <Box sx={{ ...panelSx(theme), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
+    <Box sx={{ ...panelSx(theme, accentColor), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
       <Typography component="h3" sx={{ fontSize: 'clamp(14px, 1.6vh, 18px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
       {items.length === 0 ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Data belum tersedia untuk filter ini{metric.key === 'mttfs' ? ' (atau tidak ada unit dengan event servis dalam range)' : ''}</Typography>

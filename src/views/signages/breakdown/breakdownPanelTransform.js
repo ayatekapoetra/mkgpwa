@@ -14,11 +14,17 @@ export function firstOfMonthWita() {
   return `${y}-${m}-01`;
 }
 
+// KOREKSI owner (t_9c83b4fe, 16 Des 2026): tiap kartu metrik Slide 2&3 pakai
+// warna aksen BEDA (MINEDASH-style KPI cards) — `accent` adalah nama token
+// theme.palette MUI ('warning'|'info'|'success'|'secondary'), diresolve ke
+// `.main` di BreakdownSlides.js (Top10Column). 'secondary' sengaja punya
+// fallback custom indigo di sana karena secondary.main tema aktif = abu-abu,
+// bukan ungu — lihat komentar resolveAccentColor.
 export const METRIC_DEFS = [
-  { key: 'ma', label: 'MA Terendah', unit: '%' },
-  { key: 'mttfs', label: 'MTTFS Terendah', unit: 'jam' },
-  { key: 'mttr', label: 'MTTR Terendah', unit: 'jam' },
-  { key: 'mtbs', label: 'MTBS Terendah', unit: 'jam' }
+  { key: 'ma', label: 'MA Terendah', unit: '%', accent: 'warning' },
+  { key: 'mttfs', label: 'MTTFS Terendah', unit: 'jam', accent: 'info' },
+  { key: 'mttr', label: 'MTTR Terendah', unit: 'jam', accent: 'success' },
+  { key: 'mtbs', label: 'MTBS Terendah', unit: 'jam', accent: 'secondary' }
 ];
 
 // Envelope guard: BE wraps rows in { diagnostic: { error }, rows }. Fail closed
