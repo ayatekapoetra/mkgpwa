@@ -60,9 +60,9 @@ async function main() {
   // HE: campuran merah/kuning/hijau utk MA/MTTFS/MTTR/MTBS (semua threshold aktif, unit selalu jam/%).
   const rowsHe = {
     range: { start: '2026-12-01', end: '2026-12-16' },
-    ma: tenItems('ma', [65, 72, 78, 83, 86, 88, 91, 93, 95, 98]),
+    ma: tenItems('ma', [65, 72, 78, 83, 86, 88, 91, 93, 95, 98.89]),
     mttfs: tenItemsUnit('mttfs', [[90, 'jam'], [110, 'jam'], [140, 'jam'], [160, 'jam'], [180, 'jam'], [195, 'jam'], [205, 'jam'], [220, 'jam'], [250, 'jam'], [300, 'jam']]),
-    mttr: tenItems('mttr', [12, 10, 9, 8.5, 7, 6, 5.5, 5, 3, 1]),
+    mttr: tenItems('mttr', [12, 10, 9, 8.5, 7, 6, 5.5, 5, 4.25, 1]),
     mtbs: tenItemsUnit('mtbs', [[50, 'jam'], [60, 'jam'], [70, 'jam'], [80, 'jam'], [90, 'jam'], [95, 'jam'], [105, 'jam'], [120, 'jam'], [150, 'jam'], [200, 'jam']])
   };
   // DT: MTTFS/MTBS CAMPUR unit km (data km valid) & jam (fallback) PER-ROW —
