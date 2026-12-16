@@ -56,6 +56,32 @@ export function decodeTop10Metrics(payload) {
   return unwrap(payload, (rows) => METRIC_DEFS.every((m) => Array.isArray(rows[m.key])));
 }
 
+// KOREKSI owner (t_c076fbd5, 16 Des 2026): conditional formatting (warna status)
+// per baris Top10Column. Ambang batas SEMENTARA (MTTFS/MTBS slide DT ditunda —
+// return null = tanpa warna threshold — sampai backend kirim unit km, lihat
+// BA t_8982c333). MTTR arahnya TERBALIK (value TINGGI = buruk) dibanding
+// metrik lain (value RENDAH = buruk). Fail closed: value non-finite -> null
+// (tidak boleh terlihat seolah 'baik').
+export function resolveMetricStatus(metricKey, value, isDt) {
+  const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (v === null) return null;
+  switch (metricKey) {
+    case 'ma':
+      return v < 80 ? 'error' : v < 90 ? 'warning' : 'success';
+    case 'mttfs':
+      if (isDt) return null; // TUNDA: nilai DT belum unit km (menunggu backend)
+      return v < 150 ? 'error' : v < 200 ? 'warning' : 'success';
+    case 'mttr':
+      // Arah terbalik: value TINGGI = buruk.
+      return v > 8 ? 'error' : v > 5 ? 'warning' : 'success';
+    case 'mtbs':
+      if (isDt) return null; // TUNDA: nilai DT belum unit km (menunggu backend)
+      return v < 75 ? 'error' : v < 100 ? 'warning' : 'success';
+    default:
+      return null;
+  }
+}
+
 // Slide 6 (AC-09): GET .../daily-root-cause — stacked bar harian.
 // rows: { range, categories:[tanggal...], series:[{name,data}], data:[...] }
 // Kategori "Maintenance" ditunda BE (lihat catatan t_f28ddabf); series apa pun

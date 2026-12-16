@@ -65,6 +65,49 @@ test('decodeTop10Metrics: MTTFS boleh lebih pendek dari 10 (unit tanpa event ser
   assert.equal(rows.ma.length, 10);
 });
 
+// KOREKSI owner (t_c076fbd5, 16 Des 2026): conditional formatting Top10Column.
+test('resolveMetricStatus: MA merah<80, kuning<90, hijau>=90 (HE & DT sama)', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('ma', 79.9, false), 'error');
+  assert.equal(resolveMetricStatus('ma', 85, true), 'warning');
+  assert.equal(resolveMetricStatus('ma', 90, false), 'success');
+  assert.equal(resolveMetricStatus('ma', 99, true), 'success');
+});
+
+test('resolveMetricStatus: MTTFS HE merah<150, kuning<200, hijau>=200; MTTFS DT TUNDA (null)', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('mttfs', 100, false), 'error');
+  assert.equal(resolveMetricStatus('mttfs', 180, false), 'warning');
+  assert.equal(resolveMetricStatus('mttfs', 200, false), 'success');
+  assert.equal(resolveMetricStatus('mttfs', 50, true), null);
+  assert.equal(resolveMetricStatus('mttfs', 999, true), null);
+});
+
+test('resolveMetricStatus: MTTR arah TERBALIK — merah>8, kuning>5 (<=8), hijau<=5 (HE & DT sama)', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('mttr', 8.1, false), 'error');
+  assert.equal(resolveMetricStatus('mttr', 8, false), 'warning');
+  assert.equal(resolveMetricStatus('mttr', 6, true), 'warning');
+  assert.equal(resolveMetricStatus('mttr', 5, true), 'success');
+  assert.equal(resolveMetricStatus('mttr', 0, false), 'success');
+});
+
+test('resolveMetricStatus: MTBS HE merah<75, kuning<100, hijau>=100; MTBS DT TUNDA (null)', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('mtbs', 74.9, false), 'error');
+  assert.equal(resolveMetricStatus('mtbs', 90, false), 'warning');
+  assert.equal(resolveMetricStatus('mtbs', 100, false), 'success');
+  assert.equal(resolveMetricStatus('mtbs', 10, true), null);
+});
+
+test('resolveMetricStatus: fail closed — value non-finite/null -> null (tidak terlihat "baik")', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('ma', null, false), null);
+  assert.equal(resolveMetricStatus('ma', undefined, false), null);
+  assert.equal(resolveMetricStatus('ma', NaN, false), null);
+  assert.equal(resolveMetricStatus('unknown-metric', 50, false), null);
+});
+
 test('decodeRootCauseDaily (AC-09): butuh rows.categories + rows.series array (jumlah series tidak di-hardcode)', async () => {
   const { decodeRootCauseDaily } = await load();
   assert.throws(() => decodeRootCauseDaily({ diagnostic: { error: false }, rows: { series: [] } }));
