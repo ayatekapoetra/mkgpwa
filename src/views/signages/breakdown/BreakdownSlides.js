@@ -1,0 +1,225 @@
+'use client';
+import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import { METRIC_DEFS, chartValue, formatMetric, statusSeriesFor } from './breakdownPanelTransform';
+import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
+import BubbleChartDummy from './BubbleChartDummy';
+
+const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
+
+const panelSx = { p: 'clamp(6px, 1.1vh, 12px)', borderRadius: 2, minWidth: 0, minHeight: 0, backgroundImage: 'none', display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%' };
+const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
+
+// ---------- Slide 1 — Status Breakdown per Kategori & Status (AC-03, AC-04) ----------
+// BE: GET .../status-snapshot → rows.labels sudah LENGKAP Bahasa Indonesia
+// (Menunggu Teknisi/Menunggu Part/Sedang Dikerjakan/Maintenance), rows.he/rows.dt.
+export function StatusByCategorySlide({ query, stopDate }) {
+  const theme = useTheme();
+  const { data, error, isLoading } = query;
+  const rows = error ? null : data?.rows;
+  const series = useMemo(() => statusSeriesFor(rows), [rows]);
+  const categories = rows?.labels || [];
+  const hasData = series.some((s) => s.data.some((v) => v > 0));
+  return (
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, mb: 0.5 }}>Snapshot per Stop Date: {stopDate} (tidak terpengaruh Start Date)</Typography>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
+      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+        {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data breakdown untuk filter ini</Typography></Box>
+        ) : (
+          <ReactApexChart
+            type="bar"
+            height="100%"
+            series={series}
+            options={{
+              chart: { ...baseChart(theme), stacked: false },
+              plotOptions: { bar: { horizontal: false, columnWidth: '55%', borderRadius: 4 } },
+              xaxis: { categories, labels: { style: { fontSize: '13px', colors: theme.palette.text.primary } } },
+              yaxis: { title: { text: 'Jumlah Unit' } },
+              colors: [theme.palette.info.main, theme.palette.warning.main],
+              legend: { position: 'top' },
+              dataLabels: { enabled: true },
+              grid: { strokeDashArray: 4 }
+            }}
+          />
+        )}
+      </Paper>
+    </Stack>
+  );
+}
+
+// ---------- Slide 2 & 3 — Top 10 Terendah per Kategori Metrik (AC-05) ----------
+// BE: GET .../top10-he, .../top10-dt → rows.{ma,mttfs,mttr,mtbs} = [{equipment_id,kode,nama,value}].
+// MTTFS mengecualikan unit tanpa event servis (array lebih pendek, bukan value 0).
+function Top10Column({ metric, rows }) {
+  const items = Array.isArray(rows?.[metric.key]) ? rows[metric.key].slice(0, 10) : [];
+  return (
+    <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 0', minWidth: 0 }}>
+      <Typography component="h3" sx={{ fontSize: 'clamp(11px, 1.2vh, 14px)', fontWeight: 800, mb: 0.5, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
+      {items.length === 0 ? (
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Data belum tersedia untuk filter ini{metric.key === 'mttfs' ? ' (atau tidak ada unit dengan event servis dalam range)' : ''}</Typography>
+      ) : (
+        <Stack spacing={0.25} sx={{ flex: '1 1 auto', minHeight: 0 }}>
+          {items.map((item, i) => (
+            <Box key={item.equipment_id ?? item.kode ?? i} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
+              <Typography noWrap sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', minWidth: 0 }}>{i + 1}. {item.kode || item.nama || item.equipment_id}</Typography>
+              <Typography sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', fontWeight: 700, flexShrink: 0 }}>{formatMetric(item.value)}</Typography>
+            </Box>
+          ))}
+        </Stack>
+      )}
+    </Paper>
+  );
+}
+export function Top10MetricsSlide({ query, category }) {
+  const { data, error, isLoading } = query;
+  const rows = error ? null : data?.rows;
+  return (
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, mb: 0.5 }}>Kategori {category} · diagregasi sepanjang Start–Stop Date ({rows?.range?.start || '-'} — {rows?.range?.end || '-'}) · ranking independen per metrik</Typography>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
+      {isLoading ? <Skeleton variant="rounded" height="100%" /> : (
+        <Stack direction="row" spacing={1} sx={{ flex: '1 1 auto', minHeight: 0 }}>
+          {METRIC_DEFS.map((metric) => <Top10Column key={metric.key} metric={metric} rows={rows} />)}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+// ---------- Slide 6 — Daily Breakdown Root Cause Analysis (AC-09, BARU) ----------
+// BE: GET .../daily-root-cause → rows.categories (tanggal) + rows.series
+// [{name,data}] — nama kategori sudah dari BE (kategori Maintenance ditunda BE,
+// FE merender apa adanya tanpa hardcode jumlah series).
+const ROOT_CAUSE_COLORS = (theme) => [theme.palette.secondary.main, theme.palette.info.main, theme.palette.warning.main, theme.palette.success.main, theme.palette.error.main];
+export function RootCauseDailySlide({ startDate, stopDate, sites = [] }) {
+  const theme = useTheme();
+  const [tiretype, setTiretype] = useState('12'); // default: DT 12 Roda (keputusan BA/PM)
+  const [site, setSite] = useState('all');
+  const query = useBreakdownDailyRootCause({ startDate, stopDate, tiretype, cabangId: site === 'all' ? undefined : site });
+  const { data, error, isLoading } = query;
+  const rows = error ? null : data?.rows;
+  const categories = rows?.categories || [];
+  const series = rows?.series || [];
+  const hasData = categories.length > 0;
+  return (
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, mb: 0.5 }}>
+        <TextField select size="small" label="Jenis Alat" value={tiretype} onChange={(e) => setTiretype(e.target.value)} sx={{ minWidth: 150 }}>
+          <MenuItem value="12">DT 12 Roda</MenuItem>
+          <MenuItem value="">Semua Jenis</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Site" value={site} onChange={(e) => setSite(e.target.value)} sx={{ minWidth: 150 }}>
+          <MenuItem value="all">Semua Site</MenuItem>
+          {sites.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.inisial || `Site ${item.id}`}</MenuItem>)}
+        </TextField>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Periode {startDate} — {stopDate}</Typography>
+      </Stack>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
+      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+        {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data root cause untuk filter ini</Typography></Box>
+        ) : (
+          <ReactApexChart
+            type="bar"
+            height="100%"
+            series={series.map((s) => ({ name: s.name, data: (s.data || []).map((v) => chartValue(v) ?? 0) }))}
+            options={{
+              chart: { ...baseChart(theme), stacked: true },
+              plotOptions: { bar: { columnWidth: '70%', borderRadius: 2 } },
+              xaxis: { categories, labels: { style: { fontSize: '10px' } } },
+              yaxis: { title: { text: 'Jumlah Unit' } },
+              colors: ROOT_CAUSE_COLORS(theme),
+              legend: { position: 'top' },
+              dataLabels: { enabled: false },
+              grid: { strokeDashArray: 4 }
+            }}
+          />
+        )}
+      </Paper>
+    </Stack>
+  );
+}
+
+// ---------- Slide 7 — Dump Truck Readiness (AC-10, BARU) ----------
+// BE: GET .../dt-readiness → rows.categories (tanggal), rows.series
+// [{name:'Running',data},{name:'Breakdown',data}], rows.unknown (terpisah,
+// TIDAK masuk pembilang/penyebut), rows.readiness_pct.
+export function DtReadinessSlide({ startDate, stopDate, sites = [] }) {
+  const theme = useTheme();
+  const [site, setSite] = useState('all');
+  const query = useBreakdownDtReadiness({ startDate, stopDate, ctg: 'DT', tiretype: '12', cabangId: site === 'all' ? undefined : site });
+  const { data, error, isLoading } = query;
+  const rows = error ? null : data?.rows;
+  const categories = rows?.categories || [];
+  const hasData = categories.length > 0;
+  const series = useMemo(() => {
+    if (!hasData) return [];
+    const byName = Object.fromEntries((rows.series || []).map((s) => [s.name, s.data || []]));
+    return [
+      { name: 'Running', type: 'column', data: (byName.Running || []).map((v) => chartValue(v) ?? 0) },
+      { name: 'Breakdown', type: 'column', data: (byName.Breakdown || []).map((v) => chartValue(v) ?? 0) },
+      { name: 'Unknown', type: 'column', data: (rows.unknown || []).map((v) => chartValue(v) ?? 0) },
+      { name: 'Readiness %', type: 'line', data: (rows.readiness_pct || []).map((v) => chartValue(v)) }
+    ];
+  }, [rows, hasData]);
+  return (
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, mb: 0.5 }}>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Jenis Alat: DT 12 Roda · Periode {startDate} — {stopDate}</Typography>
+        <TextField select size="small" label="Site" value={site} onChange={(e) => setSite(e.target.value)} sx={{ minWidth: 150 }}>
+          <MenuItem value="all">Semua Site</MenuItem>
+          {sites.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.inisial || `Site ${item.id}`}</MenuItem>)}
+        </TextField>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Readiness% = Running / (Running + Breakdown) · Unknown terpisah, tidak masuk pembilang/penyebut</Typography>
+      </Stack>
+      {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
+      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+        {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data readiness untuk filter ini</Typography></Box>
+        ) : (
+          <ReactApexChart
+            type="line"
+            height="100%"
+            series={series}
+            options={{
+              chart: { ...baseChart(theme), stacked: true },
+              plotOptions: { bar: { columnWidth: '70%', borderRadius: 2 } },
+              stroke: { width: [0, 0, 0, 3], curve: 'smooth' },
+              xaxis: { categories, labels: { style: { fontSize: '10px' } } },
+              yaxis: [
+                { title: { text: 'Jumlah Unit' }, seriesName: ['Running', 'Breakdown', 'Unknown'] },
+                { opposite: true, title: { text: 'Readiness %' }, min: 0, max: 100, seriesName: 'Readiness %' }
+              ],
+              colors: [theme.palette.success.main, theme.palette.warning.main, theme.palette.grey[500], theme.palette.error.main],
+              legend: { position: 'top' },
+              dataLabels: { enabled: false },
+              grid: { strokeDashArray: 4 }
+            }}
+          />
+        )}
+      </Paper>
+    </Stack>
+  );
+}
+
+// ---------- Slide 4 & 5 — reuse BubbleChartDummy as-is (AC-07/AC-08) ----------
+// Slide 4: logika data TIDAK berubah, mode="trend" sudah type="area" (3 garis
+// DT/HE/LV) — tidak perlu perubahan chart, hanya reposisi urutan slide.
+export function MonthlyTrendSlide({ trendMonthlyData, trendMonthlyLoading }) {
+  return <BubbleChartDummy trendMonthlyData={trendMonthlyData} trendMonthlyLoading={trendMonthlyLoading} repairTimeData={null} repairTimeLoading={false} fullHeight fullWidth mode="trend" />;
+}
+// Slide 5: tidak berubah logika/tipe chart, hanya reposisi slide.
+export function RepairTimeSlide({ repairTimeData, repairTimeLoading }) {
+  return <BubbleChartDummy trendMonthlyData={null} trendMonthlyLoading={false} repairTimeData={repairTimeData} repairTimeLoading={repairTimeLoading} fullHeight fullWidth mode="repair" />;
+}
