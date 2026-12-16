@@ -94,7 +94,8 @@ export async function middleware(request) {
     "/check-mail",
     "/panel/site-monitoring",
     "/panel/timesheet",
-    "/panel/kehadiran-karyawan"
+    "/panel/kehadiran-karyawan",
+    "/panel/breakdown"
   ];
   const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route));
 
