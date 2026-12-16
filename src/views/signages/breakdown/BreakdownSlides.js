@@ -12,7 +12,7 @@ import { useTheme } from '@mui/material/styles';
 import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, resolveJenisAlatParams, statusSeriesFor } from './breakdownPanelTransform';
 import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
 import BubbleChartDummy from './BubbleChartDummy';
-import { getNeonCardSx } from '../production-monitoring/neonStyle';
+import { getNeonCardSx, toRgb } from '../production-monitoring/neonStyle';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -20,19 +20,30 @@ const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 // production-monitoring (getNeonCardSx) — gradient bg + multi-layer box-shadow +
 // pseudo-element glow bawah kartu. Accent 1 warna konsisten (info.main) utk semua
 // card panel breakdown (bukan warna-warni per kategori seperti production-monitoring).
-const panelSx = (theme) => ({
-  p: 'clamp(6px, 1.1vh, 12px)',
-  borderRadius: 1.5,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100%',
-  // intensity 2.5: glow lebih kuat & menyebar (lemah sebelumnya nyaris tak terlihat
-  // di render terisolasi PM — t_2ee8d6a4). production-monitoring tetap default intensity=1.
-  ...getNeonCardSx(theme.palette.info.main, theme.palette.mode === 'dark', false, 2.5),
-  '& > *': { position: 'relative', zIndex: 1 }
-});
+// t_8cd26837: `intensity` di getNeonCardSx HANYA mengalikan opacity, blur radius
+// (18px/7px/dst) tetap konstan — makanya efek "menyebar" (bloom) tidak terasa walau
+// intensity dinaikkan. Override literal blur radius lebih besar KHUSUS dark mode
+// (nilai sudah PM tes & verifikasi vision_analyze — JANGAN diubah lagi). Light mode
+// tetap pakai hasil getNeonCardSx apa adanya (target visual owner = signage dark-mode).
+const panelSx = (theme) => {
+  const dark = theme.palette.mode === 'dark';
+  const rgb = toRgb(theme.palette.info.main);
+  return {
+    p: 'clamp(6px, 1.1vh, 12px)',
+    borderRadius: 1.5,
+    minWidth: 0,
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    height: '100%',
+    ...getNeonCardSx(theme.palette.info.main, dark, false, 2.5),
+    ...(dark ? {
+      background: `linear-gradient(145deg, rgba(${rgb},0.22) 0%, rgba(8,24,38,0.97) 50%, rgba(${rgb},0.45) 100%)`,
+      boxShadow: `inset 0 0 28px rgba(${rgb},0.35), 0 0 16px rgba(${rgb},0.95), 0 0 42px rgba(${rgb},0.65), 0 0 70px rgba(${rgb},0.25), 0 10px 20px rgba(0,0,0,0.4)`
+    } : {}),
+    '& > *': { position: 'relative', zIndex: 1 }
+  };
+};
 const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
 
 // ---------- Slide 1 — Status Breakdown per Kategori & Status (AC-03, AC-04) ----------

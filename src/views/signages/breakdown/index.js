@@ -144,7 +144,10 @@ export default function BreakdownScreen() {
           <Typography color="text.secondary" sx={{ fontSize: 11 }}>Slide {presentation.index + 1} / {titles.length}</Typography>
         </Stack>
 
-        <Box key={presentation.index} sx={{ flex: '1 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        {/* t_8cd26837: padding kecil agar glow box-shadow kartu (blur sampai 70px) tidak
+            terpotong oleh overflow:hidden parent. Padding mengurangi area konten (tidak
+            menambah ukuran box — height tetap dari flex: 1 1 auto), jadi AC-11 tidak terdampak. */}
+        <Box key={presentation.index} sx={{ flex: '1 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', p: 'clamp(4px, 1vh, 16px)' }}>
           {presentation.index === 0 && <StatusByCategorySlide query={statusQuery} stopDate={filters.stopDate} />}
           {presentation.index === 1 && <Top10MetricsSlide query={top10HeQuery} category="HE" />}
           {presentation.index === 2 && <Top10MetricsSlide query={top10DtQuery} category="DT" />}
