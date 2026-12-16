@@ -110,3 +110,41 @@ test('firstOfMonthWita/todayWita: format YYYY-MM-DD, firstOfMonth selalu tanggal
   assert.match(todayWita(), /^\d{4}-\d{2}-\d{2}$/);
   assert.match(firstOfMonthWita(), /^\d{4}-\d{2}-01$/);
 });
+
+// Revisi owner 16 Des 2026 (t_533fce42): dropdown "Jenis Alat" 6+1 pilihan
+// Slide 6 & 7, kontrak query param dari BE (t_bb2dd6ea, commit b6e868bb).
+test('JENIS_ALAT_OPTIONS: 6 pilihan + "Semua Jenis", label "Compactor" (BUKAN "Vibro")', async () => {
+  const { JENIS_ALAT_OPTIONS, JENIS_ALAT_DEFAULT } = await load();
+  assert.equal(JENIS_ALAT_OPTIONS.length, 7);
+  assert.deepEqual(JENIS_ALAT_OPTIONS.map((o) => o.label), [
+    'DT 12 Roda', 'DT 10 Roda', 'Excavator', 'Dozer', 'Motor Grader', 'Compactor', 'Semua Jenis'
+  ]);
+  assert.equal(JENIS_ALAT_OPTIONS.some((o) => o.label === 'Vibro'), false);
+  assert.equal(JENIS_ALAT_DEFAULT, 'tiretype:12');
+});
+
+test('resolveJenisAlatParams: setiap pilihan mengirim HANYA SALAH SATU param (tiretype XOR equipment_type)', async () => {
+  const { resolveJenisAlatParams } = await load();
+  assert.deepEqual(resolveJenisAlatParams('tiretype:12'), { tiretype: '12', equipmentType: undefined });
+  assert.deepEqual(resolveJenisAlatParams('tiretype:10'), { tiretype: '10', equipmentType: undefined });
+  assert.deepEqual(resolveJenisAlatParams('equipment_type:excavator'), { tiretype: undefined, equipmentType: 'excavator' });
+  assert.deepEqual(resolveJenisAlatParams('equipment_type:dozer'), { tiretype: undefined, equipmentType: 'dozer' });
+  assert.deepEqual(resolveJenisAlatParams('equipment_type:motorgrader'), { tiretype: undefined, equipmentType: 'motorgrader' });
+  assert.deepEqual(resolveJenisAlatParams('equipment_type:compactor'), { tiretype: undefined, equipmentType: 'compactor' });
+});
+
+test('resolveJenisAlatParams: "Semua Jenis" (value kosong) dan input tak dikenal -> keduanya undefined (BE fallback DT 12 Roda)', async () => {
+  const { resolveJenisAlatParams } = await load();
+  assert.deepEqual(resolveJenisAlatParams(''), { tiretype: undefined, equipmentType: undefined });
+  assert.deepEqual(resolveJenisAlatParams(undefined), { tiretype: undefined, equipmentType: undefined });
+  assert.deepEqual(resolveJenisAlatParams('garbage'), { tiretype: undefined, equipmentType: undefined });
+});
+
+test('api/breakdown-panel.js: hook Slide 6 & 7 kirim tiretype/equipment_type mutually exclusive, TIDAK kirim ctg lagi', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/api/breakdown-panel.js'), 'utf8');
+  assert.match(content, /equipment_type:\s*equipmentType/, 'harus mengirim equipment_type dari param equipmentType');
+  assert.match(content, /tiretype:\s*equipmentType\s*\?\s*undefined\s*:\s*tiretype/, 'tiretype harus diabaikan saat equipmentType terisi (mutually exclusive)');
+  assert.doesNotMatch(content, /ctg,/, 'param ctg tidak boleh dikirim lagi (BE tentukan otomatis)');
+});

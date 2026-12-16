@@ -67,14 +67,27 @@ export function useBreakdownRepairTimeDistribution({ area, penyewaId } = {}) {
   return useBreakdownQuery(endpoints.repairTimeDistribution, { area, penyewa_id: penyewaId }, true);
 }
 
-// Slide 6 (AC-09): filter tambahan tiretype (default '12' = DT 12 Roda) + site (cabang_id).
-export function useBreakdownDailyRootCause({ startDate, stopDate, ctg, tiretype, cabangId } = {}) {
-  return useBreakdownQuery(endpoints.dailyRootCause, { startdate: startDate, stopdate: stopDate, ctg, tiretype, cabang_id: cabangId }, Boolean(startDate && stopDate));
+// Slide 6 (AC-09): filter "Jenis Alat" 6 pilihan (revisi owner 16 Des 2026,
+// kartu t_533fce42). Kirim HANYA SALAH SATU param — tiretype ATAU
+// equipment_type (mutually exclusive) — JANGAN kirim `ctg` lagi (BE
+// menentukan kategori DT/HE otomatis dari param ini). Filter Site (cabang_id)
+// DIHAPUS. Tanpa param apapun -> BE fallback DT 12 Roda (backward-compat).
+export function useBreakdownDailyRootCause({ startDate, stopDate, tiretype, equipmentType } = {}) {
+  return useBreakdownQuery(
+    endpoints.dailyRootCause,
+    { startdate: startDate, stopdate: stopDate, tiretype: equipmentType ? undefined : tiretype, equipment_type: equipmentType },
+    Boolean(startDate && stopDate)
+  );
 }
 
-// Slide 7 (AC-10): Running/Breakdown/Unknown + Readiness% per hari.
-export function useBreakdownDtReadiness({ startDate, stopDate, ctg, tiretype, cabangId } = {}) {
-  return useBreakdownQuery(endpoints.dtReadiness, { startdate: startDate, stopdate: stopDate, ctg, tiretype, cabang_id: cabangId }, Boolean(startDate && stopDate));
+// Slide 7 (AC-10): Running/Breakdown/Unknown + Readiness% per hari. Sama
+// aturan filter Jenis Alat dgn Slide 6 (lihat komentar di atas).
+export function useBreakdownDtReadiness({ startDate, stopDate, tiretype, equipmentType } = {}) {
+  return useBreakdownQuery(
+    endpoints.dtReadiness,
+    { startdate: startDate, stopdate: stopDate, tiretype: equipmentType ? undefined : tiretype, equipment_type: equipmentType },
+    Boolean(startDate && stopDate)
+  );
 }
 
 export const breakdownPanelErrorMessage = (error) =>

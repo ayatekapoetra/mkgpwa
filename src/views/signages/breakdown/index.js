@@ -25,7 +25,7 @@ const titles = [
   'Monthly Breakdown Trend',
   'Distribusi Waktu Perbaikan',
   'Daily Breakdown Root Cause Analysis',
-  'Dump Truck Readiness'
+  'Equipment Readiness'
 ];
 
 export default function BreakdownScreen() {
@@ -150,8 +150,8 @@ export default function BreakdownScreen() {
           {presentation.index === 2 && <Top10MetricsSlide query={top10DtQuery} category="DT" />}
           {presentation.index === 3 && <MonthlyTrendSlide trendMonthlyData={trendMonthlyData} trendMonthlyLoading={trendMonthlyLoading} />}
           {presentation.index === 4 && <RepairTimeSlide repairTimeData={repairTimeData} repairTimeLoading={repairTimeLoading} />}
-          {presentation.index === 5 && <RootCauseDailySlide startDate={filters.startDate} stopDate={filters.stopDate} sites={options.sites} />}
-          {presentation.index === 6 && <DtReadinessSlide startDate={filters.startDate} stopDate={filters.stopDate} sites={options.sites} />}
+          {presentation.index === 5 && <RootCauseDailySlide startDate={filters.startDate} stopDate={filters.stopDate} />}
+          {presentation.index === 6 && <DtReadinessSlide startDate={filters.startDate} stopDate={filters.stopDate} />}
         </Box>
 
         <Paper component="footer" variant="outlined" sx={{ flexShrink: 0, mt: 'clamp(4px, 0.8vh, 12px)', p: 1, backgroundImage: 'none' }}>

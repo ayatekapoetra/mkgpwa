@@ -10,7 +10,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { METRIC_DEFS, chartValue, formatMetric, statusSeriesFor } from './breakdownPanelTransform';
+import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, resolveJenisAlatParams, statusSeriesFor } from './breakdownPanelTransform';
 import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
 import BubbleChartDummy from './BubbleChartDummy';
 
@@ -102,11 +102,11 @@ export function Top10MetricsSlide({ query, category }) {
 // [{name,data}] — nama kategori sudah dari BE (kategori Maintenance ditunda BE,
 // FE merender apa adanya tanpa hardcode jumlah series).
 const ROOT_CAUSE_COLORS = (theme) => [theme.palette.secondary.main, theme.palette.info.main, theme.palette.warning.main, theme.palette.success.main, theme.palette.error.main];
-export function RootCauseDailySlide({ startDate, stopDate, sites = [] }) {
+export function RootCauseDailySlide({ startDate, stopDate }) {
   const theme = useTheme();
-  const [tiretype, setTiretype] = useState('12'); // default: DT 12 Roda (keputusan BA/PM)
-  const [site, setSite] = useState('all');
-  const query = useBreakdownDailyRootCause({ startDate, stopDate, tiretype, cabangId: site === 'all' ? undefined : site });
+  const [jenisAlat, setJenisAlat] = useState(JENIS_ALAT_DEFAULT);
+  const { tiretype, equipmentType } = resolveJenisAlatParams(jenisAlat);
+  const query = useBreakdownDailyRootCause({ startDate, stopDate, tiretype, equipmentType });
   const { data, error, isLoading } = query;
   const rows = error ? null : data?.rows;
   const categories = rows?.categories || [];
@@ -115,13 +115,8 @@ export function RootCauseDailySlide({ startDate, stopDate, sites = [] }) {
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, mb: 0.5 }}>
-        <TextField select size="small" label="Jenis Alat" value={tiretype} onChange={(e) => setTiretype(e.target.value)} sx={{ minWidth: 150 }}>
-          <MenuItem value="12">DT 12 Roda</MenuItem>
-          <MenuItem value="">Semua Jenis</MenuItem>
-        </TextField>
-        <TextField select size="small" label="Site" value={site} onChange={(e) => setSite(e.target.value)} sx={{ minWidth: 150 }}>
-          <MenuItem value="all">Semua Site</MenuItem>
-          {sites.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.inisial || `Site ${item.id}`}</MenuItem>)}
+        <TextField select size="small" label="Jenis Alat" value={jenisAlat} onChange={(e) => setJenisAlat(e.target.value)} sx={{ minWidth: 170 }}>
+          {JENIS_ALAT_OPTIONS.map((opt) => <MenuItem key={opt.value || 'semua'} value={opt.value}>{opt.label}</MenuItem>)}
         </TextField>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Periode {startDate} — {stopDate}</Typography>
       </Stack>
@@ -151,14 +146,15 @@ export function RootCauseDailySlide({ startDate, stopDate, sites = [] }) {
   );
 }
 
-// ---------- Slide 7 — Dump Truck Readiness (AC-10, BARU) ----------
+// ---------- Slide 7 — Equipment Readiness (AC-10, BARU; judul direvisi 16 Des 2026) ----------
 // BE: GET .../dt-readiness → rows.categories (tanggal), rows.series
 // [{name:'Running',data},{name:'Breakdown',data}], rows.unknown (terpisah,
 // TIDAK masuk pembilang/penyebut), rows.readiness_pct.
-export function DtReadinessSlide({ startDate, stopDate, sites = [] }) {
+export function DtReadinessSlide({ startDate, stopDate }) {
   const theme = useTheme();
-  const [site, setSite] = useState('all');
-  const query = useBreakdownDtReadiness({ startDate, stopDate, ctg: 'DT', tiretype: '12', cabangId: site === 'all' ? undefined : site });
+  const [jenisAlat, setJenisAlat] = useState(JENIS_ALAT_DEFAULT);
+  const { tiretype, equipmentType } = resolveJenisAlatParams(jenisAlat);
+  const query = useBreakdownDtReadiness({ startDate, stopDate, tiretype, equipmentType });
   const { data, error, isLoading } = query;
   const rows = error ? null : data?.rows;
   const categories = rows?.categories || [];
@@ -176,11 +172,10 @@ export function DtReadinessSlide({ startDate, stopDate, sites = [] }) {
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, mb: 0.5 }}>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Jenis Alat: DT 12 Roda · Periode {startDate} — {stopDate}</Typography>
-        <TextField select size="small" label="Site" value={site} onChange={(e) => setSite(e.target.value)} sx={{ minWidth: 150 }}>
-          <MenuItem value="all">Semua Site</MenuItem>
-          {sites.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.inisial || `Site ${item.id}`}</MenuItem>)}
+        <TextField select size="small" label="Jenis Alat" value={jenisAlat} onChange={(e) => setJenisAlat(e.target.value)} sx={{ minWidth: 170 }}>
+          {JENIS_ALAT_OPTIONS.map((opt) => <MenuItem key={opt.value || 'semua'} value={opt.value}>{opt.label}</MenuItem>)}
         </TextField>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Periode {startDate} — {stopDate}</Typography>
         <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Readiness% = Running / (Running + Breakdown) · Unknown terpisah, tidak masuk pembilang/penyebut</Typography>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}

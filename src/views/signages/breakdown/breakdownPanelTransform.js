@@ -65,6 +65,33 @@ export function decodeDtReadiness(payload) {
   return unwrap(payload, (rows) => Array.isArray(rows.categories) && Array.isArray(rows.series) && Array.isArray(rows.readiness_pct) && Array.isArray(rows.unknown));
 }
 
+// Revisi owner 16 Des 2026 (kartu t_533fce42 / kontrak BE t_bb2dd6ea, commit
+// b6e868bb): dropdown "Jenis Alat" Slide 6 & 7 diperluas dari 2 jadi 6+1
+// pilihan, SAMA PERSIS di kedua slide. Hanya SATU param dikirim ke BE
+// (tiretype ATAU equipment_type, mutually exclusive) — `ctg` TIDAK dikirim
+// lagi (BE menentukan otomatis). Label dropdown persis "Compactor" (bukan
+// "Vibro" — klarifikasi owner), label = value backend langsung.
+export const JENIS_ALAT_DEFAULT = 'tiretype:12';
+export const JENIS_ALAT_OPTIONS = [
+  { value: 'tiretype:12', label: 'DT 12 Roda' },
+  { value: 'tiretype:10', label: 'DT 10 Roda' },
+  { value: 'equipment_type:excavator', label: 'Excavator' },
+  { value: 'equipment_type:dozer', label: 'Dozer' },
+  { value: 'equipment_type:motorgrader', label: 'Motor Grader' },
+  { value: 'equipment_type:compactor', label: 'Compactor' },
+  { value: '', label: 'Semua Jenis' }
+];
+// Fungsi murni (testable): value dropdown -> { tiretype, equipmentType }
+// siap dikirim ke hook useBreakdown{DailyRootCause,DtReadiness}. Value
+// kosong/tidak dikenal -> keduanya undefined (BE fallback DT 12 Roda).
+export function resolveJenisAlatParams(value) {
+  if (!value || typeof value !== 'string' || value.indexOf(':') === -1) return { tiretype: undefined, equipmentType: undefined };
+  const [kind, val] = [value.slice(0, value.indexOf(':')), value.slice(value.indexOf(':') + 1)];
+  if (kind === 'tiretype' && val) return { tiretype: val, equipmentType: undefined };
+  if (kind === 'equipment_type' && val) return { tiretype: undefined, equipmentType: val };
+  return { tiretype: undefined, equipmentType: undefined };
+}
+
 export const INITIAL_PRESENTATION = { index: 0, running: false, paused: false, countdown: 15 };
 export const SLIDE_COUNT = 7;
 export function presentationReducer(state, action) {
