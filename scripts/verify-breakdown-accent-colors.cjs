@@ -64,7 +64,7 @@ async function main() {
   const darkTheme = { palette: { mode: 'dark', info: { main: '#3ec9d6' } } };
   const defaultSx = panelSx(darkTheme);
   const infoRgb = neon.toRgb('#3ec9d6');
-  checks.push(['panelSx(theme) tanpa accentColor -> tetap pakai info.main (default tidak berubah)', defaultSx.boxShadow.includes(`rgba(${infoRgb},0.95)`)]);
+  checks.push(['panelSx(theme) tanpa accentColor -> tetap pakai info.main (default tidak berubah)', defaultSx.boxShadow.includes(`rgba(${infoRgb},0.85)`)]);
 
   // 4) panelSx(theme, accentColor) dgn 4 warna beda -> boxShadow BEDA per warna
   //    (bukti visual akan beda warna, bukan cuma param diterima tanpa efek).

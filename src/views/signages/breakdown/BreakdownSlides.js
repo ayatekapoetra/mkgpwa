@@ -43,7 +43,7 @@ const panelSx = (theme, accentColor) => {
     ...getNeonCardSx(color, dark, false, 2.5),
     ...(dark ? {
       background: `linear-gradient(145deg, rgba(${rgb},0.22) 0%, rgba(8,24,38,0.97) 50%, rgba(${rgb},0.45) 100%)`,
-      boxShadow: `inset 0 0 28px rgba(${rgb},0.35), 0 0 16px rgba(${rgb},0.95), 0 0 42px rgba(${rgb},0.65), 0 0 70px rgba(${rgb},0.25), 0 10px 20px rgba(0,0,0,0.4)`
+      boxShadow: `inset 0 0 18px rgba(${rgb},0.3), 0 0 8px rgba(${rgb},0.85), 0 0 20px rgba(${rgb},0.4), 0 10px 20px rgba(0,0,0,0.4)`
     } : {}),
     '& > *': { position: 'relative', zIndex: 1 }
   };

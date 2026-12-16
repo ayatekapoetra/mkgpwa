@@ -1,6 +1,8 @@
-// t_8cd26837: verifikasi literal override blur/boxShadow dark-mode di panelSx
-// BreakdownSlides.js SESUAI literal yang diminta PM (bukan hasil getNeonCardSx polos),
-// dan light-mode TETAP persis hasil getNeonCardSx (tidak diubah).
+// t_8cd26837 (awal) + t_65de4a48 (koreksi radius dikecilkan): verifikasi
+// literal override blur/boxShadow dark-mode di panelSx BreakdownSlides.js
+// SESUAI literal final yang diminta PM (bukan hasil getNeonCardSx polos,
+// dan bukan lagi literal 70px/42px t_8cd26837 yang terlalu lebar), dan
+// light-mode TETAP persis hasil getNeonCardSx (tidak diubah).
 const fs = require('node:fs');
 const path = require('node:path');
 const { transform } = require('next/dist/build/swc');
@@ -39,7 +41,7 @@ async function main() {
     return {
       ...base,
       background: `linear-gradient(145deg, rgba(${rgb},0.22) 0%, rgba(8,24,38,0.97) 50%, rgba(${rgb},0.45) 100%)`,
-      boxShadow: `inset 0 0 28px rgba(${rgb},0.35), 0 0 16px rgba(${rgb},0.95), 0 0 42px rgba(${rgb},0.65), 0 0 70px rgba(${rgb},0.25), 0 10px 20px rgba(0,0,0,0.4)`,
+      boxShadow: `inset 0 0 18px rgba(${rgb},0.3), 0 0 8px rgba(${rgb},0.85), 0 0 20px rgba(${rgb},0.4), 0 10px 20px rgba(0,0,0,0.4)`,
       '& > *': { position: 'relative', zIndex: 1 }
     };
   }
@@ -52,11 +54,11 @@ async function main() {
   const lightExpectedBase = neon.getNeonCardSx(accent, false, false, 2.5);
 
   let ok = true;
-  const expectBox = `inset 0 0 28px rgba(${rgb},0.35), 0 0 16px rgba(${rgb},0.95), 0 0 42px rgba(${rgb},0.65), 0 0 70px rgba(${rgb},0.25), 0 10px 20px rgba(0,0,0,0.4)`;
+  const expectBox = `inset 0 0 18px rgba(${rgb},0.3), 0 0 8px rgba(${rgb},0.85), 0 0 20px rgba(${rgb},0.4), 0 10px 20px rgba(0,0,0,0.4)`;
   const expectBg = `linear-gradient(145deg, rgba(${rgb},0.22) 0%, rgba(8,24,38,0.97) 50%, rgba(${rgb},0.45) 100%)`;
 
   const checks = [
-    ['dark.boxShadow literal 70px blur radius present', dark.boxShadow.includes('70px') && dark.boxShadow === expectBox],
+    ['dark.boxShadow literal moderat (bukan lagi 70px/42px t_8cd26837)', !dark.boxShadow.includes('70px') && !dark.boxShadow.includes('42px') && dark.boxShadow === expectBox],
     ['dark.background literal gradient match', dark.background === expectBg],
     ['light mode TIDAK override (sama persis getNeonCardSx)', light.boxShadow === lightExpectedBase.boxShadow && light.background === lightExpectedBase.background],
     ['toRgb(info.main) dipakai (bukan hardcode)', rgb === '2,136,209']
