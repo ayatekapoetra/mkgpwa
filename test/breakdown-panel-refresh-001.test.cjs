@@ -121,72 +121,97 @@ test('resolveMetricStatus: fail closed — value non-finite/null -> null (tidak 
   assert.equal(resolveMetricStatus('unknown-metric', 50, 'jam'), null);
 });
 
-// KOREKSI owner (16 Des 2026): data bar gradient fill — metricBarPercent
-// menormalisasi value jadi 0-100% antara titik "merah" (bad, 0%) dan "hijau"
-// (good, 100%), dipakai sbg width bar gradient di Top10Column.
-test('metricBarPercent: normalisasi linear antara bad(0%) dan good(100%), clamp 0-100 (zona warning/success TIDAK berubah)', async () => {
+// REVISI owner (16 Des 2026, t_43a4b87c, screenshot MA & MTTR Slide 3):
+// zona HIJAU (success, value >= good / <= good utk MTTR) tidak lagi clamp
+// rata ke 100% — pakai skala GOODNESS: 0% persis di titik good (clamp min
+// 4%), 100% di ceiling nilai terbaik per metrik (MA: literal 100; MTTFS/
+// MTBS: 2x good; MTTR: floor 0 jam, arah terbalik).
+test('metricBarPercent HIJAU: MA goodness 0% di titik good, 100% di ceiling literal 100', async () => {
   const { metricBarPercent } = await load();
-  assert.equal(metricBarPercent('ma', 85, '%'), 50); // (85-80)/(90-80)*100
-  assert.equal(metricBarPercent('ma', 100, '%'), 100); // clamp atas
-  assert.equal(metricBarPercent('ma', 80, '%'), 4); // persis di titik bad -> raw=0, bukan zona error, clamp ke min 4%
+  assert.equal(metricBarPercent('ma', 90, '%'), 4); // persis good -> goodness 0, clamp min 4%
+  assert.equal(metricBarPercent('ma', 100, '%'), 100); // ceiling literal 100% -> goodness 100%
 });
 
-test('metricBarPercent: arah terbalik MTTR (value tinggi = buruk) tetap ternormalisasi benar (zona warning/success TIDAK berubah)', async () => {
+test('metricBarPercent HIJAU: contoh nyata owner MA — DT872 (99,47%) harus jauh lebih panjang dari DT885 (94,41%)', async () => {
   const { metricBarPercent } = await load();
-  assert.equal(metricBarPercent('mttr', 8, 'jam'), 4); // di titik bad -> dekat 0%, clamp ke min 4%
-  assert.equal(metricBarPercent('mttr', 5, 'jam'), 100); // di titik good -> 100%
-  assert.equal(metricBarPercent('mttr', 6.5, 'jam'), 50); // (6.5-8)/(5-8)*100 = 50
+  const dt885 = metricBarPercent('ma', 94.41, '%'); // good=90 -> goodness=(94.41-90)/10*100=44.1
+  const dt872 = metricBarPercent('ma', 99.47, '%'); // goodness=(99.47-90)/10*100=94.7
+  assert.ok(Math.abs(dt885 - 44.1) < 0.5, `DT885 goodness ~44.1%, dapat ${dt885}`);
+  assert.ok(Math.abs(dt872 - 94.7) < 0.5, `DT872 goodness ~94.7%, dapat ${dt872}`);
+  assert.ok(dt872 > dt885, 'DT872 (lebih baik) harus bar LEBIH PANJANG dari DT885');
 });
 
-// BUGFIX owner (16 Des 2026, kartu t_ed4fbb73, screenshot Slide 3/DT): zona
-// ERROR (value LEBIH BURUK dari bad) sebelumnya SEMUA di-clamp rata ke
-// minimum 4% — bug ini membuat unit sangat parah (mis. DT 863 MTBS=1,58 jam)
-// tampil SAMA PENDEK dgn unit yg cuma sedikit lebih buruk dari bad (mis.
-// DT 881 MTBS=48,82 jam). Sekarang zona error pakai skala severitas sendiri:
-// severity = |value-bad|/bad*100, makin jauh dari bad (makin parah) makin
-// panjang bar, TIDAK LAGI clamp seragam ke 4%.
-test('metricBarPercent BUGFIX: zona error MTBS — value jauh di bawah bad mendekati 100%, bukan clamp 4%', async () => {
+test('metricBarPercent HIJAU: contoh nyata owner MTTR (arah terbalik) — DT882 (1,10jam) harus jauh lebih panjang dari DT8150 (2,77jam)', async () => {
   const { metricBarPercent } = await load();
-  // Skenario nyata owner: DT 863 (1,58 jam) harus JAUH lebih panjang dari DT 881 (48,82 jam)
-  const dt863 = metricBarPercent('mtbs', 1.58, 'jam'); // bad=75, good=100
-  const dt881 = metricBarPercent('mtbs', 48.82, 'jam');
-  assert.ok(dt863 > 90, `DT863 severity harus mendekati 100%, dapat ${dt863}`);
-  assert.ok(Math.abs(dt881 - 34.9) < 1, `DT881 severity ~34.9%, dapat ${dt881}`);
-  assert.ok(dt863 > dt881, 'unit lebih parah (nilai lebih rendah) harus punya bar LEBIH PANJANG');
+  const dt8150 = metricBarPercent('mttr', 2.77, 'jam'); // good=5, floor=0 -> goodness=(5-2.77)/5*100=44.6
+  const dt882 = metricBarPercent('mttr', 1.10, 'jam'); // goodness=(5-1.10)/5*100=78
+  assert.ok(Math.abs(dt8150 - 44.6) < 0.5, `DT8150 goodness ~44.6%, dapat ${dt8150}`);
+  assert.ok(Math.abs(dt882 - 78) < 0.5, `DT882 goodness ~78%, dapat ${dt882}`);
+  assert.ok(dt882 > dt8150, 'DT882 (lebih baik, MTTR lebih rendah) harus bar LEBIH PANJANG dari DT8150');
 });
 
-test('metricBarPercent BUGFIX: zona error — value sedikit di bawah bad mendekati 0-4% (baru masuk merah)', async () => {
+test('metricBarPercent HIJAU: MTTFS/MTBS goodness pakai ceiling 2x good (simetris dgn skala non-hijau)', async () => {
   const { metricBarPercent } = await load();
-  const barPct = metricBarPercent('mtbs', 74.9, 'jam'); // bad=75, baru 0.1 di bawah ambang
-  assert.ok(barPct >= 4 && barPct < 5, `value baru lewat bad harus dekat minimum 4%, dapat ${barPct}`);
+  // mttfs jam: good=200, ceiling=400 -> v=300 -> (300-200)/200*100=50
+  assert.equal(metricBarPercent('mttfs', 300, 'jam'), 50);
+  // mtbs km: good=1000, ceiling=2000 -> v=1500 -> (1500-1000)/1000*100=50
+  assert.equal(metricBarPercent('mtbs', 1500, 'km'), 50);
 });
 
-test('metricBarPercent BUGFIX: beberapa severitas berbeda di zona error -> barPct berbeda & urutan sesuai severitas', async () => {
+test('metricBarPercent HIJAU: MTTR persis di titik good(5) -> goodness 0, clamp ke 4% (BUKAN 100% spt skema lama)', async () => {
   const { metricBarPercent } = await load();
-  // MA: bad=80, good=90 — makin rendah value makin parah
-  const low = metricBarPercent('ma', 70, '%'); // sedikit di bawah bad
-  const mid = metricBarPercent('ma', 40, '%'); // cukup parah
-  const extreme = metricBarPercent('ma', 10, '%'); // sangat parah
-  assert.ok(low < mid && mid < extreme, `urutan severitas harus naik: ${low} < ${mid} < ${extreme}`);
-  assert.ok(extreme <= 100, 'tidak boleh melebihi 100%');
+  assert.equal(metricBarPercent('mttr', 5, 'jam'), 4);
 });
 
-test('metricBarPercent BUGFIX: zona error MTTR (arah terbalik, value tinggi = buruk) -> makin tinggi makin panjang', async () => {
-  const { metricBarPercent } = await load();
-  // MTTR: bad=8, good=5 — makin tinggi value makin parah
-  const slight = metricBarPercent('mttr', 8.1, 'jam'); // baru sedikit melebihi bad
-  const extreme = metricBarPercent('mttr', 16, 'jam'); // 2x bad, sangat parah
-  assert.ok(slight >= 4 && slight < 5, `baru lewat bad harus dekat minimum 4%, dapat ${slight}`);
-  assert.equal(extreme, 100); // 2x bad -> skala severity penuh 100%
-  assert.ok(extreme > slight, 'value lebih ekstrem harus punya bar lebih panjang');
+// KOREKSI owner (16 Des 2026, GANTIKAN severity |v-bad|/bad dari t_ed4fbb73):
+// ditemukan zona WARNING & ERROR lama bisa INKONSISTEN satu sama lain — satu
+// value warning yg hampir masuk merah bisa tampil LEBIH PANJANG drpd value
+// error yg baru saja lebih buruk dari bad. Bukti owner (MTTR, good=5, bad=8):
+// warning 7,9jam -> formula lama 96,7%; error 8,1jam (lebih buruk) -> formula
+// lama cuma 1,25% — SALAH. Sekarang SELURUH rentang non-hijau (warna tetap
+// ditentukan ambang bad via resolveMetricStatus, TIDAK berubah) pakai SATU
+// formula badness kontinu dgn `good` SATU-SATUNYA referensi skala.
+test('metricBarPercent NON-HIJAU: badness kontinu — error HARUS >= warning manapun di kartu yang sama (MTTR, bukti owner)', async () => {
+  const { metricBarPercent, resolveMetricStatus } = await load();
+  const warn = metricBarPercent('mttr', 7.9, 'jam'); // badness=(7.9-5)/5*100=58
+  const err = metricBarPercent('mttr', 8.1, 'jam'); // badness=(8.1-5)/5*100=62
+  assert.equal(resolveMetricStatus('mttr', 7.9, 'jam'), 'warning');
+  assert.equal(resolveMetricStatus('mttr', 8.1, 'jam'), 'error');
+  assert.ok(Math.abs(warn - 58) < 0.5, `warning badness ~58%, dapat ${warn}`);
+  assert.ok(Math.abs(err - 62) < 0.5, `error badness ~62%, dapat ${err}`);
+  assert.ok(err > warn, 'error (lebih buruk) harus bar >= panjang warning manapun di metrik sama');
 });
 
-test('metricBarPercent: unit km vs jam pakai threshold berbeda utk MTTFS/MTBS', async () => {
+test('metricBarPercent NON-HIJAU: badness monoton naik menjauhi good, lintas warning DAN error, utk ke-4 metrik', async () => {
   const { metricBarPercent } = await load();
-  assert.equal(metricBarPercent('mttfs', 1750, 'km'), 50); // (1750-1500)/(2000-1500)*100
-  assert.equal(metricBarPercent('mttfs', 175, 'jam'), 50); // (175-150)/(200-150)*100
-  assert.equal(metricBarPercent('mtbs', 875, 'km'), 50);
-  assert.equal(metricBarPercent('mtbs', 87.5, 'jam'), 50);
+  // MA: good=90, bad=80 — makin rendah value (makin jauh dari good) makin badness besar
+  const maWarn = metricBarPercent('ma', 85, '%'); // (90-85)/90*100=5.56
+  const maErr1 = metricBarPercent('ma', 70, '%'); // (90-70)/90*100=22.22 (error, dekat bad)
+  const maErr2 = metricBarPercent('ma', 10, '%'); // (90-10)/90*100=88.89 (error, sangat parah)
+  assert.ok(maWarn < maErr1 && maErr1 < maErr2, `MA badness harus naik monoton: ${maWarn} < ${maErr1} < ${maErr2}`);
+
+  // MTTFS jam: good=200, bad=150
+  const mttfsWarn = metricBarPercent('mttfs', 170, 'jam'); // (200-170)/200*100=15
+  const mttfsErr = metricBarPercent('mttfs', 50, 'jam'); // (200-50)/200*100=75
+  assert.ok(mttfsErr > mttfsWarn, `MTTFS error harus > warning: ${mttfsErr} vs ${mttfsWarn}`);
+
+  // MTBS km: good=1000, bad=750
+  const mtbsWarn = metricBarPercent('mtbs', 900, 'km'); // (1000-900)/1000*100=10
+  const mtbsErr = metricBarPercent('mtbs', 200, 'km'); // (1000-200)/1000*100=80
+  assert.ok(mtbsErr > mtbsWarn, `MTBS error harus > warning: ${mtbsErr} vs ${mtbsWarn}`);
+
+  // MTTR (arah terbalik): good=5, bad=8
+  const mttrWarn = metricBarPercent('mttr', 6, 'jam'); // (6-5)/5*100=20
+  const mttrErr = metricBarPercent('mttr', 9, 'jam'); // (9-5)/5*100=80
+  assert.ok(mttrErr > mttrWarn, `MTTR error harus > warning: ${mttrErr} vs ${mttrWarn}`);
+});
+
+test('metricBarPercent NON-HIJAU: clamp min 4% dekat good, clamp max 100% jauh dari good', async () => {
+  const { metricBarPercent } = await load();
+  const nearGood = metricBarPercent('ma', 89.9, '%'); // (90-89.9)/90*100=0.11 -> clamp ke 4%
+  assert.equal(nearGood, 4);
+  const extreme = metricBarPercent('ma', 0, '%'); // (90-0)/90*100=100
+  assert.equal(extreme, 100);
 });
 
 test('metricBarPercent: fail closed — value non-finite/metric tak dikenal -> 0 (tanpa bar)', async () => {
@@ -195,6 +220,7 @@ test('metricBarPercent: fail closed — value non-finite/metric tak dikenal -> 0
   assert.equal(metricBarPercent('ma', NaN, '%'), 0);
   assert.equal(metricBarPercent('unknown-metric', 50, 'jam'), 0);
 });
+
 
 // resolveRowUnit: satuan tampil PER-BARIS (t_b1b4fc7e) — MA='%' statis,
 // MTTR='jam' statis, MTTFS/MTBS baca field `unit` dari row BE (HE tidak
@@ -326,4 +352,37 @@ test('BreakdownSlides.js Top10Column: bar PER-BARIS dihitung dari resolveMetricS
     /linear-gradient\(to right,\s*rgba\(\$\{statusRgb\},0\.25\),\s*rgba\(\$\{statusRgb\},0\.85\)\)/,
     'gradient bar per-baris harus dari SATU warna status saja (terang->solid), bukan 3 warna beda dicampur'
   );
+});
+
+// REVISI owner (16 Des 2026, t_43a4b87c): zona HIJAU (success) anchor KANAN
+// & gradasi DIBALIK (to left: samar di kanan/anchor -> pekat di kiri/ujung).
+// Kuning/merah TIDAK BERUBAH (tetap anchor kiri, to right).
+test('BreakdownSlides.js Top10Column: baris HIJAU anchor dari KANAN (right:0), bukan kiri', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/views/signages/breakdown/BreakdownSlides.js'), 'utf8');
+  assert.match(content, /isGreenRow\s*\?\s*\{\s*right:\s*0,\s*left:\s*'auto'\s*\}\s*:\s*\{\s*left:\s*0,\s*right:\s*'auto'\s*\}/, 'baris hijau harus anchor right:0 (bukan left:0 spt warning/error)');
+});
+
+test('BreakdownSlides.js Top10Column: gradient baris HIJAU dibalik (to left), warning/error tetap to right', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/views/signages/breakdown/BreakdownSlides.js'), 'utf8');
+  assert.match(
+    content,
+    /isGreenRow\s*\n?\s*\?\s*`linear-gradient\(to left,\s*rgba\(\$\{statusRgb\},0\.25\),\s*rgba\(\$\{statusRgb\},0\.85\)\)`/,
+    'baris hijau harus pakai gradient to-left (samar di anchor kanan -> pekat di ujung kiri)'
+  );
+  assert.match(
+    content,
+    /:\s*`linear-gradient\(to right,\s*rgba\(\$\{statusRgb\},0\.25\),\s*rgba\(\$\{statusRgb\},0\.85\)\)`/,
+    'baris warning/error harus TETAP pakai gradient to-right seperti sebelumnya (TIDAK berubah)'
+  );
+});
+
+test('BreakdownSlides.js Top10Column: rowStatus === success menentukan isGreenRow (bukan metric.key atau warna hardcode)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/views/signages/breakdown/BreakdownSlides.js'), 'utf8');
+  assert.match(content, /const isGreenRow = rowStatus === 'success';/, "isGreenRow harus diturunkan dari resolveMetricStatus (rowStatus === 'success'), per-baris");
 });

@@ -148,14 +148,37 @@ function Top10Column({ metric, rows }) {
               : rowStatus === 'success' ? theme.palette.success.main
               : theme.palette.grey[500]; // status tak dikenal -> netral abu-abu, BUKAN warna status palsu
             const statusRgb = toRgb(statusColor);
-            const rowBarGradient = `linear-gradient(to right, rgba(${statusRgb},0.25), rgba(${statusRgb},0.85))`;
+            // REVISI owner (16 Des 2026, t_43a4b87c): zona HIJAU (success) anchor
+            // dari KANAN (bukan kiri) & gradasi DIBALIK — dekat anchor kanan =
+            // samar, ujung kiri (makin panjang = makin bagus) = pekat. Memakai
+            // `to left` (bukan `to right`) supaya stop pertama (0.25, samar) jatuh
+            // di sisi KANAN kotak (titik mulai gradient to-left) dan stop kedua
+            // (0.85, pekat) di sisi KIRI (ujung). Warning/error TIDAK berubah:
+            // tetap anchor kiri, `to right`, samar->pekat ke arah kanan (ujung).
+            const isGreenRow = rowStatus === 'success';
+            const rowBarGradient = isGreenRow
+              ? `linear-gradient(to left, rgba(${statusRgb},0.25), rgba(${statusRgb},0.85))`
+              : `linear-gradient(to right, rgba(${statusRgb},0.25), rgba(${statusRgb},0.85))`;
             return (
               <Box
                 key={item.equipment_id ?? item.kode ?? i}
                 sx={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, minWidth: 0, px: 0.75, borderRadius: 0.5, overflow: 'hidden' }}
               >
                 {barPct > 0 && (
-                  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: `${barPct}%`, background: rowBarGradient, opacity: 0.62, zIndex: 0, boxShadow: 'inset -2px 0 0 0 rgba(255,255,255,0.55)' }} />
+                  <Box
+                    aria-hidden="true"
+                    sx={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      ...(isGreenRow ? { right: 0, left: 'auto' } : { left: 0, right: 'auto' }),
+                      width: `${barPct}%`,
+                      background: rowBarGradient,
+                      opacity: 0.62,
+                      zIndex: 0,
+                      boxShadow: isGreenRow ? 'inset 2px 0 0 0 rgba(255,255,255,0.55)' : 'inset -2px 0 0 0 rgba(255,255,255,0.55)'
+                    }}
+                  />
                 )}
                 <Typography noWrap sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, minWidth: 0 }}>{item.kode || item.nama || item.equipment_id}</Typography>
                 <Typography sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>

@@ -115,19 +115,49 @@ export function resolveMetricStatus(metricKey, value, unit) {
 // arah (good>bad maupun good<bad) begitu value melewati bad ke arah buruk,
 // jadi satu formula abs() ini otomatis simetris utk kedua arah tanpa flag
 // terpisah, sama seperti resolveMetricStatus di atas.
+// REVISI owner (16 Des 2026, t_43a4b87c, screenshot MA & MTTR Slide 3): zona
+// SUCCESS (hijau) sebelumnya SEMUA clamp rata ke 100% begitu value >= good —
+// unit yg baru lewat good (mis. MA 94,41%) tampak SAMA PANJANG dgn unit yg
+// nyaris sempurna (mis. MA 99,47%). Sekarang hijau pakai skala GOODNESS:
+// 0% persis di titik good (clamp min 4%), 100% di ceiling nilai terbaik per
+// metrik (MA: literal 100 krn alami 0-100%; MTTFS/MTBS: 2x good, simetris
+// dgn cara non-hijau pakai good sbg skala; MTTR: floor alami 0 jam, terbalik).
+function successGoodness(metricKey, value, good) {
+  if (metricKey === 'ma') return ((value - good) / (100 - good)) * 100;
+  if (metricKey === 'mttfs' || metricKey === 'mtbs') {
+    const ceiling = good * 2;
+    return ((value - good) / (ceiling - good)) * 100;
+  }
+  if (metricKey === 'mttr') return ((good - value) / good) * 100; // arah terbalik, floor=0
+  return 100;
+}
+// KOREKSI owner (16 Des 2026, GANTIKAN severity |v-bad|/bad dari t_ed4fbb73):
+// ditemukan zona WARNING & ERROR lama bisa INKONSISTEN satu sama lain — satu
+// value warning yg hampir masuk merah bisa tampil LEBIH PANJANG drpd value
+// error yg baru saja lebih buruk dari bad (bukti: MTTR warning 7,9jam -> lama
+// 96,7%, error 8,1jam (lebih buruk) -> lama cuma 1,25%). Sekarang SELURUH
+// rentang non-hijau (warning+error, warna tetap ditentukan ambang bad spt
+// biasa via resolveMetricStatus) pakai SATU formula badness kontinu, `good`
+// SATU-SATUNYA titik referensi skala (bukan bad) — monoton: makin jauh dari
+// good ke arah buruk, makin panjang, TIDAK PEDULI itu warning atau error.
+function badness(metricKey, value, good, bad) {
+  const inverted = good < bad; // MTTR: value tinggi = buruk
+  return inverted ? ((value - good) / good) * 100 : ((good - value) / good) * 100;
+}
 export function metricBarPercent(metricKey, value, unit) {
   const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
   if (v === null) return 0;
   const t = metricThresholds(metricKey, unit);
   if (!t) return 0;
   const { bad, good } = t;
-  const raw = ((v - bad) / (good - bad)) * 100;
-  if (raw < 0) {
-    const severity = (Math.abs(v - bad) / Math.abs(bad || 1)) * 100;
-    return Math.max(4, Math.min(100, severity));
+  const inverted = good < bad;
+  const isGreen = inverted ? v <= good : v >= good;
+  if (isGreen) {
+    const goodness = successGoodness(metricKey, v, good);
+    return Math.max(4, Math.min(100, goodness));
   }
-  const clamped = Math.max(0, Math.min(100, raw));
-  return Math.max(4, clamped);
+  const b = badness(metricKey, v, good, bad);
+  return Math.max(4, Math.min(100, b));
 }
 
 // resolveRowUnit: satuan tampil PER-BARIS (owner t_b1b4fc7e) — MA selalu '%',
