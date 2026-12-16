@@ -28,7 +28,9 @@ const panelSx = (theme) => ({
   display: 'flex',
   flexDirection: 'column',
   height: '100%',
-  ...getNeonCardSx(theme.palette.info.main, theme.palette.mode === 'dark'),
+  // intensity 2.5: glow lebih kuat & menyebar (lemah sebelumnya nyaris tak terlihat
+  // di render terisolasi PM — t_2ee8d6a4). production-monitoring tetap default intensity=1.
+  ...getNeonCardSx(theme.palette.info.main, theme.palette.mode === 'dark', false, 2.5),
   '& > *': { position: 'relative', zIndex: 1 }
 });
 const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
