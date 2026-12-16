@@ -9,14 +9,31 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useTheme } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, resolveJenisAlatParams, statusSeriesFor } from './breakdownPanelTransform';
 import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
 import BubbleChartDummy from './BubbleChartDummy';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
-const panelSx = { p: 'clamp(6px, 1.1vh, 12px)', borderRadius: 2, minWidth: 0, minHeight: 0, backgroundImage: 'none', display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%' };
+// Glow accent (pola site-monitoring/index.js baris 104-119): border atas + inset shadow
+// memakai 1 warna accent konsisten (info.main) untuk semua card panel breakdown.
+const panelSx = (theme) => ({
+  p: 'clamp(6px, 1.1vh, 12px)',
+  borderRadius: 1.5,
+  minWidth: 0,
+  minHeight: 0,
+  backgroundImage: 'none',
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  height: '100%',
+  border: '1px solid',
+  borderColor: 'divider',
+  borderTop: `3px solid ${theme.palette.info.main}`,
+  borderTopColor: theme.palette.info.main,
+  boxShadow: `inset 0 1px 0 ${alpha(theme.palette.info.main, 0.12)}`
+});
 const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
 
 // ---------- Slide 1 — Status Breakdown per Kategori & Status (AC-03, AC-04) ----------
@@ -33,7 +50,7 @@ export function StatusByCategorySlide({ query, stopDate }) {
     <Stack sx={{ height: '100%', minHeight: 0 }}>
       <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, mb: 0.5 }}>Snapshot per Stop Date: {stopDate} (tidak terpengaruh Start Date)</Typography>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data breakdown untuk filter ini</Typography></Box>
         ) : (
@@ -62,18 +79,19 @@ export function StatusByCategorySlide({ query, stopDate }) {
 // BE: GET .../top10-he, .../top10-dt → rows.{ma,mttfs,mttr,mtbs} = [{equipment_id,kode,nama,value}].
 // MTTFS mengecualikan unit tanpa event servis (array lebih pendek, bukan value 0).
 function Top10Column({ metric, rows }) {
+  const theme = useTheme();
   const items = Array.isArray(rows?.[metric.key]) ? rows[metric.key].slice(0, 10) : [];
   return (
-    <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 0', minWidth: 0 }}>
-      <Typography component="h3" sx={{ fontSize: 'clamp(11px, 1.2vh, 14px)', fontWeight: 800, mb: 0.5, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
+    <Paper variant="outlined" sx={{ ...panelSx(theme), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
+      <Typography component="h3" sx={{ fontSize: 'clamp(14px, 1.6vh, 18px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
       {items.length === 0 ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Data belum tersedia untuk filter ini{metric.key === 'mttfs' ? ' (atau tidak ada unit dengan event servis dalam range)' : ''}</Typography>
       ) : (
-        <Stack spacing={0.25} sx={{ flex: '1 1 auto', minHeight: 0 }}>
+        <Stack spacing={0.1} sx={{ flex: '1 1 auto', minHeight: 0 }}>
           {items.map((item, i) => (
             <Box key={item.equipment_id ?? item.kode ?? i} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
-              <Typography noWrap sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', minWidth: 0 }}>{i + 1}. {item.kode || item.nama || item.equipment_id}</Typography>
-              <Typography sx={{ fontSize: 'clamp(9px, 0.95vh, 12px)', fontWeight: 700, flexShrink: 0 }}>{formatMetric(item.value)}</Typography>
+              <Typography noWrap sx={{ fontSize: 'clamp(13px, 1.3vh, 16px)', lineHeight: 1.25, minWidth: 0 }}>{i + 1}. {item.kode || item.nama || item.equipment_id}</Typography>
+              <Typography sx={{ fontSize: 'clamp(13px, 1.3vh, 16px)', lineHeight: 1.25, fontWeight: 700, flexShrink: 0 }}>{formatMetric(item.value)}</Typography>
             </Box>
           ))}
         </Stack>
@@ -121,7 +139,7 @@ export function RootCauseDailySlide({ startDate, stopDate }) {
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Periode {startDate} — {stopDate}</Typography>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data root cause untuk filter ini</Typography></Box>
         ) : (
@@ -179,7 +197,7 @@ export function DtReadinessSlide({ startDate, stopDate }) {
         <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Readiness% = Running / (Running + Breakdown) · Unknown terpisah, tidak masuk pembilang/penyebut</Typography>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx, flex: '1 1 auto' }}>
+      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data readiness untuk filter ini</Typography></Box>
         ) : (
