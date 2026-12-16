@@ -129,7 +129,7 @@ function Top10Column({ metric, rows }) {
   const barGradient = `linear-gradient(to right, ${theme.palette.error.main}, ${theme.palette.warning.main}, ${theme.palette.success.main})`;
   return (
     <Box sx={{ ...panelSx(theme, accentColor), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
-      <Typography component="h3" sx={{ fontSize: 'clamp(16px, 1.9vh, 22px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
+      <Typography component="h3" sx={{ fontSize: 'clamp(16px, 1.9vh, 22px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label}</Typography>
       {items.length === 0 ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Data belum tersedia untuk filter ini{metric.key === 'mttfs' ? ' (atau tidak ada unit dengan event servis dalam range)' : ''}</Typography>
       ) : (
@@ -143,7 +143,7 @@ function Top10Column({ metric, rows }) {
                 sx={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, minWidth: 0, px: 0.75, borderRadius: 0.5, overflow: 'hidden' }}
               >
                 {barPct > 0 && (
-                  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: `${barPct}%`, background: barGradient, opacity: 0.22, zIndex: 0 }} />
+                  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: `${barPct}%`, background: barGradient, opacity: 0.62, zIndex: 0, boxShadow: 'inset -2px 0 0 0 rgba(255,255,255,0.55)' }} />
                 )}
                 <Typography noWrap sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, minWidth: 0 }}>{item.kode || item.nama || item.equipment_id}</Typography>
                 <Typography sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>
