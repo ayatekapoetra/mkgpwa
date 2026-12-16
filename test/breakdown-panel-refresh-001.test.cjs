@@ -253,3 +253,34 @@ test('api/breakdown-panel.js: hook Slide 6 & 7 kirim tiretype/equipment_type mut
   assert.match(content, /tiretype:\s*equipmentType\s*\?\s*undefined\s*:\s*tiretype/, 'tiretype harus diabaikan saat equipmentType terisi (mutually exclusive)');
   assert.doesNotMatch(content, /ctg,/, 'param ctg tidak boleh dikirim lagi (BE tentukan otomatis)');
 });
+
+// BUGFIX owner (16 Des 2026, t_be040de5): data bar HARUS pakai SATU warna
+// status per-baris (bukan gradient 3-warna statis merah->kuning->hijau yang
+// membuat value SANGAT BAIK tetap kelihatan merah di sepertiga kiri bar).
+test('BreakdownSlides.js Top10Column: TIDAK ADA lagi gradient 3-warna statis (error,warning,success dicampur dalam satu bar)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/views/signages/breakdown/BreakdownSlides.js'), 'utf8');
+  assert.doesNotMatch(
+    content,
+    /linear-gradient\(to right,\s*\$\{theme\.palette\.error\.main\},\s*\$\{theme\.palette\.warning\.main\},\s*\$\{theme\.palette\.success\.main\}\}?\)/,
+    'bar TIDAK BOLEH lagi pakai gradient 3-warna tetap (error+warning+success dalam satu bar)'
+  );
+});
+
+test('BreakdownSlides.js Top10Column: bar PER-BARIS dihitung dari resolveMetricStatus (SATU warna status, bukan 3-warna campur)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const content = fs.readFileSync(path.resolve(__dirname, '..', 'src/views/signages/breakdown/BreakdownSlides.js'), 'utf8');
+  assert.match(content, /resolveMetricStatus\(metric\.key,\s*item\.value,\s*unit\)/, 'harus menghitung status PER-BARIS via resolveMetricStatus');
+  assert.match(content, /rowStatus === 'error'[\s\S]{0,40}theme\.palette\.error\.main/, 'status error harus map ke theme.palette.error.main');
+  assert.match(content, /rowStatus === 'warning'[\s\S]{0,60}theme\.palette\.warning\.main/, 'status warning harus map ke theme.palette.warning.main');
+  assert.match(content, /rowStatus === 'success'[\s\S]{0,60}theme\.palette\.success\.main/, 'status success harus map ke theme.palette.success.main');
+  assert.match(content, /theme\.palette\.grey\[500\]/, 'status null/unknown harus fallback abu-abu netral, BUKAN warna status palsu');
+  assert.match(content, /toRgb\(statusColor\)/, 'harus reuse helper toRgb utk konversi warna status ke rgba gradient');
+  assert.match(
+    content,
+    /linear-gradient\(to right,\s*rgba\(\$\{statusRgb\},0\.25\),\s*rgba\(\$\{statusRgb\},0\.85\)\)/,
+    'gradient bar per-baris harus dari SATU warna status saja (terang->solid), bukan 3 warna beda dicampur'
+  );
+});

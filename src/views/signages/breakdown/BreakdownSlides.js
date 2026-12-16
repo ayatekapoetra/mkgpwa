@@ -9,7 +9,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, metricBarPercent, resolveJenisAlatParams, resolveRowUnit, statusSeriesFor } from './breakdownPanelTransform';
+import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, metricBarPercent, resolveJenisAlatParams, resolveMetricStatus, resolveRowUnit, statusSeriesFor } from './breakdownPanelTransform';
 import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
 import BubbleChartDummy from './BubbleChartDummy';
 import { getNeonCardSx, toRgb } from '../production-monitoring/neonStyle';
@@ -115,18 +115,23 @@ export function StatusByCategorySlide({ query, stopDate }) {
 // dinaikkan (Stack spacing 0.1 -> 0.4 — dipilih moderat, bukan 0.5/0.75,
 // supaya 10 baris + font besar tetap muat tanpa overflow, lihat AC-11).
 // KOREKSI owner (16 Des 2026, GANTIKAN border-left 3-warna solid t_c076fbd5):
-// "data bar gradient fill" — strip bar semi-transparan (opacity 0.22) di
-// BELAKANG seluruh baris, lebar proporsional thd metricBarPercent (0-100%,
-// min 4% biar tetap kelihatan), background gradient MENYATU merah->kuning->
-// hijau (bukan 3 blok solid terpisah). Threshold & `unit` PER-BARIS (t_b1b4fc7e,
-// baca resolveRowUnit) tetap dipakai utk normalisasi — hanya cara tampil yg
-// berubah. Label satuan kecil ditampilkan di sebelah nilai tiap baris (km
-// utk DT yg punya data km valid, jam utk fallback/HE — BUKAN hardcode).
+// "data bar gradient fill" — strip bar semi-transparan di BELAKANG seluruh
+// baris, lebar proporsional thd metricBarPercent (0-100%, min 4% biar tetap
+// kelihatan). Threshold & `unit` PER-BARIS (t_b1b4fc7e, baca resolveRowUnit)
+// tetap dipakai utk normalisasi. Label satuan kecil ditampilkan di sebelah
+// nilai tiap baris (km utk DT yg punya data km valid, jam utk fallback/HE
+// — BUKAN hardcode).
+// BUGFIX owner (16 Des 2026, t_be040de5, GANTIKAN gradient 3-warna statis
+// d9013ad): gradient merah->kuning->hijau TETAP pada SATU bar menyesatkan —
+// value SANGAT BAIK (barPct 100%) tetap menampilkan sepertiga MERAH di kiri.
+// Sekarang bar PER-BARIS pakai SATU warna status (resolveMetricStatus ->
+// error/warning/success/null->grey netral), digradasikan transparan->solid
+// DARI WARNA ITU SENDIRI SAJA (gaya Excel "Gradient Fill Data Bar" asli,
+// bukan "Color Scale" 3-warna).
 function Top10Column({ metric, rows }) {
   const theme = useTheme();
   const accentColor = resolveAccentColor(theme, metric.accent);
   const items = Array.isArray(rows?.[metric.key]) ? rows[metric.key].slice(0, 10) : [];
-  const barGradient = `linear-gradient(to right, ${theme.palette.error.main}, ${theme.palette.warning.main}, ${theme.palette.success.main})`;
   return (
     <Box sx={{ ...panelSx(theme, accentColor), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
       <Typography component="h3" sx={{ fontSize: 'clamp(16px, 1.9vh, 22px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label}</Typography>
@@ -137,13 +142,20 @@ function Top10Column({ metric, rows }) {
           {items.map((item, i) => {
             const unit = resolveRowUnit(metric, item);
             const barPct = metricBarPercent(metric.key, item.value, unit);
+            const rowStatus = resolveMetricStatus(metric.key, item.value, unit);
+            const statusColor = rowStatus === 'error' ? theme.palette.error.main
+              : rowStatus === 'warning' ? theme.palette.warning.main
+              : rowStatus === 'success' ? theme.palette.success.main
+              : theme.palette.grey[500]; // status tak dikenal -> netral abu-abu, BUKAN warna status palsu
+            const statusRgb = toRgb(statusColor);
+            const rowBarGradient = `linear-gradient(to right, rgba(${statusRgb},0.25), rgba(${statusRgb},0.85))`;
             return (
               <Box
                 key={item.equipment_id ?? item.kode ?? i}
                 sx={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, minWidth: 0, px: 0.75, borderRadius: 0.5, overflow: 'hidden' }}
               >
                 {barPct > 0 && (
-                  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: `${barPct}%`, background: barGradient, opacity: 0.62, zIndex: 0, boxShadow: 'inset -2px 0 0 0 rgba(255,255,255,0.55)' }} />
+                  <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: `${barPct}%`, background: rowBarGradient, opacity: 0.62, zIndex: 0, boxShadow: 'inset -2px 0 0 0 rgba(255,255,255,0.55)' }} />
                 )}
                 <Typography noWrap sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, minWidth: 0 }}>{item.kode || item.nama || item.equipment_id}</Typography>
                 <Typography sx={{ position: 'relative', zIndex: 1, fontSize: 'clamp(15px, 1.6vh, 19px)', lineHeight: 1.25, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>
