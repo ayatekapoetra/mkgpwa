@@ -67,12 +67,20 @@ async function main() {
   };
   // DT: MTTFS/MTBS CAMPUR unit km (data km valid) & jam (fallback) PER-ROW —
   // owner koreksi t_b1b4fc7e: tidak lagi netral/tanpa warna seperti t_c076fbd5.
+  // BUGFIX t_ed4fbb73 (16 Des 2026): dua baris pertama MTBS jam dipakai persis
+  // skenario nyata owner (DT 863 = 1,58 jam SANGAT parah, DT 881 = 48,82 jam
+  // cukup parah tapi jauh lebih baik) utk bukti visual severitas bar beda,
+  // bukan lagi clamp seragam 4%.
   const rowsDt = {
     range: { start: '2026-12-01', end: '2026-12-16' },
     ma: tenItems('ma', [65, 72, 78, 83, 86, 88, 91, 93, 95, 98]),
     mttfs: tenItemsUnit('mttfs', [[900, 'km'], [1300, 'km'], [1700, 'km'], [1900, 'km'], [2100, 'km'], [2500, 'km'], [100, 'jam'], [160, 'jam'], [210, 'jam'], [280, 'jam']]),
     mttr: tenItems('mttr', [12, 10, 9, 8.5, 7, 6, 5.5, 5, 3, 1]),
-    mtbs: tenItemsUnit('mtbs', [[500, 'km'], [650, 'km'], [850, 'km'], [950, 'km'], [1050, 'km'], [1300, 'km'], [55, 'jam'], [85, 'jam'], [105, 'jam'], [140, 'jam']])
+    mtbs: [
+      { equipment_id: 863, kode: 'DT 863', nama: 'DT 863', value: 1.58, unit: 'jam' },
+      { equipment_id: 881, kode: 'DT 881', nama: 'DT 881', value: 48.82, unit: 'jam' },
+      ...tenItemsUnit('mtbs', [[500, 'km'], [650, 'km'], [850, 'km'], [950, 'km'], [1050, 'km'], [1300, 'km'], [105, 'jam'], [140, 'jam']]).map((r, i) => ({ ...r, equipment_id: r.equipment_id + 882 }))
+    ]
   };
 
   const outDir = path.resolve(__dirname, '..', 'evidence', 'brkdwn-refresh-001-top10-databar');

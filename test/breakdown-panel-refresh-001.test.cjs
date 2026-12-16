@@ -124,18 +124,61 @@ test('resolveMetricStatus: fail closed — value non-finite/null -> null (tidak 
 // KOREKSI owner (16 Des 2026): data bar gradient fill — metricBarPercent
 // menormalisasi value jadi 0-100% antara titik "merah" (bad, 0%) dan "hijau"
 // (good, 100%), dipakai sbg width bar gradient di Top10Column.
-test('metricBarPercent: normalisasi linear antara bad(0%) dan good(100%), clamp 0-100', async () => {
+test('metricBarPercent: normalisasi linear antara bad(0%) dan good(100%), clamp 0-100 (zona warning/success TIDAK berubah)', async () => {
   const { metricBarPercent } = await load();
   assert.equal(metricBarPercent('ma', 85, '%'), 50); // (85-80)/(90-80)*100
   assert.equal(metricBarPercent('ma', 100, '%'), 100); // clamp atas
-  assert.equal(metricBarPercent('ma', 0, '%'), 4); // clamp bawah tapi tetap min 4% (bukan 0)
+  assert.equal(metricBarPercent('ma', 80, '%'), 4); // persis di titik bad -> raw=0, bukan zona error, clamp ke min 4%
 });
 
-test('metricBarPercent: arah terbalik MTTR (value tinggi = buruk) tetap ternormalisasi benar', async () => {
+test('metricBarPercent: arah terbalik MTTR (value tinggi = buruk) tetap ternormalisasi benar (zona warning/success TIDAK berubah)', async () => {
   const { metricBarPercent } = await load();
   assert.equal(metricBarPercent('mttr', 8, 'jam'), 4); // di titik bad -> dekat 0%, clamp ke min 4%
   assert.equal(metricBarPercent('mttr', 5, 'jam'), 100); // di titik good -> 100%
   assert.equal(metricBarPercent('mttr', 6.5, 'jam'), 50); // (6.5-8)/(5-8)*100 = 50
+});
+
+// BUGFIX owner (16 Des 2026, kartu t_ed4fbb73, screenshot Slide 3/DT): zona
+// ERROR (value LEBIH BURUK dari bad) sebelumnya SEMUA di-clamp rata ke
+// minimum 4% — bug ini membuat unit sangat parah (mis. DT 863 MTBS=1,58 jam)
+// tampil SAMA PENDEK dgn unit yg cuma sedikit lebih buruk dari bad (mis.
+// DT 881 MTBS=48,82 jam). Sekarang zona error pakai skala severitas sendiri:
+// severity = |value-bad|/bad*100, makin jauh dari bad (makin parah) makin
+// panjang bar, TIDAK LAGI clamp seragam ke 4%.
+test('metricBarPercent BUGFIX: zona error MTBS — value jauh di bawah bad mendekati 100%, bukan clamp 4%', async () => {
+  const { metricBarPercent } = await load();
+  // Skenario nyata owner: DT 863 (1,58 jam) harus JAUH lebih panjang dari DT 881 (48,82 jam)
+  const dt863 = metricBarPercent('mtbs', 1.58, 'jam'); // bad=75, good=100
+  const dt881 = metricBarPercent('mtbs', 48.82, 'jam');
+  assert.ok(dt863 > 90, `DT863 severity harus mendekati 100%, dapat ${dt863}`);
+  assert.ok(Math.abs(dt881 - 34.9) < 1, `DT881 severity ~34.9%, dapat ${dt881}`);
+  assert.ok(dt863 > dt881, 'unit lebih parah (nilai lebih rendah) harus punya bar LEBIH PANJANG');
+});
+
+test('metricBarPercent BUGFIX: zona error — value sedikit di bawah bad mendekati 0-4% (baru masuk merah)', async () => {
+  const { metricBarPercent } = await load();
+  const barPct = metricBarPercent('mtbs', 74.9, 'jam'); // bad=75, baru 0.1 di bawah ambang
+  assert.ok(barPct >= 4 && barPct < 5, `value baru lewat bad harus dekat minimum 4%, dapat ${barPct}`);
+});
+
+test('metricBarPercent BUGFIX: beberapa severitas berbeda di zona error -> barPct berbeda & urutan sesuai severitas', async () => {
+  const { metricBarPercent } = await load();
+  // MA: bad=80, good=90 — makin rendah value makin parah
+  const low = metricBarPercent('ma', 70, '%'); // sedikit di bawah bad
+  const mid = metricBarPercent('ma', 40, '%'); // cukup parah
+  const extreme = metricBarPercent('ma', 10, '%'); // sangat parah
+  assert.ok(low < mid && mid < extreme, `urutan severitas harus naik: ${low} < ${mid} < ${extreme}`);
+  assert.ok(extreme <= 100, 'tidak boleh melebihi 100%');
+});
+
+test('metricBarPercent BUGFIX: zona error MTTR (arah terbalik, value tinggi = buruk) -> makin tinggi makin panjang', async () => {
+  const { metricBarPercent } = await load();
+  // MTTR: bad=8, good=5 — makin tinggi value makin parah
+  const slight = metricBarPercent('mttr', 8.1, 'jam'); // baru sedikit melebihi bad
+  const extreme = metricBarPercent('mttr', 16, 'jam'); // 2x bad, sangat parah
+  assert.ok(slight >= 4 && slight < 5, `baru lewat bad harus dekat minimum 4%, dapat ${slight}`);
+  assert.equal(extreme, 100); // 2x bad -> skala severity penuh 100%
+  assert.ok(extreme > slight, 'value lebih ekstrem harus punya bar lebih panjang');
 });
 
 test('metricBarPercent: unit km vs jam pakai threshold berbeda utk MTTFS/MTBS', async () => {

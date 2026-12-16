@@ -99,6 +99,22 @@ export function resolveMetricStatus(metricKey, value, unit) {
 // value valid (biar bar tetap kelihatan walau jauh di bawah ambang merah) —
 // value tak tersedia/non-finite atau metric tak dikenal -> 0 (tanpa bar,
 // fail closed, bukan seolah2 ada data).
+//
+// BUGFIX owner (16 Des 2026, lihat screenshot Slide 3/DT, kartu t_ed4fbb73):
+// zona SUCCESS/WARNING (raw >= 0, value di antara/di atas ambang bad..good)
+// TIDAK DIUBAH sama sekali — formula & clamp persis seperti sebelumnya.
+// Yang salah adalah zona ERROR (value LEBIH BURUK dari bad -> raw negatif):
+// sebelumnya SEMUA raw negatif di-clamp rata ke 0 lalu dipaksa minimum 4%,
+// jadi unit sangat parah (mis. MTBS 1,58 jam) tampil SAMA PENDEK dgn unit
+// yang cuma sedikit lebih buruk dari bad (mis. MTBS 48,82 jam) — tidak ada
+// diferensiasi severitas. Sekarang zona error punya skala TERSENDIRI:
+// severity = jarak value dari bad relatif thd bad itu sendiri (|v-bad|/bad),
+// 0% persis saat baru melewati bad (mendekati 4% minimum tampil), mendekati
+// 100% saat ekstrem (value mendekati 0 utk arah normal MA/MTTFS/MTBS, atau
+// value = 2x bad utk arah terbalik MTTR) — note raw<0 terjadi pada KEDUA
+// arah (good>bad maupun good<bad) begitu value melewati bad ke arah buruk,
+// jadi satu formula abs() ini otomatis simetris utk kedua arah tanpa flag
+// terpisah, sama seperti resolveMetricStatus di atas.
 export function metricBarPercent(metricKey, value, unit) {
   const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
   if (v === null) return 0;
@@ -106,6 +122,10 @@ export function metricBarPercent(metricKey, value, unit) {
   if (!t) return 0;
   const { bad, good } = t;
   const raw = ((v - bad) / (good - bad)) * 100;
+  if (raw < 0) {
+    const severity = (Math.abs(v - bad) / Math.abs(bad || 1)) * 100;
+    return Math.max(4, Math.min(100, severity));
+  }
   const clamped = Math.max(0, Math.min(100, raw));
   return Math.max(4, clamped);
 }
