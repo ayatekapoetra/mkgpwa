@@ -192,6 +192,10 @@
       "total_ore_mt": "-",
       "daily_ore_barging_mt": "-",
       "note": "menunggu fitur input"
+    },
+    "top_boros": {
+      "excavator": [],
+      "dt": []
     }
   }
 }

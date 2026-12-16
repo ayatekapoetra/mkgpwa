@@ -61,6 +61,16 @@ test('Top 3 Excavator/DT paling boros Fuel cards: empty state shows "menunggu fi
   // top_boros missing entirely (defensive) still renders empty-state, not blank/error.
   const missingHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { mtd: {}, ratios: {}, mining_composition: [], daily: [], stock_today: {} } }));
   assert.ok(missingHtml.includes('- · menunggu fitur input'));
+  // Kontrak BE: top_boros di level atas respons (sejajar fuel), BUKAN di dalam fuel.
+  // Dashboard mengoper data.fuel + data.top_boros terpisah; kartu harus terisi dari prop topBoros.
+  const contract = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures/mining-dashboard/MINEDASH-001-final-serialized-synthesized.json'), 'utf8')).rows;
+  assert.ok(contract.top_boros && Array.isArray(contract.top_boros.excavator) && Array.isArray(contract.top_boros.dt));
+  assert.equal(contract.fuel.top_boros, undefined);
+  const wiredHtml = renderToStaticMarkup(React.createElement(FuelSlide, { data: { ...contract.fuel }, topBoros }));
+  assert.ok(wiredHtml.includes('Excavator Satu (EX-01)'));
+  assert.ok(wiredHtml.includes('Dump Truck Satu (DT-01)'));
+  const dashboardSource = fs.readFileSync(path.resolve(__dirname, '../src/views/signages/mining-dashboard/index.js'), 'utf8');
+  assert.match(dashboardSource, /<FuelSlide data=\{data\.fuel\} topBoros=\{data\.top_boros\}/);
 });
 test('final BE fixture renders all slides and persistent Fuel warnings in both themes', async () => {
   const { ThemeProvider, createTheme } = require('@mui/material/styles');
@@ -103,10 +113,12 @@ test('fuel composition combo chart: Pareto-sorted bar+line, all 9 units, no tabl
   assert.ok(!html.includes('<table'));
   assert.ok(!html.includes('menunggu fitur input'));
   // Pareto order: largest Liter (Dump Truck, 1500) appears before Excavator (500) as an x-axis label.
-  // Label horizontal (revisi 15 Des 2026) memecah "Dump Truck (DT)" jadi 2 <tspan>,
-  // jadi dicek per-baris, bukan string utuh "Dump Truck (DT)".
-  assert.ok(html.indexOf('Dump Truck') < html.indexOf('>Excavator<'));
-  assert.ok(html.includes('>Dump Truck<')); assert.ok(html.includes('>(DT)<'));
+  // Revisi 15 Des 2026 (50464a0): label sumbu X font 20, satu baris, nama berkurung disingkat
+  // (DT/WT/LV/TL); nama lengkap tetap ada di <title> tooltip bar/titik.
+  const axisLabels = [...html.matchAll(/font-size="20"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(axisLabels, ['DT', 'Excavator', 'WT', 'Vibro', 'Dozer', 'Grader', 'TL', 'LV', 'Lainnya']);
+  assert.ok(!html.includes('<tspan'));
+  assert.ok(html.includes('<title>Dump Truck (DT): Liter 1.500'));
   assert.ok(!html.includes('rotate(-45'));
   assert.ok(html.includes('data-axis="right"'));
   for (const name of ['Excavator', 'Dump Truck', 'Water Truck', 'Vibro', 'Dozer', 'Grader', 'Tower Light', 'Light Vehicle', 'Lainnya']) assert.ok(html.includes(name));

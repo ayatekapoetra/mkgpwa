@@ -88,7 +88,7 @@ export default function MiningDashboardScreen() {
       {summary.error && <Alert severity="error" action={<Button color="inherit" onClick={() => summary.mutate()} disabled={summary.isValidating}>Coba lagi</Button>} sx={{ mb: 1, flexShrink: 0 }}>{miningDashboardErrorMessage(summary.error)}</Alert>}
       {!data ? (summary.isLoading ? <Skeleton variant="rounded" height={650} aria-label="Memuat Mining Dashboard" /> : !summary.error && <Alert severity="info">Data belum tersedia untuk filter ini.</Alert>) : <Box key={presentation.index} sx={{ flex: '1 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {presentation.index === 0 && <ProductionSlide data={data.production} />}
-        {presentation.index === 1 && <FuelSlide data={data.fuel} warnings={warnings} />}
+        {presentation.index === 1 && <FuelSlide data={data.fuel} topBoros={data.top_boros} warnings={warnings} />}
         {presentation.index === 2 && <InventorySlide />}
       </Box>}
       <Paper component="footer" variant="outlined" sx={{ flexShrink: 0, mt: 'clamp(4px, 0.8vh, 12px)', p: 1, backgroundImage: 'none' }}>

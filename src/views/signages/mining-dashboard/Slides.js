@@ -83,11 +83,13 @@ function TopBorosCard({ label, items = [], sx = {} }) {
         </Stack>}
   </Paper>;
 }
-export function FuelSlide({ data = {}, warnings = [] }) {
+// top_boros ada di level atas respons BE (sejajar `fuel`, bukan di dalamnya), jadi dioper lewat prop
+// `topBoros`; `data.top_boros` hanya cadangan.
+export function FuelSlide({ data = {}, warnings = [], topBoros: topBorosProp }) {
   const theme = useTheme();
   const mtd = data.mtd || {};
   const ratios = data.ratios || {};
-  const topBoros = data.top_boros || {};
+  const topBoros = topBorosProp || data.top_boros || {};
   return <Stack spacing="clamp(5px, 0.8vh, 10px)" sx={{ height: '100%', minHeight: 0 }}>
     {warnings.length > 0 && <Box sx={{ flexShrink: 0 }}>{warnings.map((warning) => <Alert severity="warning" key={warning} sx={{ py: 0.25, fontSize: 13 }}>{warning}</Alert>)}</Box>}
     <Box sx={{ ...grid(2), gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' }, flex: '1 1 auto', minHeight: 0 }}>
