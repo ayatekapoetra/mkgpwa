@@ -65,47 +65,109 @@ test('decodeTop10Metrics: MTTFS boleh lebih pendek dari 10 (unit tanpa event ser
   assert.equal(rows.ma.length, 10);
 });
 
-// KOREKSI owner (t_c076fbd5, 16 Des 2026): conditional formatting Top10Column.
-test('resolveMetricStatus: MA merah<80, kuning<90, hijau>=90 (HE & DT sama)', async () => {
+// KOREKSI owner (16 Des 2026, GANTIKAN conditional formatting t_c076fbd5):
+// "data bar gradient fill" — resolveMetricStatus & metricBarPercent BACA
+// field `unit` PER-ROW (t_598ff343, commit 474be39e), bukan isDt statis.
+test('resolveMetricStatus: MA merah<80, kuning<90, hijau>=90 (unit % selalu, HE & DT sama)', async () => {
   const { resolveMetricStatus } = await load();
-  assert.equal(resolveMetricStatus('ma', 79.9, false), 'error');
-  assert.equal(resolveMetricStatus('ma', 85, true), 'warning');
-  assert.equal(resolveMetricStatus('ma', 90, false), 'success');
-  assert.equal(resolveMetricStatus('ma', 99, true), 'success');
+  assert.equal(resolveMetricStatus('ma', 79.9, '%'), 'error');
+  assert.equal(resolveMetricStatus('ma', 85, '%'), 'warning');
+  assert.equal(resolveMetricStatus('ma', 90, '%'), 'success');
+  assert.equal(resolveMetricStatus('ma', 99, '%'), 'success');
 });
 
-test('resolveMetricStatus: MTTFS HE merah<150, kuning<200, hijau>=200; MTTFS DT TUNDA (null)', async () => {
+test('resolveMetricStatus: MTTFS unit=jam merah<150, kuning<200, hijau>=200 (HE ATAU DT fallback)', async () => {
   const { resolveMetricStatus } = await load();
-  assert.equal(resolveMetricStatus('mttfs', 100, false), 'error');
-  assert.equal(resolveMetricStatus('mttfs', 180, false), 'warning');
-  assert.equal(resolveMetricStatus('mttfs', 200, false), 'success');
-  assert.equal(resolveMetricStatus('mttfs', 50, true), null);
-  assert.equal(resolveMetricStatus('mttfs', 999, true), null);
+  assert.equal(resolveMetricStatus('mttfs', 100, 'jam'), 'error');
+  assert.equal(resolveMetricStatus('mttfs', 180, 'jam'), 'warning');
+  assert.equal(resolveMetricStatus('mttfs', 200, 'jam'), 'success');
 });
 
-test('resolveMetricStatus: MTTR arah TERBALIK — merah>8, kuning>5 (<=8), hijau<=5 (HE & DT sama)', async () => {
+test('resolveMetricStatus: MTTFS unit=km merah<1500, kuning<2000, hijau>=2000 (DT data km valid)', async () => {
   const { resolveMetricStatus } = await load();
-  assert.equal(resolveMetricStatus('mttr', 8.1, false), 'error');
-  assert.equal(resolveMetricStatus('mttr', 8, false), 'warning');
-  assert.equal(resolveMetricStatus('mttr', 6, true), 'warning');
-  assert.equal(resolveMetricStatus('mttr', 5, true), 'success');
-  assert.equal(resolveMetricStatus('mttr', 0, false), 'success');
+  assert.equal(resolveMetricStatus('mttfs', 1000, 'km'), 'error');
+  assert.equal(resolveMetricStatus('mttfs', 1800, 'km'), 'warning');
+  assert.equal(resolveMetricStatus('mttfs', 2000, 'km'), 'success');
 });
 
-test('resolveMetricStatus: MTBS HE merah<75, kuning<100, hijau>=100; MTBS DT TUNDA (null)', async () => {
+test('resolveMetricStatus: MTTR arah TERBALIK — merah>8, kuning>5 (<=8), hijau<=5 (unit jam selalu, HE & DT sama)', async () => {
   const { resolveMetricStatus } = await load();
-  assert.equal(resolveMetricStatus('mtbs', 74.9, false), 'error');
-  assert.equal(resolveMetricStatus('mtbs', 90, false), 'warning');
-  assert.equal(resolveMetricStatus('mtbs', 100, false), 'success');
-  assert.equal(resolveMetricStatus('mtbs', 10, true), null);
+  assert.equal(resolveMetricStatus('mttr', 8.1, 'jam'), 'error');
+  assert.equal(resolveMetricStatus('mttr', 8, 'jam'), 'warning');
+  assert.equal(resolveMetricStatus('mttr', 6, 'jam'), 'warning');
+  assert.equal(resolveMetricStatus('mttr', 5, 'jam'), 'success');
+  assert.equal(resolveMetricStatus('mttr', 0, 'jam'), 'success');
+});
+
+test('resolveMetricStatus: MTBS unit=jam merah<75, kuning<100, hijau>=100', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('mtbs', 74.9, 'jam'), 'error');
+  assert.equal(resolveMetricStatus('mtbs', 90, 'jam'), 'warning');
+  assert.equal(resolveMetricStatus('mtbs', 100, 'jam'), 'success');
+});
+
+test('resolveMetricStatus: MTBS unit=km merah<750, kuning<1000, hijau>=1000 (DT data km valid)', async () => {
+  const { resolveMetricStatus } = await load();
+  assert.equal(resolveMetricStatus('mtbs', 500, 'km'), 'error');
+  assert.equal(resolveMetricStatus('mtbs', 900, 'km'), 'warning');
+  assert.equal(resolveMetricStatus('mtbs', 1000, 'km'), 'success');
 });
 
 test('resolveMetricStatus: fail closed — value non-finite/null -> null (tidak terlihat "baik")', async () => {
   const { resolveMetricStatus } = await load();
-  assert.equal(resolveMetricStatus('ma', null, false), null);
-  assert.equal(resolveMetricStatus('ma', undefined, false), null);
-  assert.equal(resolveMetricStatus('ma', NaN, false), null);
-  assert.equal(resolveMetricStatus('unknown-metric', 50, false), null);
+  assert.equal(resolveMetricStatus('ma', null, '%'), null);
+  assert.equal(resolveMetricStatus('ma', undefined, '%'), null);
+  assert.equal(resolveMetricStatus('ma', NaN, '%'), null);
+  assert.equal(resolveMetricStatus('unknown-metric', 50, 'jam'), null);
+});
+
+// KOREKSI owner (16 Des 2026): data bar gradient fill — metricBarPercent
+// menormalisasi value jadi 0-100% antara titik "merah" (bad, 0%) dan "hijau"
+// (good, 100%), dipakai sbg width bar gradient di Top10Column.
+test('metricBarPercent: normalisasi linear antara bad(0%) dan good(100%), clamp 0-100', async () => {
+  const { metricBarPercent } = await load();
+  assert.equal(metricBarPercent('ma', 85, '%'), 50); // (85-80)/(90-80)*100
+  assert.equal(metricBarPercent('ma', 100, '%'), 100); // clamp atas
+  assert.equal(metricBarPercent('ma', 0, '%'), 4); // clamp bawah tapi tetap min 4% (bukan 0)
+});
+
+test('metricBarPercent: arah terbalik MTTR (value tinggi = buruk) tetap ternormalisasi benar', async () => {
+  const { metricBarPercent } = await load();
+  assert.equal(metricBarPercent('mttr', 8, 'jam'), 4); // di titik bad -> dekat 0%, clamp ke min 4%
+  assert.equal(metricBarPercent('mttr', 5, 'jam'), 100); // di titik good -> 100%
+  assert.equal(metricBarPercent('mttr', 6.5, 'jam'), 50); // (6.5-8)/(5-8)*100 = 50
+});
+
+test('metricBarPercent: unit km vs jam pakai threshold berbeda utk MTTFS/MTBS', async () => {
+  const { metricBarPercent } = await load();
+  assert.equal(metricBarPercent('mttfs', 1750, 'km'), 50); // (1750-1500)/(2000-1500)*100
+  assert.equal(metricBarPercent('mttfs', 175, 'jam'), 50); // (175-150)/(200-150)*100
+  assert.equal(metricBarPercent('mtbs', 875, 'km'), 50);
+  assert.equal(metricBarPercent('mtbs', 87.5, 'jam'), 50);
+});
+
+test('metricBarPercent: fail closed — value non-finite/metric tak dikenal -> 0 (tanpa bar)', async () => {
+  const { metricBarPercent } = await load();
+  assert.equal(metricBarPercent('ma', null, '%'), 0);
+  assert.equal(metricBarPercent('ma', NaN, '%'), 0);
+  assert.equal(metricBarPercent('unknown-metric', 50, 'jam'), 0);
+});
+
+// resolveRowUnit: satuan tampil PER-BARIS (t_b1b4fc7e) — MA='%' statis,
+// MTTR='jam' statis, MTTFS/MTBS baca field `unit` dari row BE (HE tidak
+// kirim field unit -> default 'jam').
+test('resolveRowUnit: MA selalu %, MTTR selalu jam, terlepas dari field unit row', async () => {
+  const { resolveRowUnit } = await load();
+  assert.equal(resolveRowUnit({ key: 'ma', unit: '%' }, { unit: 'km' }), '%');
+  assert.equal(resolveRowUnit({ key: 'mttr', unit: 'jam' }, { unit: 'km' }), 'jam');
+});
+
+test('resolveRowUnit: MTTFS/MTBS baca field unit row BE — km kalau data km valid, jam kalau fallback/HE', async () => {
+  const { resolveRowUnit } = await load();
+  assert.equal(resolveRowUnit({ key: 'mttfs', unit: 'jam' }, { unit: 'km', value: 1800 }), 'km');
+  assert.equal(resolveRowUnit({ key: 'mttfs', unit: 'jam' }, { unit: 'jam', value: 180 }), 'jam');
+  assert.equal(resolveRowUnit({ key: 'mttfs', unit: 'jam' }, { value: 180 }), 'jam'); // HE: field unit absen -> default jam
+  assert.equal(resolveRowUnit({ key: 'mtbs', unit: 'jam' }, { unit: 'km', value: 900 }), 'km');
 });
 
 test('decodeRootCauseDaily (AC-09): butuh rows.categories + rows.series array (jumlah series tidak di-hardcode)', async () => {

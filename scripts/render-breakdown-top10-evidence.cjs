@@ -1,8 +1,12 @@
 // Not committed to the app bundle — ad hoc SSR+Emotion evidence harness for
-// BRKDWN-REFRESH-001 (t_c076fbd5) manual visual verification of Top10Column
-// (font besar/no nomor/spacing lega/conditional formatting), same approach as
-// scripts/render-minedash-evidence.cjs. 10 mock rows per metrik supaya AC-11
-// overflow check (scrollHeight===innerHeight) dites dgn kondisi TERPADAT.
+// BRKDWN-REFRESH-001 (t_b1b4fc7e) manual visual verification of Top10Column
+// data bar gradient fill (owner koreksi 16 Des 2026, GANTIKAN conditional
+// formatting blok warna solid t_c076fbd5) — bar horizontal proporsional thd
+// nilai, gradient merah->kuning->hijau MENYATU, label satuan per baris (DT
+// MTTFS/MTBS campur km/jam sesuai field `unit` per-row dari BE t_598ff343).
+// Same approach as scripts/render-minedash-evidence.cjs. 10 mock rows per
+// metrik supaya AC-11 overflow check (scrollHeight===innerHeight) dites dgn
+// kondisi TERPADAT.
 const fs = require('node:fs');
 const path = require('node:path');
 const { transform } = require('next/dist/build/swc');
@@ -44,28 +48,34 @@ function renderPage(element, mode) {
 function tenItems(key, values) {
   return values.map((v, i) => ({ equipment_id: i + 1, kode: `${key.toUpperCase()}-UNIT-${String(i + 1).padStart(2, '0')}`, nama: `Unit ${i + 1}`, value: v }));
 }
+// DT MTTFS/MTBS: campuran unit km (data km valid) & jam (fallback) PER-ROW —
+// field `unit` persis seperti kontrak BE t_598ff343 (commit 474be39e).
+function tenItemsUnit(key, entries) {
+  return entries.map(([v, unit], i) => ({ equipment_id: i + 1, kode: `${key.toUpperCase()}-UNIT-${String(i + 1).padStart(2, '0')}`, nama: `Unit ${i + 1}`, value: v, unit }));
+}
 
 async function main() {
   const { Top10MetricsSlide } = await load('src/views/signages/breakdown/BreakdownSlides.js');
 
-  // HE: campuran merah/kuning/hijau utk MA/MTTFS/MTTR/MTBS (semua threshold aktif).
+  // HE: campuran merah/kuning/hijau utk MA/MTTFS/MTTR/MTBS (semua threshold aktif, unit selalu jam/%).
   const rowsHe = {
     range: { start: '2026-12-01', end: '2026-12-16' },
     ma: tenItems('ma', [65, 72, 78, 83, 86, 88, 91, 93, 95, 98]),
-    mttfs: tenItems('mttfs', [90, 110, 140, 160, 180, 195, 205, 220, 250, 300]),
+    mttfs: tenItemsUnit('mttfs', [[90, 'jam'], [110, 'jam'], [140, 'jam'], [160, 'jam'], [180, 'jam'], [195, 'jam'], [205, 'jam'], [220, 'jam'], [250, 'jam'], [300, 'jam']]),
     mttr: tenItems('mttr', [12, 10, 9, 8.5, 7, 6, 5.5, 5, 3, 1]),
-    mtbs: tenItems('mtbs', [50, 60, 70, 80, 90, 95, 105, 120, 150, 200])
+    mtbs: tenItemsUnit('mtbs', [[50, 'jam'], [60, 'jam'], [70, 'jam'], [80, 'jam'], [90, 'jam'], [95, 'jam'], [105, 'jam'], [120, 'jam'], [150, 'jam'], [200, 'jam']])
   };
-  // DT: sama nilainya, tapi MTTFS/MTBS HARUS netral (tanpa warna threshold).
+  // DT: MTTFS/MTBS CAMPUR unit km (data km valid) & jam (fallback) PER-ROW —
+  // owner koreksi t_b1b4fc7e: tidak lagi netral/tanpa warna seperti t_c076fbd5.
   const rowsDt = {
     range: { start: '2026-12-01', end: '2026-12-16' },
     ma: tenItems('ma', [65, 72, 78, 83, 86, 88, 91, 93, 95, 98]),
-    mttfs: tenItems('mttfs', [90, 110, 140, 160, 180, 195, 205, 220, 250, 300]),
+    mttfs: tenItemsUnit('mttfs', [[900, 'km'], [1300, 'km'], [1700, 'km'], [1900, 'km'], [2100, 'km'], [2500, 'km'], [100, 'jam'], [160, 'jam'], [210, 'jam'], [280, 'jam']]),
     mttr: tenItems('mttr', [12, 10, 9, 8.5, 7, 6, 5.5, 5, 3, 1]),
-    mtbs: tenItems('mtbs', [50, 60, 70, 80, 90, 95, 105, 120, 150, 200])
+    mtbs: tenItemsUnit('mtbs', [[500, 'km'], [650, 'km'], [850, 'km'], [950, 'km'], [1050, 'km'], [1300, 'km'], [55, 'jam'], [85, 'jam'], [105, 'jam'], [140, 'jam']])
   };
 
-  const outDir = path.resolve(__dirname, '..', 'evidence', 'brkdwn-refresh-001-top10-formatting');
+  const outDir = path.resolve(__dirname, '..', 'evidence', 'brkdwn-refresh-001-top10-databar');
   fs.mkdirSync(outDir, { recursive: true });
 
   function fullShell(SlideEl, title, viewportH) {

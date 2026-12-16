@@ -56,30 +56,68 @@ export function decodeTop10Metrics(payload) {
   return unwrap(payload, (rows) => METRIC_DEFS.every((m) => Array.isArray(rows[m.key])));
 }
 
-// KOREKSI owner (t_c076fbd5, 16 Des 2026): conditional formatting (warna status)
-// per baris Top10Column. Ambang batas SEMENTARA (MTTFS/MTBS slide DT ditunda —
-// return null = tanpa warna threshold — sampai backend kirim unit km, lihat
-// BA t_8982c333). MTTR arahnya TERBALIK (value TINGGI = buruk) dibanding
-// metrik lain (value RENDAH = buruk). Fail closed: value non-finite -> null
-// (tidak boleh terlihat seolah 'baik').
-export function resolveMetricStatus(metricKey, value, isDt) {
-  const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
-  if (v === null) return null;
+// t_b1b4fc7e (16 Des 2026): backend (t_598ff343, commit 474be39e) sekarang
+// kirim MTTFS/MTBS DT dalam km + field `unit` ('km'|'jam'|'%') PER-ROW di
+// top10-dt. Threshold mana yang dipakai ditentukan oleh `unit` ASLI tiap baris
+// (BUKAN asumsi statis HE=jam/DT=km lagi) — row DT yang fallback ke jam (unit
+// tanpa data km valid) tetap pakai threshold jam, bukan null/tunda seperti
+// t_c076fbd5. {bad, good} = titik referensi "merah" dan "hijau"; arah metrik
+// (makin tinggi makin baik vs makin tinggi makin buruk) tidak perlu flag
+// terpisah — MTTR otomatis terbalik karena bad(8) > good(5).
+function metricThresholds(metricKey, unit) {
   switch (metricKey) {
     case 'ma':
-      return v < 80 ? 'error' : v < 90 ? 'warning' : 'success';
+      return { bad: 80, good: 90 };
     case 'mttfs':
-      if (isDt) return null; // TUNDA: nilai DT belum unit km (menunggu backend)
-      return v < 150 ? 'error' : v < 200 ? 'warning' : 'success';
-    case 'mttr':
-      // Arah terbalik: value TINGGI = buruk.
-      return v > 8 ? 'error' : v > 5 ? 'warning' : 'success';
+      return unit === 'km' ? { bad: 1500, good: 2000 } : { bad: 150, good: 200 };
     case 'mtbs':
-      if (isDt) return null; // TUNDA: nilai DT belum unit km (menunggu backend)
-      return v < 75 ? 'error' : v < 100 ? 'warning' : 'success';
+      return unit === 'km' ? { bad: 750, good: 1000 } : { bad: 75, good: 100 };
+    case 'mttr':
+      return { bad: 8, good: 5 }; // arah terbalik: value TINGGI = buruk
     default:
       return null;
   }
+}
+
+// resolveMetricStatus: status kategorikal (error/warning/success), dipakai
+// unit test & aksesibilitas (mis. aria-label). Fail closed: value non-finite
+// atau metric tak dikenal -> null (tidak boleh terlihat seolah 'baik').
+export function resolveMetricStatus(metricKey, value, unit) {
+  const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (v === null) return null;
+  const t = metricThresholds(metricKey, unit);
+  if (!t) return null;
+  const { bad, good } = t;
+  return good > bad ? (v < bad ? 'error' : v < good ? 'warning' : 'success') : (v > bad ? 'error' : v > good ? 'warning' : 'success');
+}
+
+// KOREKSI owner (16 Des 2026, GANTIKAN border-left 3-warna solid t_c076fbd5):
+// owner minta "data bar gradient fill" (bar horizontal proporsional nilai,
+// gradient MENYATU merah->kuning->hijau), bukan blok warna solid terpisah.
+// metricBarPercent menormalisasi value jadi posisi 0-100% antara titik bad
+// (0%) dan good (100%), clamp ke rentang itu. Minimum 4% dipaksakan HANYA utk
+// value valid (biar bar tetap kelihatan walau jauh di bawah ambang merah) —
+// value tak tersedia/non-finite atau metric tak dikenal -> 0 (tanpa bar,
+// fail closed, bukan seolah2 ada data).
+export function metricBarPercent(metricKey, value, unit) {
+  const v = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (v === null) return 0;
+  const t = metricThresholds(metricKey, unit);
+  if (!t) return 0;
+  const { bad, good } = t;
+  const raw = ((v - bad) / (good - bad)) * 100;
+  const clamped = Math.max(0, Math.min(100, raw));
+  return Math.max(4, clamped);
+}
+
+// resolveRowUnit: satuan tampil PER-BARIS (owner t_b1b4fc7e) — MA selalu '%',
+// MTTR selalu 'jam' (HE & DT sama persis), MTTFS/MTBS BACA field `unit` dari
+// row BE ('km' jika data km valid, 'jam' kalau fallback — baik HE maupun DT).
+// HE tidak kirim field unit (selalu jam) -> default 'jam' kalau field absen.
+export function resolveRowUnit(metric, item) {
+  if (metric.unit === '%') return '%';
+  if (metric.key === 'mttr') return 'jam';
+  return item?.unit === 'km' ? 'km' : 'jam';
 }
 
 // Slide 6 (AC-09): GET .../daily-root-cause — stacked bar harian.
