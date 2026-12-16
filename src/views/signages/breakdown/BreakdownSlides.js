@@ -9,30 +9,28 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { alpha, useTheme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import { JENIS_ALAT_DEFAULT, JENIS_ALAT_OPTIONS, METRIC_DEFS, chartValue, formatMetric, resolveJenisAlatParams, statusSeriesFor } from './breakdownPanelTransform';
 import { breakdownPanelErrorMessage, useBreakdownDailyRootCause, useBreakdownDtReadiness } from 'api/breakdown-panel';
 import BubbleChartDummy from './BubbleChartDummy';
+import { getNeonCardSx } from '../production-monitoring/neonStyle';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
-// Glow accent (pola site-monitoring/index.js baris 104-119): border atas + inset shadow
-// memakai 1 warna accent konsisten (info.main) untuk semua card panel breakdown.
+// KOREKSI owner 16 Des 2026 (t_54384073): neon glow kuat, REUSE neonStyle.js dari
+// production-monitoring (getNeonCardSx) — gradient bg + multi-layer box-shadow +
+// pseudo-element glow bawah kartu. Accent 1 warna konsisten (info.main) utk semua
+// card panel breakdown (bukan warna-warni per kategori seperti production-monitoring).
 const panelSx = (theme) => ({
   p: 'clamp(6px, 1.1vh, 12px)',
   borderRadius: 1.5,
   minWidth: 0,
   minHeight: 0,
-  backgroundImage: 'none',
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'hidden',
   height: '100%',
-  border: '1px solid',
-  borderColor: 'divider',
-  borderTop: `3px solid ${theme.palette.info.main}`,
-  borderTopColor: theme.palette.info.main,
-  boxShadow: `inset 0 1px 0 ${alpha(theme.palette.info.main, 0.12)}`
+  ...getNeonCardSx(theme.palette.info.main, theme.palette.mode === 'dark'),
+  '& > *': { position: 'relative', zIndex: 1 }
 });
 const baseChart = (theme) => ({ toolbar: { show: false }, animations: { enabled: true, easing: 'easeinout', speed: 500 }, foreColor: theme.palette.text.secondary, parentHeightOffset: 0, background: 'transparent' });
 
