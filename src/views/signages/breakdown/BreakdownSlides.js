@@ -4,7 +4,6 @@ import dynamic from 'next/dynamic';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -48,7 +47,7 @@ export function StatusByCategorySlide({ query, stopDate }) {
     <Stack sx={{ height: '100%', minHeight: 0 }}>
       <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, mb: 0.5 }}>Snapshot per Stop Date: {stopDate} (tidak terpengaruh Start Date)</Typography>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
+      <Box sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data breakdown untuk filter ini</Typography></Box>
         ) : (
@@ -68,7 +67,7 @@ export function StatusByCategorySlide({ query, stopDate }) {
             }}
           />
         )}
-      </Paper>
+      </Box>
     </Stack>
   );
 }
@@ -80,7 +79,7 @@ function Top10Column({ metric, rows }) {
   const theme = useTheme();
   const items = Array.isArray(rows?.[metric.key]) ? rows[metric.key].slice(0, 10) : [];
   return (
-    <Paper variant="outlined" sx={{ ...panelSx(theme), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
+    <Box sx={{ ...panelSx(theme), p: 'clamp(5px, 0.9vh, 10px)', flex: '1 1 0', minWidth: 0 }}>
       <Typography component="h3" sx={{ fontSize: 'clamp(14px, 1.6vh, 18px)', fontWeight: 800, mb: 0.25, flexShrink: 0 }}>{metric.label} ({metric.unit})</Typography>
       {items.length === 0 ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Data belum tersedia untuk filter ini{metric.key === 'mttfs' ? ' (atau tidak ada unit dengan event servis dalam range)' : ''}</Typography>
@@ -94,7 +93,7 @@ function Top10Column({ metric, rows }) {
           ))}
         </Stack>
       )}
-    </Paper>
+    </Box>
   );
 }
 export function Top10MetricsSlide({ query, category }) {
@@ -137,7 +136,7 @@ export function RootCauseDailySlide({ startDate, stopDate }) {
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Periode {startDate} — {stopDate}</Typography>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
+      <Box sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data root cause untuk filter ini</Typography></Box>
         ) : (
@@ -157,7 +156,7 @@ export function RootCauseDailySlide({ startDate, stopDate }) {
             }}
           />
         )}
-      </Paper>
+      </Box>
     </Stack>
   );
 }
@@ -195,7 +194,7 @@ export function DtReadinessSlide({ startDate, stopDate }) {
         <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Readiness% = Running / (Running + Breakdown) · Unknown terpisah, tidak masuk pembilang/penyebut</Typography>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{breakdownPanelErrorMessage(error)}</Alert>}
-      <Paper variant="outlined" sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
+      <Box sx={{ ...panelSx(theme), flex: '1 1 auto' }}>
         {isLoading ? <Skeleton variant="rounded" height="100%" /> : !hasData ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Typography color="text.secondary">Tidak ada data readiness untuk filter ini</Typography></Box>
         ) : (
@@ -219,7 +218,7 @@ export function DtReadinessSlide({ startDate, stopDate }) {
             }}
           />
         )}
-      </Paper>
+      </Box>
     </Stack>
   );
 }
