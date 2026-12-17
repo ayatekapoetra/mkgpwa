@@ -11,11 +11,18 @@
   "license": "UNLICENSED",
   "main": "electron/main.js",
   "scripts": {
-    "dev": "next dev -p 3005",
+    "dev": "node scripts/app-mode.cjs --app mkgapp-fe --mode development -- next dev -p {PORT}",
+    "dev:staging": "node scripts/app-mode.cjs --app mkgapp-fe --mode staging -- next dev -p {PORT}",
     "dev:electron": "cross-env NEXTAUTH_URL=http://localhost:3006 next dev -p 3006",
     "build": "rm -rf .next && next build",
+    "build:production": "rm -rf .next && NODE_ENV=production node scripts/app-mode.cjs --app mkgapp-fe --mode production -- next build",
+    "build:staging": "rm -rf .next && NODE_ENV=production node scripts/app-mode.cjs --app mkgapp-fe --mode staging -- next build",
+    "build:backup": "rm -rf .next && NODE_ENV=production node scripts/app-mode.cjs --app mkgapp-fe --mode backup -- next build",
     "build:electron": "cross-env ELECTRON_BUILD=true NEXTAUTH_URL=http://localhost:3006 yarn build",
-    "start": "next start -p 3005",
+    "start": "npm run start:production",
+    "start:production": "node scripts/app-mode.cjs --app mkgapp-fe --mode production -- next start -p {PORT}",
+    "start:staging": "node scripts/app-mode.cjs --app mkgapp-fe --mode staging -- next start -p {PORT}",
+    "start:backup": "node scripts/app-mode.cjs --app mkgapp-fe --mode backup -- next start -p {PORT}",
     "start:electron": "cross-env NEXTAUTH_URL=http://localhost:3006 next start -p 3006",
     "electron": "cross-env ELECTRON_START_URL=http://localhost:3006 electron .",
     "electron:dev": "concurrently \"yarn dev:electron\" \"yarn electron\"",
@@ -36,9 +43,7 @@
     "build:static": "node build-electron.js",
     "lint": "next lint --quiet",
     "clean": "rm -rf .next out node_modules/.cache",
-    "prettier": "prettier --write ./src",
-    "start:staging": "next start -p 13000",
-    "dev:staging": "next dev -p 13000"
+    "prettier": "prettier --write ./src"
   },
   "dependencies": {
     "@aws-sdk/client-textract": "^3.840.0",

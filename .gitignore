@@ -41,6 +41,9 @@ yarn-error.log*
 .env.production
 .env.production.local
 .env.electron
+# env per mode (scripts/app-mode.cjs)
+.env.staging
+.env.backup
 
 # Keep .env.example for reference
 !.env.example
