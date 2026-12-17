@@ -52,3 +52,42 @@ test('getNeonCardSx: border penuh neon + glow bawah + ring', async () => {
   assert.equal(sx.borderColor, '#2e7d32');
   assert.ok(sx['&::before'] && sx['&::after']);
 });
+
+// BRKDWN-REFRESH-001 t_2ee8d6a4: parameter intensity baru, backward-compat.
+test('intensity default (1) identik persis dgn perilaku lama (no regression)', async () => {
+  const { getNeonCardVisual, getNeonCardSx } = await load();
+  const withoutArg = getNeonCardVisual('#ed6c02', true, false);
+  const withDefaultArg = getNeonCardVisual('#ed6c02', true, false, 1);
+  assert.deepEqual(withoutArg, withDefaultArg);
+  const sxWithoutArg = getNeonCardSx('#0288d1', false, false);
+  const sxWithDefaultArg = getNeonCardSx('#0288d1', false, false, 1);
+  assert.deepEqual(sxWithoutArg, sxWithDefaultArg);
+});
+
+test('intensity > 1 memperkuat opacity background & shadow secara signifikan', async () => {
+  const { getNeonCardVisual } = await load();
+  const weak = getNeonCardVisual('#0288d1', true, false, 1);
+  const strong = getNeonCardVisual('#0288d1', true, false, 2.5);
+  assert.match(weak.background, /rgba\(2,136,209,0\.05\)/);
+  assert.match(weak.background, /rgba\(2,136,209,0\.12\)/);
+  assert.match(strong.background, /rgba\(2,136,209,0\.13\)/); // 0.05*2.5=0.125 -> round 0.13
+  assert.match(strong.background, /rgba\(2,136,209,0\.3\)/); // 0.12*2.5=0.3
+  assert.ok(strong.glowOpacity > weak.glowOpacity);
+  // shadow 0.7 base -> 0.7*2.5=1.75 clamp ke 1 (valid CSS, tidak >1)
+  assert.match(strong.boxShadow, /rgba\(2,136,209,1\)/);
+  assert.ok(!/rgba\([^)]*,\s*1\.\d/.test(strong.boxShadow), 'tidak boleh ada opacity >1 di boxShadow');
+  assert.ok(!/rgba\([^)]*,\s*1\.\d/.test(strong.background), 'tidak boleh ada opacity >1 di background');
+});
+
+// Regresi ditemukan & diperbaiki saat implementasi: background gradient TIDAK
+// pernah diredupkan oleh `dim` di kode lama (hanya boxShadow/glowOpacity yg
+// diredupkan). Pastikan default intensity=1 TETAP begitu, walau dim=true
+// (zero-value card di production-monitoring Slides.js).
+test('intensity=1 dim=true: background TIDAK ikut diredupkan (sama persis dgn dim=false), hanya shadow/glow', async () => {
+  const { getNeonCardVisual } = await load();
+  const notDim = getNeonCardVisual('#0288d1', true, false, 1);
+  const dimmed = getNeonCardVisual('#0288d1', true, true, 1);
+  assert.equal(notDim.background, dimmed.background, 'background harus identik terlepas dari dim (perilaku lama)');
+  assert.notEqual(notDim.boxShadow, dimmed.boxShadow, 'boxShadow tetap diredupkan oleh dim seperti sebelumnya');
+  assert.ok(dimmed.glowOpacity < notDim.glowOpacity);
+});
