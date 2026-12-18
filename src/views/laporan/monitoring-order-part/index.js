@@ -1,18 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSnackbar } from "notistack";
 
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import Collapse from "@mui/material/Collapse";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { DocumentDownload, DocumentText, Filter, Refresh } from "iconsax-react";
+import {
+  DocumentDownload,
+  DocumentText,
+  Eye,
+  EyeSlash,
+  Filter,
+  Refresh,
+} from "iconsax-react";
 
 import useFilterStorage from 'hooks/useFilterStorage';
 import {
@@ -86,6 +94,34 @@ const saveBlob = ({ blob, filename }) => {
   window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
 };
 
+const SUMMARY_VISIBLE_STORAGE = "mkg_laporan_monitoring_order_part_summary_visible";
+
+/**
+ * Tampil/sembunyi ringkasan — default tersembunyi; pilihan "tampilkan" diingat per browser
+ * (dibaca setelah mount agar render server = klien).
+ */
+function useSummaryVisible() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(SUMMARY_VISIBLE_STORAGE) === "1") setVisible(true);
+    } catch {
+      // localStorage tidak tersedia — pakai default tersembunyi.
+    }
+  }, []);
+  const toggle = () =>
+    setVisible((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem(SUMMARY_VISIBLE_STORAGE, next ? "1" : "0");
+      } catch {
+        // abaikan
+      }
+      return next;
+    });
+  return [visible, toggle];
+}
+
 function SummaryCard({ label, value, color = "text.primary", wide = false }) {
   return (
     <Grid item xs={6} sm={wide ? 6 : 4} lg={wide ? 3 : 2}>
@@ -115,6 +151,7 @@ export default function MonitoringOrderPartScreen() {
   const [openFilter, setOpenFilter] = useState(false);
   const [detailContext, setDetailContext] = useState(null);
   const [exporting, setExporting] = useState(null);
+  const [summaryVisible, toggleSummary] = useSummaryVisible();
   const access = useMonitoringOrderPartAccess();
   const result = useMonitoringOrderPart(params, access.canRead);
 
@@ -265,92 +302,119 @@ export default function MonitoringOrderPartScreen() {
       content={false}
     >
       <Stack spacing={2} sx={{ p: { xs: 1.5, sm: 2.5 } }}>
-        <Box>
-          <Typography variant="body2" color="text.secondary">
-            Periode {params.date_from} sampai {params.date_to}
-            {result.generatedAt
-              ? ` | Diperbarui ${new Date(result.generatedAt).toLocaleString("id-ID")}`
-              : ""}
-          </Typography>
-          {exporting ? (
-            <Typography variant="caption" color="primary">
-              Menyiapkan {exporting.toUpperCase()}, mohon tunggu...
-            </Typography>
-          ) : null}
-        </Box>
-        <Grid container spacing={1.5}>
-          <SummaryCard
-            label="Total Item"
-            value={Number(summary.total_items || 0).toLocaleString("id-ID")}
-          />
-          <SummaryCard
-            label="Open"
-            value={Number(summary.open_items || 0).toLocaleString("id-ID")}
-            color="primary.main"
-          />
-          <SummaryCard
-            label="PO Created"
-            value={Number(summary.po_created_items || 0).toLocaleString(
-              "id-ID",
-            )}
-            color="primary.main"
-          />
-          <SummaryCard
-            label="Partial Shipped"
-            value={Number(summary.partially_shipped_items || 0).toLocaleString(
-              "id-ID",
-            )}
-            color="warning.main"
-          />
-          <SummaryCard
-            label="Shipped"
-            value={Number(summary.shipped_items || 0).toLocaleString("id-ID")}
-            color="info.main"
-          />
-          <SummaryCard
-            label="Partial Receipt"
-            value={Number(summary.partially_received_items || 0).toLocaleString(
-              "id-ID",
-            )}
-            color="warning.main"
-          />
-          <SummaryCard
-            label="Received"
-            value={Number(summary.received_items || 0).toLocaleString("id-ID")}
-            color="success.main"
-          />
-          <SummaryCard
-            label="Overdue"
-            value={Number(summary.overdue_items || 0).toLocaleString("id-ID")}
-            color="error.main"
-          />
-          <SummaryCard
-            label="Anomaly"
-            value={Number(summary.anomaly_items || 0).toLocaleString("id-ID")}
-            color="warning.dark"
-          />
-          <SummaryCard
-            label="Qty Ordered"
-            value={formatQuantity(summary.total_qty_ordered || 0)}
-            wide
-          />
-          <SummaryCard
-            label="Qty Shipped"
-            value={formatQuantity(summary.total_qty_shipped || 0)}
-            wide
-          />
-          <SummaryCard
-            label="Qty Received"
-            value={formatQuantity(summary.total_qty_received || 0)}
-            wide
-          />
-          <SummaryCard
-            label="Qty Outstanding"
-            value={formatQuantity(summary.total_qty_outstanding || 0)}
-            color="error.main"
-            wide
-          />
-        </Grid>
+        <Paper variant="outlined" data-testid="monitoring-summary">
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            spacing={1.5}
+            sx={{ p: 2, pb: summaryVisible ? 1 : 2 }}
+          >
+            <Stack>
+              <Typography variant="subtitle1">Ringkasan</Typography>
+              <Typography variant="caption" color="text.secondary">
+                Periode {params.date_from} sampai {params.date_to}
+                {result.generatedAt
+                  ? ` | Diperbarui ${new Date(result.generatedAt).toLocaleString("id-ID")}`
+                  : ""}
+              </Typography>
+              {exporting ? (
+                <Typography variant="caption" color="primary">
+                  Menyiapkan {exporting.toUpperCase()}, mohon tunggu...
+                </Typography>
+              ) : null}
+            </Stack>
+            <Tooltip title={summaryVisible ? "Sembunyikan ringkasan" : "Tampilkan ringkasan"}>
+              <IconButton
+                aria-label={summaryVisible ? "Sembunyikan ringkasan" : "Tampilkan ringkasan"}
+                aria-expanded={summaryVisible}
+                aria-controls="monitoring-summary-cards"
+                color="secondary"
+                onClick={toggleSummary}
+                sx={{ bgcolor: "transparent", "&:hover": { bgcolor: "transparent" } }}
+              >
+                {summaryVisible ? <EyeSlash /> : <Eye />}
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          <Collapse in={summaryVisible} unmountOnExit>
+            <Box id="monitoring-summary-cards" sx={{ px: 2, pb: 2, pt: 1 }}>
+              <Grid container spacing={1.5}>
+                <SummaryCard
+                  label="Total Item"
+                  value={Number(summary.total_items || 0).toLocaleString("id-ID")}
+                />
+                <SummaryCard
+                  label="Open"
+                  value={Number(summary.open_items || 0).toLocaleString("id-ID")}
+                  color="primary.main"
+                />
+                <SummaryCard
+                  label="PO Created"
+                  value={Number(summary.po_created_items || 0).toLocaleString(
+                    "id-ID",
+                  )}
+                  color="primary.main"
+                />
+                <SummaryCard
+                  label="Partial Shipped"
+                  value={Number(summary.partially_shipped_items || 0).toLocaleString(
+                    "id-ID",
+                  )}
+                  color="warning.main"
+                />
+                <SummaryCard
+                  label="Shipped"
+                  value={Number(summary.shipped_items || 0).toLocaleString("id-ID")}
+                  color="info.main"
+                />
+                <SummaryCard
+                  label="Partial Receipt"
+                  value={Number(summary.partially_received_items || 0).toLocaleString(
+                    "id-ID",
+                  )}
+                  color="warning.main"
+                />
+                <SummaryCard
+                  label="Received"
+                  value={Number(summary.received_items || 0).toLocaleString("id-ID")}
+                  color="success.main"
+                />
+                <SummaryCard
+                  label="Overdue"
+                  value={Number(summary.overdue_items || 0).toLocaleString("id-ID")}
+                  color="error.main"
+                />
+                <SummaryCard
+                  label="Anomaly"
+                  value={Number(summary.anomaly_items || 0).toLocaleString("id-ID")}
+                  color="warning.dark"
+                />
+                <SummaryCard
+                  label="Qty Ordered"
+                  value={formatQuantity(summary.total_qty_ordered || 0)}
+                  wide
+                />
+                <SummaryCard
+                  label="Qty Shipped"
+                  value={formatQuantity(summary.total_qty_shipped || 0)}
+                  wide
+                />
+                <SummaryCard
+                  label="Qty Received"
+                  value={formatQuantity(summary.total_qty_received || 0)}
+                  wide
+                />
+                <SummaryCard
+                  label="Qty Outstanding"
+                  value={formatQuantity(summary.total_qty_outstanding || 0)}
+                  color="error.main"
+                  wide
+                />
+              </Grid>
+            </Box>
+          </Collapse>
+        </Paper>
         {result.error ? (
           <Alert
             severity="error"
