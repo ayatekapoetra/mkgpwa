@@ -110,7 +110,9 @@ export default function FakturPembelianList({ rows = [] }) {
                     ? row.no_po || "PO"
                     : row.source_type === "pd"
                       ? row.nopd || "Pengajuan Dana"
-                      : "Manual"}
+                      : row.source_type === "manual_ext"
+                        ? "Invoice Eksternal"
+                        : "Manual"}
                 </Typography>
                 {row.kode ? (
                   <Typography variant="caption" color="text.secondary" display="block">

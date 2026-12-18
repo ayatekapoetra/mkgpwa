@@ -1,0 +1,325 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import {
+  Alert, Autocomplete, Box, Button, Checkbox, CircularProgress, Divider, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography
+} from "@mui/material";
+import { Add, Send2, Trash } from "iconsax-react";
+
+import Breadcrumbs from "components/@extended/Breadcrumbs";
+import MainCard from "components/MainCard";
+import BtnBack from "components/BtnBack";
+import { APP_DEFAULT_PATH } from "config";
+import { openNotification } from "api/notification";
+import { useMitraBisnis, useMitraEquipments } from "api/mitra-bisnis";
+import {
+  previewInvoiceEksternal, saveInvoiceEksternal, useInvoiceEksternalAccess, useInvoiceEksternalDetail, useInvoiceEksternalOptions
+} from "api/invoice-eksternal";
+import { emptyLine, formFromInvoice, money, payloadFromForm, today } from "./utils";
+
+const EMPTY = {
+  jenis: "SEWA_DT", bisnis_id: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
+  tgl_invoice: today(), tgl_terima: today(), periode_awal: "", periode_akhir: "", top_hari: "", due_date: "", ap_coa_id: "", uraian: "",
+  is_ppn: "N", ppn_rate: "11.00", no_faktur_pajak: "", tgl_faktur_pajak: "", ppn_rp_override: "", ppn_override_reason: "",
+  pph_type: "NONE", pph_rate: "", pph_none_reason: "", lines: [emptyLine()],
+};
+
+function TotalRow({ label, value, bold, color }) {
+  return (
+    <Stack direction="row" justifyContent="space-between">
+      <Typography variant="body2" color={color || "text.secondary"}>{label}</Typography>
+      <Typography variant="body2" fontWeight={bold ? 700 : 500} color={color}>{value}</Typography>
+    </Stack>
+  );
+}
+
+/** Form buat/ubah draf Invoice Eksternal. Nilai total hanya pratinjau dari server (POST /preview). */
+export default function InvoiceEksternalForm() {
+  const router = useRouter();
+  const { id } = useParams() || {};
+  const { permissions } = useInvoiceEksternalAccess();
+  const { invoice, loading: invoiceLoading } = useInvoiceEksternalDetail(id);
+  const [values, setValues] = useState(EMPTY);
+  const [preview, setPreview] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [serverErrors, setServerErrors] = useState([]);
+  const loadedRef = useRef(false);
+
+  const { options } = useInvoiceEksternalOptions(values.bisnis_id, true);
+  // Mitra internal group (hutang mitra biasa) ikut tampil, kecuali entitas PT yang sedang dipilih (tidak menagih dirinya sendiri).
+  const { data: mitraAll = [] } = useMitraBisnis({ with_rekening: "Y" });
+  const mitraRows = useMemo(
+    () => mitraAll.filter((m) => !(m.is_internal === "Y" && values.bisnis_id && String(m.bisnis_unit_id) === String(values.bisnis_id))),
+    [mitraAll, values.bisnis_id],
+  );
+  const partner = useMemo(() => mitraAll.find((m) => String(m.id) === String(values.partner_id)) || null, [mitraAll, values.partner_id]);
+  const isInternalPartner = partner?.is_internal === "Y";
+  // Mitra internal group: unit internal miliknya juga boleh (pihak ke-3: hanya unit external).
+  const { rows: units, loading: unitsLoading, error: unitsError } = useMitraEquipments(values.partner_id || null, { group: isInternalPartner ? undefined : "external", bisnis_id: values.bisnis_id || undefined });
+
+  useEffect(() => {
+    if (invoice && !loadedRef.current) {
+      loadedRef.current = true;
+      setValues(formFromInvoice(invoice));
+    }
+  }, [invoice]);
+
+  const jenis = useMemo(() => (options?.jenis || []).find((j) => j.value === values.jenis) || null, [options, values.jenis]);
+  const lineCoas = options?.line_coas || [];
+  const apCoaOptions = options?.ap_coas || [];
+  // Unit = milik mitra (mas_partner_equipment aktif), group external, milik PT terpilih / tanpa PT (FR-I05 no.5).
+  const unitsEmptyText = unitsError
+    ? `Gagal memuat unit: ${unitsError?.response?.data?.diagnostic?.error || unitsError?.diagnostic?.error || unitsError?.message || "periksa koneksi"}`
+    : !values.bisnis_id
+      ? "Pilih PT terlebih dahulu"
+      : `${partner?.nama || "Mitra"} tidak punya unit ${isInternalPartner ? "" : "eksternal "}aktif di PT ini`;
+  const coaByAlias = (alias) => lineCoas.find((c) => c.alias === alias) || null;
+
+  const set = (key) => (e) => setValues((prev) => ({ ...prev, [key]: e.target.value }));
+  const setLine = (index, patch) => setValues((prev) => ({ ...prev, lines: prev.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
+
+  // Default akun saat PT/jenis dipilih (saran — user bebas mengubah).
+  useEffect(() => {
+    if (!options || !jenis) return;
+    setValues((prev) => {
+      const next = { ...prev };
+      if (!prev.ap_coa_id) {
+        const ap = (options.ap_coas || []).find((c) => c.alias === jenis.default_ap_alias);
+        if (ap) next.ap_coa_id = String(ap.id);
+      }
+      if (jenis.default_line_alias) {
+        const lineCoa = (options.line_coas || []).find((c) => c.alias === jenis.default_line_alias);
+        if (lineCoa) next.lines = prev.lines.map((l) => (l.coa_id ? l : { ...l, coa_id: String(lineCoa.id) }));
+      }
+      return next;
+    });
+  }, [options, jenis]);
+
+  const pickPartner = (m) => {
+    setValues((prev) => {
+      const rek = (m?.rekening || []).find((r) => r.is_default === "Y") || (m?.rekening || [])[0];
+      return {
+        ...prev,
+        partner_id: m ? String(m.id) : "",
+        partner_rekening_id: rek ? String(rek.id) : "",
+        top_hari: m ? String(m.top_hari ?? "") : prev.top_hari,
+        pph_type: m?.pph_default || prev.pph_type,
+        is_ppn: m?.is_pkp === "Y" ? prev.is_ppn : "N",
+        lines: prev.lines.map((l) => ({ ...l, equipment_id: "" })),
+      };
+    });
+  };
+
+  // Pratinjau server (debounce)
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        setPreview(await previewInvoiceEksternal({ ...payloadFromForm(values), id: id || undefined }));
+      } catch (err) {
+        setPreview({ errors: [{ code: err.code, message: err.message }] });
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [values, id]);
+
+  const submit = async () => {
+    setSaving(true);
+    setServerErrors([]);
+    try {
+      const body = payloadFromForm(values);
+      if (id) body.expected_revision = invoice?.revision;
+      const saved = await saveInvoiceEksternal(id, body);
+      openNotification({ open: true, title: "Berhasil", message: `Draf ${saved?.kode || ""} tersimpan`, alert: { color: "success" } });
+      router.push(`/invoice-eksternal/${saved?.id || id}`);
+    } catch (err) {
+      setServerErrors(err.errors?.length ? err.errors : [{ code: err.code, message: err.message }]);
+      openNotification({ open: true, title: "Gagal", message: err.message, alert: { color: "error" } });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (id && invoiceLoading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
+  if (id && invoice && invoice.status !== "DRAFT") return <Alert severity="warning">Hanya invoice Draft yang dapat diubah.</Alert>;
+  const allowed = id ? permissions.can_update : permissions.can_create;
+  const errors = preview?.errors || [];
+  const fieldError = (field) => errors.find((e) => e.field === field && !e.line_no)?.message;
+  const lineError = (lineNo) => errors.filter((e) => e.line_no === lineNo).map((e) => e.message).join("; ");
+
+  return (
+    <>
+      <Breadcrumbs custom heading={id ? `Ubah ${invoice?.kode || "draf"}` : "Buat Invoice Eksternal"} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Invoice Eksternal", to: "/invoice-eksternal" }, { title: id ? "Ubah" : "Buat" }]} />
+      <MainCard title={<BtnBack href={id ? `/invoice-eksternal/${id}` : "/invoice-eksternal"} />}>
+        {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah invoice eksternal.</Alert> : null}
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={3}>
+            <TextField select fullWidth size="small" label="Jenis invoice *" value={values.jenis} onChange={set("jenis")}>
+              {(options?.jenis || []).map((j) => <MenuItem key={j.value} value={j.value}>{j.label}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12} md={5}>
+            <TextField select fullWidth size="small" label="PT *" value={values.bisnis_id} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
+              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, cabang_id: "", ap_coa_id: "", lines: prev.lines.map((l) => ({ ...l, coa_id: "", equipment_id: "" })) }))}>
+              {(options?.bisnis || []).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.kode} — {b.nama}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <TextField select fullWidth size="small" label="Cabang" value={values.cabang_id} onChange={set("cabang_id")} disabled={!values.bisnis_id}>
+              <MenuItem value="">—</MenuItem>
+              {(options?.cabang || []).map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.nama}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <Autocomplete
+              size="small"
+              options={mitraRows}
+              value={partner}
+              getOptionLabel={(m) => `${m.kode || ""} ${m.nama}${m.is_internal === "Y" ? " (internal group)" : ""}`}
+              isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)}
+              onChange={(_, m) => pickPartner(m)}
+              renderInput={(p) => <TextField {...p} label="Mitra *" error={Boolean(fieldError("partner_id"))} helperText={fieldError("partner_id") || (partner ? `${partner.jenis || ""} · ${partner.npwp || partner.nik || "tanpa NPWP"} · PKP ${partner.is_pkp === "Y" ? "Ya" : "Tidak"}` : "")} />}
+            />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <TextField select fullWidth size="small" label="Rekening tujuan *" value={values.partner_rekening_id} onChange={set("partner_rekening_id")} disabled={!partner}
+              error={Boolean(fieldError("partner_rekening_id"))} helperText={fieldError("partner_rekening_id") || (partner && !(partner.rekening || []).length ? "Mitra belum punya rekening — lengkapi di Master Mitra" : "")}>
+              {(partner?.rekening || []).map((r) => <MenuItem key={r.id} value={String(r.id)}>{r.nm_bank} {r.no_rekening} a.n {r.an}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12} md={4}><TextField fullWidth size="small" label="No invoice mitra *" value={values.no_invoice_vendor} onChange={set("no_invoice_vendor")} error={Boolean(fieldError("no_invoice_vendor"))} helperText={fieldError("no_invoice_vendor")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl invoice *" InputLabelProps={{ shrink: true }} value={values.tgl_invoice} onChange={set("tgl_invoice")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl terima" InputLabelProps={{ shrink: true }} value={values.tgl_terima} onChange={set("tgl_terima")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label={`Periode awal${jenis?.requires_equipment ? " *" : ""}`} InputLabelProps={{ shrink: true }} value={values.periode_awal} onChange={set("periode_awal")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label={`Periode akhir${jenis?.requires_equipment ? " *" : ""}`} InputLabelProps={{ shrink: true }} value={values.periode_akhir} onChange={set("periode_akhir")} error={Boolean(fieldError("periode_akhir") || fieldError("periode_awal"))} helperText={fieldError("periode_akhir") || fieldError("periode_awal")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="number" label="TOP (hari)" value={values.top_hari} onChange={set("top_hari")} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Jatuh tempo" InputLabelProps={{ shrink: true }} value={values.due_date || preview?.due_date || ""} onChange={set("due_date")} helperText={values.due_date ? "" : "Otomatis tgl invoice + TOP"} /></Grid>
+          <Grid item xs={12} md={4}>
+            <TextField select fullWidth size="small" label="Akun hutang (kredit) *" value={values.ap_coa_id} onChange={set("ap_coa_id")} disabled={!values.bisnis_id} error={Boolean(fieldError("ap_coa_id"))} helperText={fieldError("ap_coa_id")}>
+              {apCoaOptions.map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.alias} — {c.nama}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12} md={8}><TextField fullWidth size="small" label="Uraian" value={values.uraian} onChange={set("uraian")} /></Grid>
+        </Grid>
+
+        <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Baris tagihan</Typography></Divider>
+        {partner && values.bisnis_id && !unitsLoading && (unitsError || !(units || []).length) ? (
+          <Alert severity={unitsError ? "error" : "warning"} sx={{ mb: 2 }}>
+            {unitsEmptyText}.{!unitsError && jenis?.requires_equipment ? " Daftarkan unitnya di master Equipment (pemilik = mitra ini, group external) atau pilih PT lain." : ""}
+          </Alert>
+        ) : null}
+        <Stack spacing={1.5}>
+          {values.lines.map((line, i) => {
+            const coa = lineCoas.find((c) => String(c.id) === String(line.coa_id)) || null;
+            const unit = (units || []).find((u) => String(u.equipment_id) === String(line.equipment_id)) || null;
+            const sub = preview?.lines?.[i]?.subtotal;
+            const err = lineError(i + 1);
+            return (
+              <Box key={i} sx={{ p: 1.5, border: "1px solid", borderColor: err ? "error.light" : "divider", borderRadius: 1 }}>
+                <Grid container spacing={1} alignItems="center">
+                  <Grid item xs={12} md={5}>
+                    <Autocomplete size="small" options={lineCoas} value={coa} getOptionLabel={(c) => `${c.alias} — ${c.nama}`} isOptionEqualToValue={(a, b) => a.id === b.id}
+                      onChange={(_, c) => setLine(i, { coa_id: c ? String(c.id) : "" })} renderInput={(p) => <TextField {...p} label="Akun debit *" />} disabled={!values.bisnis_id} />
+                  </Grid>
+                  <Grid item xs={12} md={2}>
+                    <Autocomplete size="small" options={units || []} value={unit} getOptionLabel={(u) => `${u.kode} ${u.nama || ""}`} isOptionEqualToValue={(a, b) => a.equipment_id === b.equipment_id}
+                      loading={unitsLoading} loadingText="Memuat unit…" noOptionsText={unitsEmptyText}
+                      onChange={(_, u) => setLine(i, { equipment_id: u ? String(u.equipment_id) : "" })}
+                      renderInput={(p) => <TextField {...p} label={`Unit${jenis?.requires_equipment ? " *" : ""}`} placeholder={!partner ? "Pilih mitra dulu" : undefined} />} disabled={!partner} />
+                  </Grid>
+                  <Grid item xs={12} md={3}><TextField fullWidth size="small" label="Uraian *" value={line.uraian} onChange={(e) => setLine(i, { uraian: e.target.value })} /></Grid>
+                  <Grid item xs={4} md={1}>
+                    <TextField select fullWidth size="small" label="Satuan" value={line.satuan} onChange={(e) => setLine(i, { satuan: e.target.value })}>
+                      {(options?.satuan || ["JAM", "HARI", "BULAN", "RIT", "UNIT", "LS"]).map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                    </TextField>
+                  </Grid>
+                  <Grid item xs={4} md={1}><TextField fullWidth size="small" label="Qty *" value={line.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /></Grid>
+                  <Grid item xs={4} md={2}><TextField fullWidth size="small" label="Harga *" value={line.harga} onChange={(e) => setLine(i, { harga: e.target.value })} /></Grid>
+                  <Grid item xs={6} md={2}><TextField fullWidth size="small" label="HM/KM awal" value={line.hm_awal} onChange={(e) => setLine(i, { hm_awal: e.target.value })} /></Grid>
+                  <Grid item xs={6} md={2}><TextField fullWidth size="small" label="HM/KM akhir" value={line.hm_akhir} onChange={(e) => setLine(i, { hm_akhir: e.target.value })} /></Grid>
+                  <Grid item xs={6} md={1.5}>
+                    <Stack direction="row" alignItems="center"><Checkbox size="small" checked={line.kena_ppn === "Y"} onChange={(e) => setLine(i, { kena_ppn: e.target.checked ? "Y" : "N" })} /><Typography variant="body2">Kena PPN</Typography></Stack>
+                  </Grid>
+                  <Grid item xs={6} md={1.5}>
+                    <Stack direction="row" alignItems="center"><Checkbox size="small" checked={line.kena_pph === "Y"} onChange={(e) => setLine(i, { kena_pph: e.target.checked ? "Y" : "N" })} /><Typography variant="body2">Kena PPh</Typography></Stack>
+                  </Grid>
+                  <Grid item xs={8} md={2.5}><Typography variant="body2" textAlign="right">Subtotal: <b>{sub ? money(sub) : "—"}</b></Typography></Grid>
+                  <Grid item xs={4} md={.5} textAlign="right">
+                    <Tooltip title="Hapus baris"><span><IconButton color="error" disabled={values.lines.length === 1} onClick={() => setValues((prev) => ({ ...prev, lines: prev.lines.filter((_, j) => j !== i) }))}><Trash size={18} /></IconButton></span></Tooltip>
+                  </Grid>
+                  {err ? <Grid item xs={12}><Typography variant="caption" color="error">{err}</Typography></Grid> : null}
+                </Grid>
+              </Box>
+            );
+          })}
+          <Box>
+            <Button size="small" startIcon={<Add />} onClick={() => setValues((prev) => {
+              const def = jenis?.default_line_alias ? coaByAlias(jenis.default_line_alias) : null;
+              return { ...prev, lines: [...prev.lines, emptyLine(def ? String(def.id) : "")] };
+            })}>Tambah baris</Button>
+          </Box>
+        </Stack>
+
+        <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Pajak</Typography></Divider>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={7}>
+            <Grid container spacing={2}>
+              <Grid item xs={6} md={4}>
+                <TextField select fullWidth size="small" label="PPN" value={values.is_ppn} onChange={set("is_ppn")} disabled={partner?.is_pkp !== "Y"} helperText={partner && partner.is_pkp !== "Y" ? "Mitra bukan PKP" : ""}>
+                  <MenuItem value="N">Tanpa PPN</MenuItem>
+                  <MenuItem value="Y">Dengan PPN</MenuItem>
+                </TextField>
+              </Grid>
+              {values.is_ppn === "Y" ? (
+                <>
+                  <Grid item xs={6} md={2}><TextField fullWidth size="small" label="Tarif %" value={values.ppn_rate} onChange={set("ppn_rate")} /></Grid>
+                  <Grid item xs={6} md={3}><TextField fullWidth size="small" label="No faktur pajak" value={values.no_faktur_pajak} onChange={set("no_faktur_pajak")} /></Grid>
+                  <Grid item xs={6} md={3}><TextField fullWidth size="small" type="date" label="Tgl faktur pajak" InputLabelProps={{ shrink: true }} value={values.tgl_faktur_pajak} onChange={set("tgl_faktur_pajak")} /></Grid>
+                  <Grid item xs={6} md={4}><TextField fullWidth size="small" label="PPN sesuai faktur pajak (opsional)" value={values.ppn_rp_override} onChange={set("ppn_rp_override")} helperText="Isi bila beda ≤ Rp 1.000 dari hitungan" /></Grid>
+                  {values.ppn_rp_override ? <Grid item xs={12} md={8}><TextField fullWidth size="small" label="Alasan perubahan PPN *" value={values.ppn_override_reason} onChange={set("ppn_override_reason")} /></Grid> : null}
+                </>
+              ) : null}
+              <Grid item xs={6} md={4}>
+                <TextField select fullWidth size="small" label="PPh dipotong" value={values.pph_type} onChange={set("pph_type")}>
+                  {(options?.pph || []).map((p) => <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>)}
+                </TextField>
+              </Grid>
+              {["PPH4_2", "PPH21"].includes(values.pph_type) ? (
+                <Grid item xs={6} md={3}><TextField fullWidth size="small" label="Tarif PPh % *" value={values.pph_rate} onChange={set("pph_rate")} error={Boolean(fieldError("pph_rate"))} helperText={fieldError("pph_rate")} /></Grid>
+              ) : null}
+              {values.pph_type === "NONE" && partner?.pph_default && partner.pph_default !== "NONE" && jenis?.requires_equipment ? (
+                <Grid item xs={12} md={5}><TextField fullWidth size="small" label="Alasan tanpa PPh *" value={values.pph_none_reason} onChange={set("pph_none_reason")} /></Grid>
+              ) : null}
+            </Grid>
+          </Grid>
+          <Grid item xs={12} md={5}>
+            <Box sx={{ p: 2, bgcolor: "action.hover", borderRadius: 1 }}>
+              <Typography variant="subtitle2" mb={1}>Ringkasan (pratinjau server)</Typography>
+              <TotalRow label="Subtotal" value={money(preview?.subtotal)} />
+              <TotalRow label={`PPN ${preview?.ppn_rate && Number(preview.ppn_rate) ? `${preview.ppn_rate}%` : ""}`} value={money(preview?.ppn_rp)} />
+              <TotalRow label="Total tagihan" value={money(preview?.grandtotal)} bold />
+              <TotalRow label={`PPh dipotong ${preview?.pph_type && preview.pph_type !== "NONE" ? `${preview.pph_type} ${preview.pph_rate}%` : ""}${preview?.pph_tanpa_npwp === "Y" ? " (tanpa NPWP)" : ""}`} value={`− ${money(preview?.pph_rp)}`} />
+              <Divider sx={{ my: 1 }} />
+              <TotalRow label="Netto dibayar ke mitra" value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+            </Box>
+          </Grid>
+        </Grid>
+
+        {(serverErrors.length ? serverErrors : errors).length ? (
+          <Alert severity={serverErrors.length ? "error" : "info"} sx={{ mt: 3 }}>
+            <Typography variant="subtitle2">{serverErrors.length ? "Draf belum dapat disimpan:" : "Yang perlu dilengkapi:"}</Typography>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {(serverErrors.length ? serverErrors : errors).slice(0, 12).map((e, i) => <li key={i}><Typography variant="body2">{e.message}</Typography></li>)}
+            </ul>
+          </Alert>
+        ) : null}
+        {(preview?.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ mt: 1 }}>{w.message}</Alert>)}
+
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" mt={3}>
+          <Button variant="outlined" color="secondary" onClick={() => router.push(id ? `/invoice-eksternal/${id}` : "/invoice-eksternal")}>Batal</Button>
+          <Button variant="contained" startIcon={<Send2 />} onClick={submit} disabled={!allowed || saving}>{saving ? "Menyimpan…" : "Simpan draf"}</Button>
+        </Stack>
+      </MainCard>
+    </>
+  );
+}

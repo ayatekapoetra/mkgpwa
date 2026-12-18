@@ -39,13 +39,15 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
   const lock = useRef(false);
   const disabled = busy || inactive || needsRefresh;
   const voidDisabled = disabled || loading || validating || Boolean(error);
+  // APEXT-001: faktur hasil Invoice Eksternal dibatalkan lewat menu Invoice Eksternal (server menolak 409 USE_EXT_INVOICE_CANCEL).
+  const isExternal = header?.source_type === "manual_ext";
   const canSend = isOn(permissions.can_send_payment) && !planned;
-  const canRollback = isOn(permissions.can_rollback);
-  const canVoid = isOn(permissions.can_request_void) && !pending;
+  const canRollback = isOn(permissions.can_rollback) && !isExternal;
+  const canVoid = isOn(permissions.can_request_void) && !pending && !isExternal;
   const canDecide = isOn(permissions.can_approve_void) && Boolean(pending);
   // Catatan boleh diubah kapan saja; jatuh tempo hanya sebelum ada pembayaran.
-  const canEditDueDate = isOn(permissions.can_update);
-  const canEditNote = canEditDueDate || isOn(permissions.can_edit_note);
+  const canEditDueDate = isOn(permissions.can_update) && !isExternal;
+  const canEditNote = (canEditDueDate || isOn(permissions.can_edit_note)) && !isExternal;
   const decision = dialog === "approve" ? "APPROVED" : "REJECTED";
 
   const openDialog = (action) => {
@@ -122,6 +124,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
       <Box sx={{ position: "sticky", bottom: 0, zIndex: 10, bgcolor: "background.paper", p: 2 }}>
         <Stack spacing={1.5}>
           {message && <Alert severity={message.severity}>{message.text}</Alert>}
+          {isExternal && <Alert severity="info">Faktur ini berasal dari Invoice Eksternal. Rollback, void, dan koreksi tidak tersedia — batalkan lewat <a href={`/invoice-eksternal/${header.ap_ext_invoice_id}`}>Invoice Eksternal</a> lalu buat invoice baru.</Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} flexWrap="wrap">
             <Button variant="contained" disabled={disabled || !canSend} onClick={() => submit("payment")}>Kirim Ke Pembayaran</Button>
             {canEditNote && <Button variant="outlined" disabled={disabled} onClick={() => openDialog("edit")}>{canEditDueDate ? "Edit Jatuh Tempo / Catatan" : "Edit Catatan"}</Button>}

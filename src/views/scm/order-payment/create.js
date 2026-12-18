@@ -37,6 +37,7 @@ import {
   useOrderPaymentAccess,
 } from "api/order-payments";
 import { usePurchaseOrderBisnis } from "api/purchase-orders";
+import { useMitraBisnis } from "api/mitra-bisnis";
 import { openNotification } from "api/notification";
 import KeuMappingAlert from "./KeuMappingAlert";
 import Breadcrumbs from "components/@extended/Breadcrumbs";
@@ -240,6 +241,14 @@ export default function OrderPaymentCreatePage() {
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [manualItems, setManualItems] = useState([]);
   const [addItemOpen, setAddItemOpen] = useState(false);
+  // APEXT-001: penerima Mitra (invoice eksternal) — faktur MANUAL_EXT satu mitra, rekening mitra.
+  const [payeeType, setPayeeType] = useState("pemasok");
+  const [partnerId, setPartnerId] = useState("");
+  const [partnerRekeningId, setPartnerRekeningId] = useState("");
+  // Termasuk mitra internal group (dicatat sebagai hutang mitra biasa) — faktur tetap per mitra & PT.
+  const { data: mitraRows = [] } = useMitraBisnis({ with_rekening: "Y" });
+  const selectedMitra = mitraRows.find((m) => String(m.id) === String(partnerId)) || null;
+  const isMitra = payeeType === "mitra";
 
   const { permissions } = useOrderPaymentAccess();
   const canReschedule = canRescheduleDueDate(permissions);
@@ -315,6 +324,15 @@ export default function OrderPaymentCreatePage() {
   }, [bisnisId, walletType]);
 
   const openOutstandingModal = () => {
+    if (isMitra && !partnerId) {
+      openNotification({
+        open: true,
+        title: "Validasi",
+        message: "Pilih mitra terlebih dahulu",
+        alert: { color: "warning" },
+      });
+      return;
+    }
     if (!bisnisId) {
       openNotification({
         open: true,
@@ -407,7 +425,8 @@ export default function OrderPaymentCreatePage() {
   const canSubmitBase =
     Boolean(bisnisId) &&
     payloadAllocations.length > 0 &&
-    grandTotal > 0;
+    grandTotal > 0 &&
+    (!isMitra || (Boolean(partnerId) && Boolean(partnerRekeningId)));
 
   const canSubmit = canSubmitBase;
   const canPost = canSubmitBase && Boolean(walletId) && Boolean(selectedWallet?.coa_id);
@@ -448,6 +467,12 @@ export default function OrderPaymentCreatePage() {
         })),
         post: manualItems.length > 0 ? false : Boolean(post),
       };
+      if (isMitra) {
+        body.paidby = "mitra";
+        body.partner_id = Number(partnerId);
+        body.partner_rekening_id = Number(partnerRekeningId);
+        body.penerima = selectedMitra?.nama || undefined;
+      }
       if (walletType === "bank") body.bank_id = Number(walletId);
       else body.kas_id = Number(walletId);
 
@@ -584,6 +609,68 @@ export default function OrderPaymentCreatePage() {
               ))}
             </TextField>
           </Grid>
+          <Grid item xs={12} md={3}>
+            <TextField
+              select
+              fullWidth
+              label="Penerima"
+              value={payeeType}
+              onChange={(e) => {
+                setPayeeType(e.target.value);
+                setPartnerId("");
+                setPartnerRekeningId("");
+                setAllocations([]);
+              }}
+              helperText={isMitra ? "Invoice eksternal (sewa alat / hutang lain-lain)" : "Faktur PO / Pengajuan Dana"}
+            >
+              <MenuItem value="pemasok">Pemasok / PD</MenuItem>
+              <MenuItem value="mitra">Mitra (invoice eksternal)</MenuItem>
+            </TextField>
+          </Grid>
+          {isMitra ? (
+            <>
+              <Grid item xs={12} md={5}>
+                <TextField
+                  select
+                  fullWidth
+                  required
+                  label="Mitra *"
+                  value={partnerId}
+                  onChange={(e) => {
+                    const m = mitraRows.find((x) => String(x.id) === String(e.target.value));
+                    const rek = (m?.rekening || []).find((r) => r.is_default === "Y") || (m?.rekening || [])[0];
+                    setPartnerId(e.target.value);
+                    setPartnerRekeningId(rek ? String(rek.id) : "");
+                    setAllocations([]);
+                  }}
+                >
+                  {mitraRows.map((m) => (
+                    <MenuItem key={m.id} value={String(m.id)}>
+                      {m.kode} — {m.nama}{m.is_internal === "Y" ? " (internal group)" : ""}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  select
+                  fullWidth
+                  required
+                  label="Rekening mitra *"
+                  value={partnerRekeningId}
+                  disabled={!selectedMitra}
+                  onChange={(e) => setPartnerRekeningId(e.target.value)}
+                  helperText={selectedMitra && !(selectedMitra.rekening || []).length ? "Mitra belum punya rekening" : ""}
+                >
+                  {(selectedMitra?.rekening || []).map((r) => (
+                    <MenuItem key={r.id} value={String(r.id)}>
+                      {r.nm_bank} {r.no_rekening} a.n {r.an}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            </>
+          ) : null}
           <Grid item xs={12} md={3}>
             <TextField
               select
@@ -740,7 +827,7 @@ export default function OrderPaymentCreatePage() {
                             {invoiceCode}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" noWrap display="block">
-                            {row.pemasok_nama || "Pemasok belum tersedia"}
+                            {row.pemasok_nama || row.partner_nama || "Pemasok belum tersedia"}
                           </Typography>
                         </Box>
                       </Stack>
@@ -1037,6 +1124,8 @@ export default function OrderPaymentCreatePage() {
       <OutstandingModal
         open={modalOpen}
         bisnisId={bisnisId}
+        paidby={isMitra ? "mitra" : ""}
+        partnerId={partnerId}
         excludeIds={allocations.map((a) => a.id)}
         onClose={() => setModalOpen(false)}
         onConfirm={handleModalConfirm}

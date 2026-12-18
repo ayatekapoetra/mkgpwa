@@ -11,6 +11,8 @@ const OptionSysOption = ({
   startAdornment = null,
   helperText = '',
   disabled = false,
+  // 'small' = setinggi TextField size="small" (mis. form Mitra Bisnis); default tetap ukuran lama.
+  size = undefined,
   setFieldValue = () => {}
 }) => {
   const { data: array = [], dataLoading } = useSysOptions(group);
@@ -25,6 +27,7 @@ const OptionSysOption = ({
       <FormControl fullWidth variant="outlined">
         <Autocomplete
           fullWidth
+          size={size}
           disabled={disabled}
           options={array}
           value={selectedOption}
@@ -41,7 +44,7 @@ const OptionSysOption = ({
             return option.teks ?? option.nilai ?? '';
           }}
           noOptionsText="Tidak ada opsi"
-          sx={{ '& .MuiInputBase-root': { py: 0.9 } }}
+          sx={size === 'small' ? undefined : { '& .MuiInputBase-root': { py: 0.9 } }}
           renderOption={(props, option) => (
             <li {...props} key={`${option.id}-${option.label}`}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', pr: 1 }}>

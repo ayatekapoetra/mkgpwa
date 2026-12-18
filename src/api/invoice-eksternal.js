@@ -1,0 +1,128 @@
+import { useMemo } from 'react';
+import useSWR from 'swr';
+
+import axiosServices, { fetcher } from 'utils/axios';
+
+// Cashier › Invoice Eksternal (hutang mitra eksternal) — be: /ap-ext/invoices (APEXT-001 CONTRACT §3)
+export const endpoints = {
+  key: '/ap-ext/invoices',
+  access: '/ap-ext/invoices/access',
+  options: '/ap-ext/invoices/options',
+  summary: '/ap-ext/invoices/summary',
+  preview: '/ap-ext/invoices/preview',
+  detail: (id) => `/ap-ext/invoices/${id}`,
+  action: (id, action) => `/ap-ext/invoices/${id}/${action}`,
+  attachments: (id) => `/ap-ext/invoices/${id}/attachments`,
+  attachment: (id, fileId) => `/ap-ext/invoices/${id}/attachments/${fileId}`,
+  histories: (id) => `/ap-ext/invoices/${id}/histories`
+};
+
+const permissionDefaults = {
+  can_read: false,
+  can_create: false,
+  can_update: false,
+  can_approve: false,
+  can_cancel_draft: false,
+  can_cancel_approved: false
+};
+
+const swrOptions = { revalidateOnFocus: false, keepPreviousData: true };
+
+function buildQuery(params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+/** Error API → Error dengan `.code` dan `.errors` (daftar pelanggaran validasi dari server). */
+export function invoiceEksternalError(error, fallback = 'Gagal memproses invoice eksternal') {
+  const body = error?.response?.data || error;
+  const diagnostic = body?.diagnostic;
+  const result = new Error((typeof diagnostic?.error === 'string' && diagnostic.error) || error?.message || fallback);
+  result.code = diagnostic?.code || null;
+  result.details = diagnostic?.details || null;
+  result.errors = Array.isArray(diagnostic?.details?.errors) ? diagnostic.details.errors : [];
+  return result;
+}
+
+async function request(method, url, data, config = {}) {
+  try {
+    const options = { skipOfflineQueue: true, skipRetry: true, timeout: 60000, ...config };
+    const response = method === 'delete' ? await axiosServices.delete(url, options) : await axiosServices[method](url, data, options);
+    if (response?.data?.diagnostic?.error) throw response.data;
+    return response?.data?.rows ?? null;
+  } catch (error) {
+    throw invoiceEksternalError(error);
+  }
+}
+
+// --- Hooks -----------------------------------------------------------------
+
+export function useInvoiceEksternalAccess() {
+  const { data, error, isLoading, mutate } = useSWR(endpoints.access, fetcher, { revalidateOnFocus: false });
+  return useMemo(() => {
+    const root = data?.rows || {};
+    const p = root.permissions || {};
+    return {
+      permissions: Object.fromEntries(Object.keys(permissionDefaults).map((k) => [k, Boolean(p[k])])),
+      userId: root.user_id || null,
+      usertype: root.usertype || '',
+      source: root.source || '',
+      loading: isLoading,
+      error,
+      refresh: mutate
+    };
+  }, [data, error, isLoading, mutate]);
+}
+
+export function useInvoiceEksternalOptions(bisnisId, enabled = true) {
+  const { data, error, isLoading } = useSWR(enabled ? endpoints.options + buildQuery({ bisnis_id: bisnisId }) : null, fetcher, swrOptions);
+  return useMemo(() => ({ options: data?.rows || null, loading: isLoading, error }), [data, error, isLoading]);
+}
+
+export function useInvoiceEksternalList(params = {}, enabled = true) {
+  const { data, error, isLoading, mutate } = useSWR(enabled ? endpoints.key + buildQuery(params) : null, fetcher, swrOptions);
+  return useMemo(
+    () => ({
+      rows: data?.rows || [],
+      meta: data?.meta || { page: 1, perPage: 25, total: 0, total_pages: 1 },
+      loading: isLoading,
+      error,
+      refresh: mutate
+    }),
+    [data, error, isLoading, mutate]
+  );
+}
+
+export function useInvoiceEksternalSummary(params = {}, enabled = true) {
+  const { data, error, isLoading, mutate } = useSWR(enabled ? endpoints.summary + buildQuery(params) : null, fetcher, swrOptions);
+  return useMemo(() => ({ summary: data?.rows || null, loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
+}
+
+export function useInvoiceEksternalDetail(id) {
+  const { data, error, isLoading, mutate } = useSWR(id ? endpoints.detail(id) : null, fetcher, swrOptions);
+  return useMemo(() => ({ invoice: data?.rows || null, loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
+}
+
+export function useInvoiceEksternalHistories(id) {
+  const { data, error, isLoading, mutate } = useSWR(id ? endpoints.histories(id) : null, fetcher, swrOptions);
+  return useMemo(() => ({ rows: data?.rows || [], loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
+}
+
+// --- Aksi ------------------------------------------------------------------
+
+export const previewInvoiceEksternal = (values) => request('post', endpoints.preview, values);
+export const saveInvoiceEksternal = (id, values) => (id ? request('put', endpoints.detail(id), values) : request('post', endpoints.key, values));
+/** action: submit | return | reject | approve | cancel. body: { expected_revision, reason? } */
+export const invoiceEksternalAction = (id, action, body) => request('post', endpoints.action(id, action), body);
+export const removeInvoiceEksternalAttachment = (id, fileId) => request('delete', endpoints.attachment(id, fileId));
+
+export function uploadInvoiceEksternalAttachments(id, kategori, files) {
+  const data = new FormData();
+  data.append('kategori', kategori);
+  Array.from(files || []).forEach((file) => data.append('files', file));
+  return request('post', endpoints.attachments(id), data, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
+}

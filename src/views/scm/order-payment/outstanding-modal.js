@@ -84,7 +84,11 @@ export default function OutstandingModal({
   excludeIds = [],
   onClose,
   onConfirm,
+  // APEXT-001: paidby="mitra" → hanya faktur invoice eksternal milik partnerId
+  paidby = "",
+  partnerId = "",
 }) {
+  const isMitra = paidby === "mitra";
   const [checked, setChecked] = useState({}); // id -> row snapshot
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [applied, setApplied] = useState(EMPTY_FILTERS);
@@ -135,6 +139,8 @@ export default function OutstandingModal({
         metode: applied.metode || undefined,
         cabang_id: applied.cabang_id || undefined,
         exclude_ids: excludeIds.length ? excludeIds.join(",") : undefined,
+        paidby: isMitra ? "mitra" : undefined,
+        partner_id: isMitra && partnerId ? partnerId : undefined,
       });
       setRows(result.rows || []);
       setMeta(result.meta || { page: 1, limit: 25, total: 0, total_pages: 1 });
@@ -144,7 +150,7 @@ export default function OutstandingModal({
     } finally {
       setLoading(false);
     }
-  }, [open, bisnisId, applied, excludeIds]);
+  }, [open, bisnisId, applied, excludeIds, isMitra, partnerId]);
 
   useEffect(() => {
     if (open) {
@@ -239,7 +245,9 @@ export default function OutstandingModal({
       <DialogTitle sx={{ flexShrink: 0 }}>
         Pilih faktur outstanding
         <Typography variant="caption" color="text.secondary" display="block">
-          Centang faktur (boleh beda pemasok, bisnis sama) lalu tambah ke alokasi
+          {isMitra
+            ? "Faktur invoice eksternal milik mitra terpilih (nilai = netto setelah PPh)"
+            : "Centang faktur (boleh beda pemasok, bisnis sama) lalu tambah ke alokasi"}
         </Typography>
         <Typography variant="body2" color="text.secondary" mt={0.5}>
           Total data: <strong>{meta.total}</strong>
@@ -502,8 +510,13 @@ export default function OutstandingModal({
                         </td>
                         <td>
                           <Typography variant="body2" fontWeight={600} noWrap>
-                            {row.pemasok_nama || "—"}
+                            {row.pemasok_nama || row.partner_nama || "—"}
                           </Typography>
+                          {row.source_type === "MANUAL_EXT" ? (
+                            <Typography variant="caption" color="primary" noWrap display="block">
+                              Invoice eksternal · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
+                            </Typography>
+                          ) : null}
                           <Typography
                             variant="caption"
                             color="text.secondary"
