@@ -34,6 +34,18 @@ import {
   stageLabel,
 } from "./presentation";
 
+// Label tipe dokumen lifecycle (kode singkat sama dengan kolom tahap di tabel).
+const DOCUMENT_TYPE_LABELS = {
+  MRO: "MRO",
+  PR: "PR - Purchase Request",
+  PO: "PO - Purchase Order",
+  INVOICE: "FB - Faktur Pembelian",
+  PAYMENT: "PAY - Pembayaran",
+  DELIVERY: "DO - Delivery Order",
+  SHIPPING: "SL - Shipping List",
+  RECEIPT: "RO - Receiving Order",
+};
+
 function Field({ label, children }) {
   return (
     <Grid item xs={12} sm={6}>
@@ -125,7 +137,8 @@ function LifecycleDetail({ data }) {
           <PaperRow key={`${document.type}-${document.id || index}`}>
             <Box>
               <Typography variant="body2" fontWeight={700}>
-                {displayValue(document.type)} | {displayValue(document.code)}
+                {DOCUMENT_TYPE_LABELS[document.type] || displayValue(document.type)} |{" "}
+                {displayValue(document.code)}
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {stageLabel(document.status)} |{" "}
@@ -235,6 +248,7 @@ function StageDetail({ data }) {
   const header = data?.header || {};
   const monitored = data?.monitored_item || {};
   const items = data?.items || [];
+  const multiDocument = (data?.documents || []).length > 1;
   const actors = data?.actors || [];
   const attachments = data?.attachments || [];
   return (
@@ -273,6 +287,7 @@ function StageDetail({ data }) {
         <Table size="small" sx={{ minWidth: 600 }}>
           <TableHead>
             <TableRow>
+              {multiDocument ? <TableCell>Dokumen</TableCell> : null}
               <TableCell>Kode</TableCell>
               <TableCell>Barang</TableCell>
               <TableCell align="right">Qty</TableCell>
@@ -281,12 +296,30 @@ function StageDetail({ data }) {
           </TableHead>
           <TableBody>
             {items.map((item, index) => (
-              <TableRow key={item.id || item.item_id || index}>
-                <TableCell>
+              <TableRow
+                key={`${item.document_id || 0}-${item.id || item.item_id || index}`}
+                selected={Boolean(item.is_monitored)}
+                data-monitored={item.is_monitored ? "true" : undefined}
+              >
+                {multiDocument ? (
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {displayValue(item.document_code)}
+                  </TableCell>
+                ) : null}
+                <TableCell sx={{ whiteSpace: "nowrap" }}>
                   {displayValue(item.item_code || item.code)}
                 </TableCell>
                 <TableCell>
                   {displayValue(item.item_name || item.name)}
+                  {item.part_number ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      display="block"
+                    >
+                      PN: {item.part_number}
+                    </Typography>
+                  ) : null}
                 </TableCell>
                 <TableCell align="right">
                   {formatQuantity(item.qty ?? item.quantity)}
@@ -296,8 +329,8 @@ function StageDetail({ data }) {
             ))}
             {!items.length ? (
               <TableRow>
-                <TableCell colSpan={4} align="center">
-                  Tidak ada sibling item.
+                <TableCell colSpan={multiDocument ? 5 : 4} align="center">
+                  Tidak ada item barang pada dokumen ini.
                 </TableCell>
               </TableRow>
             ) : null}
