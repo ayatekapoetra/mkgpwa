@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import Autocomplete from '@mui/material/Autocomplete';
 import Button from '@mui/material/Button';
@@ -46,6 +46,12 @@ export default function PartUsedHistoryFilter({ open, count, draftParams, setDra
     search: debouncedEquipmentSearch,
     limit: 100
   });
+  // Nilai terpilih harus stabil: MUI Autocomplete (multiple) mengosongkan teks ketikan setiap kali
+  // referensi `value` berubah, sehingga array baru per render membuat user tidak bisa mengetik.
+  const selectedEquipment = useMemo(
+    () => selectedOptions(equipment.options, draftParams.equipment_ids),
+    [equipment.options, draftParams.equipment_ids]
+  );
   const update = (values) => setDraftParams((previous) => ({ ...previous, ...values }));
   const dateInvalid = !draftParams.date_from || !draftParams.date_to || draftParams.date_from > draftParams.date_to;
 
@@ -77,7 +83,32 @@ export default function PartUsedHistoryFilter({ open, count, draftParams, setDra
             <Autocomplete options={owners.options} loading={owners.loading} value={selectedOption(owners.options, draftParams.equipment_owner_id)} onChange={(_, value) => update({ equipment_owner_id: value ? optionId(value) : '' })} isOptionEqualToValue={(option, value) => optionId(option) === optionId(value)} getOptionLabel={optionLabel} renderInput={(input) => <TextField {...input} label="Equipment Owner" />} />
           </Grid>
           <Grid item xs={12}>
-            <Autocomplete multiple filterOptions={(options) => options} options={equipment.options} loading={equipment.loading} value={selectedOptions(equipment.options, draftParams.equipment_ids)} onInputChange={(_, value, reason) => { if (reason === 'input' || reason === 'clear') setEquipmentSearch(value); }} onChange={(_, value) => update({ equipment_ids: value })} isOptionEqualToValue={(option, value) => optionId(option) === optionId(value)} getOptionLabel={optionLabel} renderInput={(input) => <TextField {...input} label="Equipment" helperText={`${draftParams.equipment_ids.length}/100 dipilih`} />} />
+            <Autocomplete
+              multiple
+              disableCloseOnSelect
+              filterOptions={(options) => options}
+              options={equipment.options}
+              loading={equipment.loading}
+              value={selectedEquipment}
+              // Teks pencarian dikontrol sendiri; event 'reset' (opsi/nilai berubah) diabaikan agar ketikan tidak hilang.
+              inputValue={equipmentSearch}
+              onInputChange={(_, value, reason) => {
+                if (reason !== 'reset') setEquipmentSearch(value);
+              }}
+              onChange={(_, value) => update({ equipment_ids: value })}
+              isOptionEqualToValue={(option, value) => optionId(option) === optionId(value)}
+              getOptionLabel={optionLabel}
+              noOptionsText={equipment.loading ? 'Memuat…' : debouncedEquipmentSearch ? 'Equipment tidak ditemukan' : 'Ketik kode/model equipment'}
+              renderInput={(input) => (
+                <TextField
+                  {...input}
+                  label="Equipment"
+                  placeholder="Cari kode / model"
+                  helperText={`${draftParams.equipment_ids.length}/100 dipilih`}
+                  InputProps={{ ...input.InputProps, endAdornment: <>{equipment.loading ? <CircularProgress size={18} /> : null}{input.InputProps.endAdornment}</> }}
+                />
+              )}
+            />
           </Grid>
           <Grid item xs={12}>
             <TextField fullWidth label="Barang / Part Number" value={draftParams.item_search} onChange={(event) => update({ item_search: event.target.value.slice(0, 200) })} />
