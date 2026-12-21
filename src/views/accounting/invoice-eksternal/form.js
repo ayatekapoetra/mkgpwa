@@ -176,6 +176,8 @@ export default function InvoiceEksternalForm() {
               error={fieldError("division_code")}
               touched={Boolean(values.bisnis_id)}
               setFieldValue={setDivisionValue}
+              size="small"
+              compact
             />
           </Grid>
           <Grid item xs={12} md={3}>

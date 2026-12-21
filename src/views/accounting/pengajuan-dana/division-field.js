@@ -34,7 +34,11 @@ export function usePdDivisionState(bisnisId) {
   return useMemo(() => pdDivisionStateFor(unit), [unit]);
 }
 
-export default function PdDivisionField({ bisnisId, value, error, touched, setFieldValue, disabled }) {
+/**
+ * `size` mengikuti input lain di form (mis. "small" di Invoice Eksternal). `compact` = tanpa teks bantuan
+ * (hanya pesan error), agar tinggi isian sama dengan isian lain di barisnya.
+ */
+export default function PdDivisionField({ bisnisId, value, error, touched, setFieldValue, disabled, size, compact = false }) {
   const state = usePdDivisionState(bisnisId);
 
   // Unit berdivisi tetap (MKG) → isi otomatis; unit tanpa divisi → kosongkan.
@@ -45,15 +49,16 @@ export default function PdDivisionField({ bisnisId, value, error, touched, setFi
   }, [bisnisId, state.fixed, state.options.length, value, setFieldValue]);
 
   if (bisnisId && state.fixed) {
-    return <TextField fullWidth label="Divisi" value={`${pdDivisionLabel(state.fixed)} (otomatis)`} disabled helperText="Mengikuti bisnis unit" />;
+    return <TextField fullWidth size={size} label="Divisi" value={`${pdDivisionLabel(state.fixed)} (otomatis)`} disabled helperText={compact ? undefined : "Mengikuti bisnis unit"} />;
   }
   if (bisnisId && !state.options.length) {
-    return <TextField fullWidth label="Divisi" value="-" disabled helperText="Bisnis unit ini tidak memakai divisi" />;
+    return <TextField fullWidth size={size} label="Divisi" value="-" disabled helperText={compact ? undefined : "Bisnis unit ini tidak memakai divisi"} />;
   }
   return (
     <TextField
       select
       fullWidth
+      size={size}
       required
       label="Divisi"
       name="division_code"
@@ -61,7 +66,7 @@ export default function PdDivisionField({ bisnisId, value, error, touched, setFi
       onChange={(e) => setFieldValue('division_code', e.target.value)}
       disabled={disabled || !bisnisId}
       error={Boolean(touched && error)}
-      helperText={(touched && error) || (!bisnisId ? 'Pilih Bisnis Unit terlebih dahulu' : 'Biaya dipakai bersama beberapa divisi → pilih Umum')}
+      helperText={(touched && error) || (compact ? undefined : !bisnisId ? 'Pilih Bisnis Unit terlebih dahulu' : 'Biaya dipakai bersama beberapa divisi → pilih Umum')}
       inputProps={{ 'data-testid': 'pd-division' }}
     >
       {state.options.map((code) => (
