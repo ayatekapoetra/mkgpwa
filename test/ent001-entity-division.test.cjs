@@ -65,3 +65,28 @@ test('Integration Issues: filter perusahaan MKG/MTK; kode lama diberi label enti
   assert.equal(p.companyLabel('MTK-EKS'), 'MTK (dulu MTK-EKS)');
   assert.equal(p.companyLabel('MKG'), 'MKG');
 });
+
+async function loadPdDivision() {
+  const file = 'src/views/accounting/pengajuan-dana/division-field.js';
+  const { code } = await transform(fs.readFileSync(path.join(root, file), 'utf8'), {
+    filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'classic' } }, target: 'es2022' }, module: { type: 'commonjs' }
+  });
+  const mod = { exports: {} };
+  const req = (name) => {
+    if (name === 'react') return { useEffect: () => {}, useMemo: (fn) => fn(), createElement: () => null };
+    if (name === '@mui/material') return { MenuItem: () => null, TextField: () => null };
+    if (name === 'api/bisnis-unit') return { usePublicBisnis: () => ({ bisnisUnit: [] }) };
+    throw new Error(`Unexpected dependency: ${name}`);
+  };
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, req);
+  return mod.exports;
+}
+
+test('Pengajuan Dana: MKG divisi otomatis Rental; MTK wajib pilih R/M/D/U; unit tanpa routing tanpa divisi', async () => {
+  const d = await loadPdDivision();
+  assert.deepEqual(d.pdDivisionStateFor({ id: 1, pd_division_fixed: 'R', pd_division_options: ['R'] }), { fixed: 'R', options: ['R'], required: false });
+  assert.deepEqual(d.pdDivisionStateFor({ id: 3, pd_division_fixed: null, pd_division_options: ['R', 'M', 'D', 'U'] }), { fixed: null, options: ['R', 'M', 'D', 'U'], required: true });
+  assert.deepEqual(d.pdDivisionStateFor({ id: 4, pd_division_options: [] }), { fixed: null, options: [], required: false });
+  assert.equal(d.pdDivisionLabel('U'), 'Umum (biaya bersama)');
+  assert.equal(d.pdDivisionLabel(null), '-');
+});
