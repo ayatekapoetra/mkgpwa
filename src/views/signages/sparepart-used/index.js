@@ -39,6 +39,7 @@ import CabangBubbleAllChart from './CabangBubbleAllChart';
 import CabangBarChart from './CabangBarChart';
 import GudangRadarNullKdunitChart from './GudangRadarNullKdunitChart';
 import EquipmentValueByCabangChart from './EquipmentValueByCabangChart';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 const toNum = (v) => Number(v || 0);
 
@@ -257,6 +258,7 @@ export default function SparepartUsedScreen() {
           >
             {isSlideshow ? 'Stop' : 'Start'}
           </Button>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
 

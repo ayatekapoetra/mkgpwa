@@ -9,6 +9,7 @@ import { PresentionChart } from 'iconsax-react';
 import ActiveDurationStackChart from 'views/signages/breakdown/ActiveDurationStackChart';
 import { useGetBreakdownActiveDurationStack } from 'api/breakdown-charts';
 import Typography from '@mui/material/Typography';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 function BreakdownTodayPage() {
   const [clock, setClock] = useState(moment().format('HH:mm:ss'));
@@ -132,6 +133,7 @@ function BreakdownTodayPage() {
         </Stack>
 
         <Stack direction="row" spacing={1} alignItems="center">
+          <ViewModeSwitcher />
           <button
             onClick={handleToggleSlideshow}
             style={{
