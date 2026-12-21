@@ -44,7 +44,7 @@ export default function DailyProductionCard({ filters, ui, surfaceColor }) {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <HourlySlide data={data} ui={ui} fit kind={kind} />
+      <HourlySlide data={data} ui={ui} fit kind={kind} compactKpi />
     </Box>
   );
 }

@@ -49,27 +49,30 @@ export function Panel({ title, tone, right, children, ui, sx }) {
   );
 }
 
-export function KpiCard({ label, value, unit, note, tone, ui, noteTone }) {
+// `compact` (opsional, default false — TIDAK mengubah perilaku lama di production-monitoring):
+// dipakai site-monitoring (SITEMON-001 R5) untuk kartu Daily agar tinggi 4 kotak KPI berkurang
+// signifikan sehingga area chart combo (Ore/OB per Jam & Akumulasi) bisa memenuhi sisa tinggi.
+export function KpiCard({ label, value, unit, note, tone, ui, noteTone, compact }) {
   const accent = ui.tones[tone] || ui.tones.info;
   const v = getNeonCardVisual(accent, ui.dark, isZeroValue(value));
   return (
     <Box
       sx={{
         minWidth: 0,
-        px: '1vw',
-        py: '0.7vw',
+        px: compact ? '0.7vw' : '1vw',
+        py: compact ? '0.35vw' : '0.7vw',
         borderRadius: '0.7vw',
         ...getNeonCardSx(accent, ui.dark, isZeroValue(value)),
         '& > *': { position: 'relative', zIndex: 1 }
       }}
     >
-      <Typography sx={{ color: accent, fontSize: '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.3, textShadow: v.labelShadow }}>{label}</Typography>
+      <Typography sx={{ color: accent, fontSize: compact ? '0.62vw' : '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.25, textShadow: v.labelShadow }}>{label}</Typography>
       <Stack direction="row" alignItems="baseline" spacing="0.5vw" flexWrap="wrap" useFlexGap>
-        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: '2.3vw', fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
-        {unit && <Typography sx={{ color: 'text.secondary', fontSize: '0.9vw', fontWeight: 700 }}>{unit}</Typography>}
+        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: compact ? '1.5vw' : '2.3vw', fontWeight: 900, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+        {unit && <Typography sx={{ color: 'text.secondary', fontSize: compact ? '0.68vw' : '0.9vw', fontWeight: 700 }}>{unit}</Typography>}
       </Stack>
       {note && (
-        <Typography sx={{ color: noteTone ? ui.tones[noteTone] : 'text.secondary', fontSize: '0.82vw', fontWeight: 700, lineHeight: 1.35 }}>{note}</Typography>
+        <Typography sx={{ color: noteTone ? ui.tones[noteTone] : 'text.secondary', fontSize: compact ? '0.64vw' : '0.82vw', fontWeight: 700, lineHeight: 1.3 }}>{note}</Typography>
       )}
     </Box>
   );
@@ -258,7 +261,10 @@ export function Slide2({ data, ui, fit }) {
 }
 
 /* ---------------- Slide 3 & 4 ---------------- */
-export function HourlySlide({ data, ui, fit, kind }) {
+// `compactKpi` (opsional, default false — TIDAK mengubah perilaku lama di production-monitoring):
+// SITEMON-001 R5, dipakai HANYA oleh site-monitoring/DailyProductionCard supaya tinggi row KPI
+// berkurang signifikan dan chart combo bisa memenuhi sisa tinggi kartu.
+export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
   const isOre = kind === 'ore';
   const h = data.hourly[kind];
   const target = data.constants.target;
@@ -279,12 +285,12 @@ export function HourlySlide({ data, ui, fit, kind }) {
   const achTone = ach >= 100 ? 'success' : ach >= 70 ? 'warning' : 'error';
   const label = isOre ? 'ore' : 'OB';
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '0.7vw', flex: 1, minHeight: 0 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.7vw', flexShrink: 0 }}>
-        <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} />
-        <KpiCard label="Target s/d jam ini" value={fmtNum(h.targetToNow)} unit="MT" note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`} tone="error" ui={ui} />
-        <KpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} />
-        <KpiCard label="Jam tertinggi" value={h.peak ? fmtNum(h.peak.tonnage) : '-'} unit={h.peak ? `MT · ${h.peak.label}:00` : ''} tone="info" ui={ui} />
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactKpi ? '0.4vw' : '0.7vw', flex: 1, minHeight: 0 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: compactKpi ? '0.4vw' : '0.7vw', flexShrink: 0 }}>
+        <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} compact={compactKpi} />
+        <KpiCard label="Target s/d jam ini" value={fmtNum(h.targetToNow)} unit="MT" note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`} tone="error" ui={ui} compact={compactKpi} />
+        <KpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} compact={compactKpi} />
+        <KpiCard label="Jam tertinggi" value={h.peak ? fmtNum(h.peak.tonnage) : '-'} unit={h.peak ? `MT · ${h.peak.label}:00` : ''} tone="info" ui={ui} compact={compactKpi} />
       </Box>
       <Panel
         title={`${isOre ? 'Ore' : 'OB'} per Jam & Akumulasi Harian: Aktual vs Target`}
