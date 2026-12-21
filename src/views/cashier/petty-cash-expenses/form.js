@@ -14,7 +14,7 @@ import { usePublicBisnis } from "api/bisnis-unit";
 import { savePettyCash, usePettyCashAccess, usePettyCashDetail, usePettyCashOptions } from "api/petty-cash";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
-import { emptyLine, formFromDoc, money, parseAmount, payloadFromForm, today } from "./utils";
+import { SATUAN_OPTIONS, emptyLine, formFromDoc, lineSubtotal, money, payloadFromForm, today } from "./utils";
 
 const EMPTY = { bisnis_id: "", kas_id: "", cabang_id: "", division_code: "", trx_date: today(), penerima: "", uraian: "", lines: [emptyLine()] };
 
@@ -42,11 +42,12 @@ export default function PettyCashForm() {
   const set = (field) => (e) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
   const setDivisionValue = useCallback((name, value) => setValues((prev) => (prev[name] === value ? prev : { ...prev, [name]: value })), []);
   const setLine = (i, patch) => setValues((prev) => ({ ...prev, lines: prev.lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)) }));
-  const total = useMemo(() => values.lines.reduce((s, l) => s + parseAmount(l.amount), 0), [values.lines]);
+  const total = useMemo(() => values.lines.reduce((s, l) => s + lineSubtotal(l), 0), [values.lines]);
+  const satuanOptions = options?.satuan || SATUAN_OPTIONS;
   const kas = (options?.kas || []).find((k) => String(k.id) === String(values.kas_id)) || null;
   const coaOptions = options?.coas || [];
   const fieldError = (field) => errors.find((e) => e.field === field && !e.line_no)?.message;
-  const lineError = (lineNo) => errors.filter((e) => e.line_no === lineNo).map((e) => e.message).join("; ");
+  const lineError = (lineNo, field) => errors.filter((e) => e.line_no === lineNo && (!field || e.field === field)).map((e) => e.message).join("; ");
 
   const submit = async () => {
     setSaving(true);
@@ -117,21 +118,36 @@ export default function PettyCashForm() {
         <Stack spacing={1.5}>
           {values.lines.map((line, i) => {
             const coa = coaOptions.find((c) => String(c.id) === String(line.coa_id)) || null;
-            const err = lineError(i + 1);
+            const err = (field) => lineError(i + 1, field);
             return (
-              <Grid container spacing={1.5} key={i} alignItems="flex-start">
-                <Grid item xs={12} md={5}>
+              <Grid container spacing={1.5} key={i} alignItems="flex-start" data-testid={`pcx-line-${i}`}>
+                <Grid item xs={12} md={3.5}>
                   <Autocomplete size="small" options={coaOptions} value={coa} getOptionLabel={(c) => `${c.alias || c.kode} — ${c.nama}`}
                     isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)} onChange={(_, c) => setLine(i, { coa_id: c ? String(c.id) : "" })}
-                    renderInput={(p) => <TextField {...p} label="Akun beban *" error={Boolean(err)} helperText={err || undefined} />} disabled={!values.bisnis_id} />
+                    renderInput={(p) => <TextField {...p} label="Akun beban *" error={Boolean(err("coa_id"))} helperText={err("coa_id") || undefined} />} disabled={!values.bisnis_id} />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} md={2.5}>
                   <TextField fullWidth size="small" label="Keterangan" value={line.uraian} onChange={(e) => setLine(i, { uraian: e.target.value })} inputProps={{ maxLength: 255 }} />
                 </Grid>
-                <Grid item xs={10} md={2.5}>
-                  <TextField fullWidth size="small" label="Nominal *" value={line.amount} onChange={(e) => setLine(i, { amount: e.target.value })} inputProps={{ inputMode: "decimal", "data-testid": `pcx-amount-${i}` }} />
+                <Grid item xs={4} md={1}>
+                  <TextField fullWidth size="small" label="Qty *" value={line.qty} onChange={(e) => setLine(i, { qty: e.target.value })}
+                    error={Boolean(err("qty"))} helperText={err("qty") ? "Qty > 0" : undefined} inputProps={{ inputMode: "decimal", "data-testid": `pcx-qty-${i}` }} />
                 </Grid>
-                <Grid item xs={2} md={0.5}>
+                <Grid item xs={8} md={1.5}>
+                  <Autocomplete size="small" freeSolo options={satuanOptions} value={line.satuan || ""}
+                    onChange={(_, v) => setLine(i, { satuan: String(v || "").toUpperCase() })}
+                    onInputChange={(_, v, reason) => reason === "input" && setLine(i, { satuan: String(v || "").toUpperCase().slice(0, 20) })}
+                    renderInput={(p) => <TextField {...p} label="Satuan *" error={Boolean(err("satuan"))} helperText={err("satuan") ? "Wajib" : undefined} />} />
+                </Grid>
+                <Grid item xs={6} md={1.75}>
+                  <TextField fullWidth size="small" label="Harga *" value={line.harga} onChange={(e) => setLine(i, { harga: e.target.value })}
+                    error={Boolean(err("harga"))} helperText={err("harga") ? "Harga > 0" : undefined} inputProps={{ inputMode: "decimal", "data-testid": `pcx-harga-${i}` }} />
+                </Grid>
+                <Grid item xs={5} md={1.25}>
+                  <TextField fullWidth size="small" label="Subtotal" value={money(lineSubtotal(line))} InputProps={{ readOnly: true }}
+                    inputProps={{ style: { textAlign: "right" }, "data-testid": `pcx-subtotal-${i}` }} sx={{ "& .MuiInputBase-root": { bgcolor: "action.hover" } }} />
+                </Grid>
+                <Grid item xs={1} md={0.5}>
                   <Tooltip title="Hapus baris">
                     <span>
                       <IconButton color="error" disabled={values.lines.length === 1} onClick={() => setValues((prev) => ({ ...prev, lines: prev.lines.filter((_, idx) => idx !== i) }))}><Trash size={18} /></IconButton>

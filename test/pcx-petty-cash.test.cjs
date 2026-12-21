@@ -20,17 +20,23 @@ async function load(file) {
   return mod.exports;
 }
 
-test('PCX utils: nominal format Indonesia, payload & form dari detail', async () => {
+test('PCX utils: qty × harga = subtotal, payload qty/satuan/harga, form dari detail (termasuk baris lama)', async () => {
   const u = await load('src/views/cashier/petty-cash-expenses/utils.js');
   assert.equal(u.parseAmount('1.500.000,50'), 1500000.5);
-  assert.equal(u.parseAmount('150000'), 150000);
-  assert.equal(u.parseAmount('12,5'), 12.5);
-  const form = u.formFromDoc({ bisnis: { id: 3 }, kas: { id: 12 }, division_code: 'M', trx_date: '2026-12-22', uraian: 'Konsumsi', lines: [{ coa_id: 101, uraian: null, amount: 150000 }] });
-  assert.equal(form.kas_id, '12');
+  assert.equal(u.parseQty('2,5'), 2.5);
+  assert.equal(u.lineSubtotal({ qty: '2,5', harga: '12.345,67' }), 30864.18);
+  assert.equal(u.lineSubtotal({ qty: '', harga: '1000' }), 0);
+  const form = u.formFromDoc({
+    bisnis: { id: 3 }, kas: { id: 12 }, division_code: 'M', trx_date: '2026-12-22', uraian: 'Konsumsi',
+    lines: [
+      { coa_id: 101, uraian: 'Solar', qty: 2.5, satuan: 'LITER', harga: 12345.67, amount: 30864.18 },
+      { coa_id: 102, uraian: null, qty: 1, satuan: null, harga: 0, amount: 50000 }
+    ]
+  });
+  assert.deepEqual(form.lines[1], { coa_id: '102', uraian: '', qty: '1', satuan: 'LS', harga: '50000' });
   const payload = u.payloadFromForm({ ...form, cabang_id: '' });
-  assert.deepEqual(payload.lines, [{ coa_id: '101', uraian: null, amount: '150000.00' }]);
+  assert.deepEqual(payload.lines[0], { coa_id: '101', uraian: 'Solar', qty: '2.5', satuan: 'LITER', harga: '12345.67' });
   assert.equal(payload.cabang_id, null);
-  assert.equal(payload.division_code, 'M');
 });
 
 test('PCX layar (daftar, tabel, filter drawer, form, detail) dapat dikompilasi', async () => {

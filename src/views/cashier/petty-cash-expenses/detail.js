@@ -96,12 +96,20 @@ export default function PettyCashDetail() {
           </Grid>
 
           <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& td, & th": { p: 1, borderBottom: "1px solid", borderColor: "divider" }, "& th": { textAlign: "left", bgcolor: "action.hover" } }}>
-            <thead><tr><th>#</th><th>Akun beban</th><th>Keterangan</th><th style={{ textAlign: "right" }}>Nominal</th></tr></thead>
+            <thead><tr><th>#</th><th>Akun beban</th><th>Keterangan</th><th style={{ textAlign: "right" }}>Qty</th><th>Satuan</th><th style={{ textAlign: "right" }}>Harga</th><th style={{ textAlign: "right" }}>Subtotal</th></tr></thead>
             <tbody>
               {doc.lines.map((l) => (
-                <tr key={l.line_no}><td>{l.line_no}</td><td>{l.coa_alias || l.coa_kode} — {l.coa_name}</td><td>{l.uraian || "—"}</td><td style={{ textAlign: "right" }}>{money(l.amount)}</td></tr>
+                <tr key={l.line_no}>
+                  <td>{l.line_no}</td>
+                  <td>{l.coa_alias || l.coa_kode} — {l.coa_name}</td>
+                  <td>{l.uraian || "—"}</td>
+                  <td style={{ textAlign: "right" }}>{new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(Number(l.qty) || 0)}</td>
+                  <td>{l.satuan || "—"}</td>
+                  <td style={{ textAlign: "right" }}>{money(Number(l.harga) > 0 ? l.harga : l.amount)}</td>
+                  <td style={{ textAlign: "right" }}>{money(l.amount)}</td>
+                </tr>
               ))}
-              <tr><td colSpan={3} style={{ textAlign: "right", fontWeight: 700 }}>Total</td><td style={{ textAlign: "right", fontWeight: 700 }} data-testid="pcx-detail-total">Rp {money(doc.total)}</td></tr>
+              <tr><td colSpan={6} style={{ textAlign: "right", fontWeight: 700 }}>Total</td><td style={{ textAlign: "right", fontWeight: 700 }} data-testid="pcx-detail-total">Rp {money(doc.total)}</td></tr>
             </tbody>
           </Box>
 

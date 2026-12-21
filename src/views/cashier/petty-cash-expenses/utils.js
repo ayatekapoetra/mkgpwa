@@ -29,7 +29,20 @@ export const OUTBOX_LABELS = {
   DEAD: "Gagal permanen — hubungi akunting"
 };
 
-export const emptyLine = () => ({ coa_id: "", uraian: "", amount: "" });
+export const emptyLine = () => ({ coa_id: "", uraian: "", qty: "1", satuan: "PCS", harga: "" });
+
+export const SATUAN_OPTIONS = ["PCS", "UNIT", "LS", "PAKET", "BOX", "RIM", "LITER", "KG", "METER", "JAM", "HARI", "BULAN", "TRIP", "ORANG"];
+
+/** Qty dari input: desimal titik atau koma (maks 3 desimal), tanpa pemisah ribuan. */
+export function parseQty(v) {
+  const n = Number(String(v ?? "").trim().replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Subtotal baris = qty × harga, dibulatkan ke sen (sama dengan server). */
+export function lineSubtotal(line) {
+  return Math.round(parseQty(line.qty) * parseAmount(line.harga) * 100) / 100;
+}
 
 /** Angka dari input (boleh format Indonesia "1.500.000,50"). */
 export function parseAmount(v) {
@@ -49,7 +62,13 @@ export function formFromDoc(doc) {
     trx_date: doc.trx_date || today(),
     penerima: doc.penerima || "",
     uraian: doc.uraian || "",
-    lines: (doc.lines || []).map((l) => ({ coa_id: String(l.coa_id), uraian: l.uraian || "", amount: String(l.amount) }))
+    lines: (doc.lines || []).map((l) => ({
+      coa_id: String(l.coa_id),
+      uraian: l.uraian || "",
+      qty: String(Number(l.qty) || 1),
+      satuan: l.satuan || "LS",
+      harga: String(Number(l.harga) > 0 ? l.harga : l.amount)
+    }))
   };
 }
 
@@ -63,6 +82,12 @@ export function payloadFromForm(v) {
     trx_date: v.trx_date,
     penerima: n(v.penerima),
     uraian: v.uraian,
-    lines: v.lines.map((l) => ({ coa_id: n(l.coa_id), uraian: n(l.uraian), amount: parseAmount(l.amount).toFixed(2) }))
+    lines: v.lines.map((l) => ({
+      coa_id: n(l.coa_id),
+      uraian: n(l.uraian),
+      qty: String(Math.round(parseQty(l.qty) * 1000) / 1000),
+      satuan: n(String(l.satuan || "").trim().toUpperCase()),
+      harga: parseAmount(l.harga).toFixed(2)
+    }))
   };
 }
