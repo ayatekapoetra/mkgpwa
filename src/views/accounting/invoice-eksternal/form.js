@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Alert, Autocomplete, Box, Button, Checkbox, CircularProgress, Divider, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography
@@ -18,9 +18,10 @@ import {
 } from "api/invoice-eksternal";
 import { emptyLine, formFromInvoice, money, payloadFromForm, today } from "./utils";
 import { unitsForNewDocument } from "utils/business-unit-policy";
+import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
 
 const EMPTY = {
-  jenis: "SEWA_DT", bisnis_id: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
+  jenis: "SEWA_DT", bisnis_id: "", division_code: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
   tgl_invoice: today(), tgl_terima: today(), periode_awal: "", periode_akhir: "", top_hari: "", due_date: "", ap_coa_id: "", uraian: "",
   is_ppn: "N", ppn_rate: "11.00", no_faktur_pajak: "", tgl_faktur_pajak: "", ppn_rp_override: "", ppn_override_reason: "",
   pph_type: "NONE", pph_rate: "", pph_none_reason: "", lines: [emptyLine()],
@@ -97,6 +98,8 @@ export default function InvoiceEksternalForm() {
     });
   }, [options, jenis]);
 
+  const setDivisionValue = useCallback((name, value) => setValues((prev) => (prev[name] === value ? prev : { ...prev, [name]: value })), []);
+
   const pickPartner = (m) => {
     setValues((prev) => {
       const rek = (m?.rekening || []).find((r) => r.is_default === "Y") || (m?.rekening || [])[0];
@@ -159,13 +162,23 @@ export default function InvoiceEksternalForm() {
               {(options?.jenis || []).map((j) => <MenuItem key={j.value} value={j.value}>{j.label}</MenuItem>)}
             </TextField>
           </Grid>
-          <Grid item xs={12} md={5}>
+          <Grid item xs={12} md={4}>
             <TextField select fullWidth size="small" label="PT *" value={values.bisnis_id} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
-              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, cabang_id: "", ap_coa_id: "", lines: prev.lines.map((l) => ({ ...l, coa_id: "", equipment_id: "" })) }))}>
+              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, division_code: "", cabang_id: "", ap_coa_id: "", lines: prev.lines.map((l) => ({ ...l, coa_id: "", equipment_id: "" })) }))}>
               {(id ? options?.bisnis || [] : unitsForNewDocument(options?.bisnis, values.bisnis_id)).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.kode} — {b.nama}</MenuItem>)}
             </TextField>
           </Grid>
-          <Grid item xs={12} md={4}>
+          <Grid item xs={12} md={2}>
+            {/* PRD-KEU-ENT-001: Divisi setelah PT — MKG otomatis Rental; MTK wajib (beban sewa masuk divisi ini). */}
+            <PdDivisionField
+              bisnisId={values.bisnis_id}
+              value={values.division_code}
+              error={fieldError("division_code")}
+              touched={Boolean(values.bisnis_id)}
+              setFieldValue={setDivisionValue}
+            />
+          </Grid>
+          <Grid item xs={12} md={3}>
             <TextField select fullWidth size="small" label="Cabang" value={values.cabang_id} onChange={set("cabang_id")} disabled={!values.bisnis_id}>
               <MenuItem value="">—</MenuItem>
               {(options?.cabang || []).map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.nama}</MenuItem>)}

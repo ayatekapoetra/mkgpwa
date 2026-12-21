@@ -90,3 +90,11 @@ test('Pengajuan Dana: MKG divisi otomatis Rental; MTK wajib pilih R/M/D/U; unit 
   assert.equal(d.pdDivisionLabel('U'), 'Umum (biaya bersama)');
   assert.equal(d.pdDivisionLabel(null), '-');
 });
+
+test('Invoice Eksternal: division_code ikut payload & terbaca dari detail (Tahap 2)', async () => {
+  const u = await load('src/views/accounting/invoice-eksternal/utils.js');
+  const form = u.formFromInvoice({ jenis: 'SEWA_DT', bisnis: { id: 3 }, division_code: 'M', lines: [] });
+  assert.equal(form.division_code, 'M');
+  assert.equal(u.payloadFromForm({ ...form, lines: [] }).division_code, 'M');
+  assert.equal(u.payloadFromForm({ ...form, division_code: '', lines: [] }).division_code, null);
+});
