@@ -32,6 +32,7 @@ import {
 
 // API
 import { useGetTimesheetAll } from 'api/timesheet-analytics';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 // Register charts
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend);
@@ -454,6 +455,7 @@ export default function TimesheetAnalyticsScreen() {
               Reset
             </Button>
           </Stack>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
 

@@ -39,6 +39,7 @@ import {
 
 import { SUMMARY_LABELS, buildPersonTooltip, countStatuses, getSubLine, groupOdmonBoard, personName } from './groupOdmonBoard';
 import SlideBoard from './components/SlideBoard';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -624,6 +625,8 @@ export default function OperatorDriverMonitoringScreen() {
                 </Paper>
               </>
             )}
+
+            <ViewModeSwitcher />
 
             <Box
               component="button"

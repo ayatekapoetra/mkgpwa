@@ -43,6 +43,7 @@ import {
   useAttendanceStatusMix,
   useAttendanceTotalMarkedCabang
 } from 'api/attendance-analytics';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, ArcElement);
 
@@ -322,6 +323,7 @@ export default function AttendanceAnalyticsScreen() {
           >
             Reset
           </Button>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
 
