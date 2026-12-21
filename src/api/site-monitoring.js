@@ -19,6 +19,10 @@ export const endpoints = {
   fuelSummary: '/public/signage/site-monitoring/fuel-summary',
   fleetStatus: '/public/signage/site-monitoring/fleet-status',
   fleetStatusSummary: '/public/signage/site-monitoring/fleet-status-summary',
+  // SITEMON-001 FIX (DEFECT-2): wrapper publik tanpa auth utk DailyProductionCard. Reuse
+  // ProductionMonitoringService.summary() (BE kartu t_d0a25931, commit 58da5044), response
+  // SAMA PERSIS struktur dgn /production-monitoring/summary (prodmonTransform.js reuse).
+  productionSummary: '/public/signage/site-monitoring/production-summary',
   penyewa: '/public/penyewa/list',
   shifts: '/public/shift/list',
   cabang: '/public/cabang/list'
@@ -397,4 +401,26 @@ export const useGetSiteMonitoringFleetStatusSummary = (params, refreshInterval =
       mutate
     };
   }, [data, isLoading, error, isValidating, mutate]);
+};
+
+// SITEMON-001 FIX (DEFECT-2): Daily Production — endpoint publik tanpa auth, reuse logic
+// yang sama dgn /production-monitoring/summary (ProductionMonitoringService.summary(), BE
+// commit 58da5044). Response SAMA PERSIS strukturnya -> prodmonTransform.normalizeSummary()
+// bisa dipakai apa adanya tanpa perubahan (raw.rows ?? raw sudah fleksibel).
+export const useGetSiteMonitoringProductionSummary = (params, enabled = true, refreshInterval = 60000) => {
+  const query = new URLSearchParams(
+    Object.entries({ date_ops: params?.date_ops, area: params?.area, penyewa_id: params?.penyewa_id }).filter(
+      ([, value]) => value !== undefined && value !== null && value !== ''
+    )
+  ).toString();
+  const baseUrl = query ? `${endpoints.productionSummary}?${query}` : endpoints.productionSummary;
+  const url = enabled ? baseUrl : null;
+  const { data, isLoading, error, isValidating, mutate } = useSWR(url ? [url, { skipAuthRedirect: true }] : null, fetcher, {
+    refreshInterval,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: true,
+    keepPreviousData: true
+  });
+
+  return useMemo(() => ({ raw: data, loading: isLoading, error, validating: isValidating, mutate }), [data, isLoading, error, isValidating, mutate]);
 };
