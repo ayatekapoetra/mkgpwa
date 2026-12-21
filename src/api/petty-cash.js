@@ -8,6 +8,7 @@ export const endpoints = {
   key: '/petty-cash-expenses',
   access: '/petty-cash-expenses/access',
   options: '/petty-cash-expenses/options',
+  summary: '/petty-cash-expenses/summary',
   detail: (id) => `/petty-cash-expenses/${id}`,
   action: (id, action) => `/petty-cash-expenses/${id}/${action}`,
   attachments: (id) => `/petty-cash-expenses/${id}/attachments`,
@@ -66,6 +67,11 @@ export function usePettyCashList(params = {}, enabled = true) {
     () => ({ rows: data?.rows || [], meta: data?.meta || { page: 1, limit: 25, total: 0, total_pages: 1 }, loading: isLoading, error, refresh: mutate }),
     [data, error, isLoading, mutate]
   );
+}
+
+export function usePettyCashSummary(params = {}, enabled = true) {
+  const { data, error, isLoading, mutate } = useSWR(enabled ? endpoints.summary + buildQuery(params) : null, fetcher, swrOptions);
+  return useMemo(() => ({ summary: data?.rows || null, loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
 }
 
 export function usePettyCashDetail(id) {

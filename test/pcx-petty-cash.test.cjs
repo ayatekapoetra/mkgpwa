@@ -33,8 +33,8 @@ test('PCX utils: nominal format Indonesia, payload & form dari detail', async ()
   assert.equal(payload.division_code, 'M');
 });
 
-test('PCX layar (daftar, form, detail) dapat dikompilasi', async () => {
-  for (const f of ['index.js', 'form.js', 'detail.js']) {
+test('PCX layar (daftar, tabel, filter drawer, form, detail) dapat dikompilasi', async () => {
+  for (const f of ['index.js', 'list.js', 'filter.js', 'form.js', 'detail.js']) {
     const { code } = await compile(`src/views/cashier/petty-cash-expenses/${f}`, true);
     assert.ok(code.length > 100, f);
   }
