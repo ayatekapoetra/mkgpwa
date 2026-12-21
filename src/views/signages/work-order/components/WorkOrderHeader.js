@@ -24,6 +24,7 @@ import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import SpeedIcon from "@mui/icons-material/Speed";
 import PlaceIcon from "@mui/icons-material/Place";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
+import ViewModeSwitcher from "components/ViewModeSwitcher";
 
 // ==============================|| WORK ORDER HEADER ||============================== //
 
@@ -279,6 +280,7 @@ const WorkOrderHeader = ({
               }}
             />
           </RadioGroup>
+          <ViewModeSwitcher />
         </Stack>
       </Box>
 
