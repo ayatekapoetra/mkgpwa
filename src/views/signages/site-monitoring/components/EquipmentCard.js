@@ -11,22 +11,36 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 
+// DEFECT-4 FIX: field names SAMA PERSIS dgn response nyata endpoint signage site-monitoring
+// (dicek via curl 21-Dec-2026). HE/DT status -> rows.summary.{operasi,breakdown,standby}
+// (TIDAK ADA beroperasi/nostatus). Standby HE/DT detail -> rows.summary.{no_operator_driver,
+// no_job,fuel,hujan,jalan_licin,public,arahan,commissioning} (TIDAK ADA dikirim/disewakan).
 const COLORS = {
   beroperasi: '#27e879',
   standby: '#ffc928',
   breakdown: '#ff4664',
-  nostatus: '#7f93a8',
-  dikirim: '#27e879',
-  disewakan: '#ffc928'
+  no_operator_driver: '#ff4664',
+  no_job: '#ffc928',
+  fuel: '#27e879',
+  hujan: '#4fc3f7',
+  jalan_licin: '#9c6ade',
+  public: '#64b5f6',
+  arahan: '#ff9e58',
+  commissioning: '#7f93a8'
 };
 
 const LABEL_MAP = {
   beroperasi: 'Beroperasi',
   standby: 'Standby',
   breakdown: 'Breakdown',
-  nostatus: 'Tanpa Status',
-  dikirim: 'Dikirim',
-  disewakan: 'Disewakan'
+  no_operator_driver: 'No Opr/Driver',
+  no_job: 'No Job',
+  fuel: 'Fuel',
+  hujan: 'Hujan',
+  jalan_licin: 'Jalan Licin',
+  public: 'Public',
+  arahan: 'Arahan',
+  commissioning: 'Commissioning'
 };
 
 function DonutSVG({ data, label, size = 60, centerText }) {
@@ -104,30 +118,43 @@ function LegendRow({ label, value, color }) {
 
 export default function EquipmentCard({ heStatus, dtStatus, standbyHeDetail, standbyDtDetail, loading, error, surfaceColor }) {
   const totals = useMemo(() => {
-    const he = Array.isArray(heStatus) ? heStatus[0] || {} : {};
-    const dt = Array.isArray(dtStatus) ? dtStatus[0] || {} : {};
-    const shd = Array.isArray(standbyHeDetail) ? standbyHeDetail[0] || {} : {};
-    const sdd = Array.isArray(standbyDtDetail) ? standbyDtDetail[0] || {} : {};
+    // DEFECT-4 FIX: heStatus/dtStatus/standbyHeDetail/standbyDtDetail adalah OBJECT
+    // (rows dari useGetSiteMonitoring*), BUKAN array -> baca langsung .summary (field
+    // nyata, cek via curl), jangan Array.isArray() yg selalu false utk object.
+    const he = heStatus?.summary || {};
+    const dt = dtStatus?.summary || {};
+    const shd = standbyHeDetail?.summary || {};
+    const sdd = standbyDtDetail?.summary || {};
 
     const heData = {
-      beroperasi: Number(he.beroperasi || 0),
+      beroperasi: Number(he.operasi || 0),
       standby: Number(he.standby || 0),
-      breakdown: Number(he.breakdown || 0),
-      nostatus: Number(he.nostatus || 0)
+      breakdown: Number(he.breakdown || 0)
     };
     const dtData = {
-      beroperasi: Number(dt.beroperasi || 0),
+      beroperasi: Number(dt.operasi || 0),
       standby: Number(dt.standby || 0),
-      breakdown: Number(dt.breakdown || 0),
-      nostatus: Number(dt.nostatus || 0)
+      breakdown: Number(dt.breakdown || 0)
     };
     const shdData = {
-      dikirim: Number(shd.dikirim || 0),
-      disewakan: Number(shd.disewakan || 0)
+      no_operator_driver: Number(shd.no_operator_driver || 0),
+      no_job: Number(shd.no_job || 0),
+      fuel: Number(shd.fuel || 0),
+      hujan: Number(shd.hujan || 0),
+      jalan_licin: Number(shd.jalan_licin || 0),
+      public: Number(shd.public || 0),
+      arahan: Number(shd.arahan || 0),
+      commissioning: Number(shd.commissioning || 0)
     };
     const sddData = {
-      dikirim: Number(sdd.dikirim || 0),
-      disewakan: Number(sdd.disewakan || 0)
+      no_operator_driver: Number(sdd.no_operator_driver || 0),
+      no_job: Number(sdd.no_job || 0),
+      fuel: Number(sdd.fuel || 0),
+      hujan: Number(sdd.hujan || 0),
+      jalan_licin: Number(sdd.jalan_licin || 0),
+      public: Number(sdd.public || 0),
+      arahan: Number(sdd.arahan || 0),
+      commissioning: Number(sdd.commissioning || 0)
     };
 
     const heTotal = Object.values(heData).reduce((a, b) => a + b, 0);

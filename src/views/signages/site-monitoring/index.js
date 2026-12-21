@@ -15,6 +15,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { useEffect, useMemo, useState } from 'react';
 import moment from 'moment';
 import 'moment/locale/id';
+import { localDate } from 'views/operational/mining/fleet-assignment/shared';
 
 import {
   useGetSiteMonitoringHeStatus,
@@ -68,7 +69,10 @@ export default function SiteMonitoringPanel() {
 
   // FILTER STATE
   const filterOptions = useGetSiteMonitoringFilterOptions();
-  const [filters, setFilters] = useState({ date_ops: '', area: '', penyewa_id: '', shift_id: '', lokasi_site_id: '', lokasi_pit_id: '' });
+  // DEFECT-3 FIX: default date_ops = localDate() (pola sama production-monitoring/index.js:122).
+  // Sebelumnya '' -> Boolean('') selalu false di DailyProductionCard -> fetch tidak pernah jalan
+  // di signage device tanpa interaksi user (macet "Memuat data..." selamanya).
+  const [filters, setFilters] = useState({ date_ops: localDate(), area: '', penyewa_id: '', shift_id: '', lokasi_site_id: '', lokasi_pit_id: '' });
 
   // Data hooks — semua menerima filter params (kecuali Solar di v1, tapi tetap dikirim untuk future-compat)
   const heStatus = useGetSiteMonitoringHeStatus(filters);
@@ -114,7 +118,7 @@ export default function SiteMonitoringPanel() {
             size="small"
             sx={{ width: 120, fontSize: 10 }}
           >
-            <MenuItem value="">Hari Ini</MenuItem>
+            <MenuItem value={localDate()}>Hari Ini</MenuItem>
             <MenuItem value={moment().subtract(1, 'day').format('YYYY-MM-DD')}>Kemarin</MenuItem>
             <MenuItem value={moment().subtract(7, 'day').format('YYYY-MM-DD')}>7 Hari Lalu</MenuItem>
           </Select>
