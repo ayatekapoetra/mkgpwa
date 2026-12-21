@@ -39,6 +39,32 @@ export default function SiteMonitoringPanel() {
   const dark = theme.palette.mode === 'dark';
   const surfaceColor = dark ? alpha('#000', 0.4) : alpha('#fff', 0.08);
   const tones = theme.palette;
+  // DailyProductionCard -> HourlySlide (reuse dari production-monitoring/components/Slides.js)
+  // butuh bundle ui.{tones,surface,muted,strong,onBar,dark} (ui.tones NESTED), BUKAN theme.palette
+  // flat seperti `tones` di atas. Bundle ini sama persis dgn useUi() production-monitoring/index.js
+  // supaya kontrak Slides.js konsisten (defect ui.tones.* serupa DEFECT-1, ditemukan saat audit fix).
+  const dailyUi = useMemo(
+    () => ({
+      dark,
+      tones: {
+        primary: theme.palette.primary.main,
+        info: theme.palette.info.main,
+        success: theme.palette.success.main,
+        warning: theme.palette.warning.main,
+        error: theme.palette.error.main,
+        divider: dark ? '#35516a' : theme.palette.divider
+      },
+      canvas: dark ? '#07111d' : theme.palette.background.default,
+      surface: dark ? '#0c1a29' : theme.palette.background.paper,
+      muted: dark ? '#91a4b7' : theme.palette.text.secondary,
+      strong: dark ? '#f5f9fc' : theme.palette.text.primary,
+      onBar: dark ? '#07111d' : '#ffffff',
+      border: dark ? '#21394f' : theme.palette.divider,
+      btnBorder: dark ? '#35516a' : '#9fb3c4',
+      dotOff: dark ? '#26405a' : '#c3d0db'
+    }),
+    [theme, dark]
+  );
 
   // FILTER STATE
   const filterOptions = useGetSiteMonitoringFilterOptions();
@@ -117,7 +143,7 @@ export default function SiteMonitoringPanel() {
       <Box sx={{ flex: '0 0 65%', minHeight: 0, mb: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
         {/* Daily Chart */}
         <Box sx={{ minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden' }}>
-          <DailyProductionCard filters={filters} ui={tones} surfaceColor={surfaceColor} />
+          <DailyProductionCard filters={filters} ui={dailyUi} surfaceColor={surfaceColor} />
         </Box>
 
         {/* Equipment + Solar (vertical stack) */}

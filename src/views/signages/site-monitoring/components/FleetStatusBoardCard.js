@@ -114,7 +114,7 @@ function SlideSection({ section }) {
 /**
  * @param {object} props
  * @param {Array<object>} props.rows baris matrix fleet mentah (dari useGetSiteMonitoringFleetStatus)
- * @param {object} props.ui { tones, surface, dark }
+ * @param {object} props.ui theme.palette langsung (bukan nested .tones) - kontrak ui={tones} dari index.js
  */
 export default function FleetStatusBoardCard({ rows, ui }) {
   const bodyRef = useRef(null);
@@ -186,7 +186,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0 }}>
-        <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.tones.success }}>
+        <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.success }}>
           📍 {slide.pitName}
           {slide.pageCount > 1 ? ` (${slide.page}/${slide.pageCount})` : ''}
         </Typography>
@@ -212,7 +212,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
               width: i === index ? '1.3vw' : '0.55vw',
               height: '0.55vw',
               borderRadius: 999,
-              bgcolor: i === index ? ui.tones.success : 'rgba(255,255,255,0.25)',
+              bgcolor: i === index ? ui.success : 'rgba(255,255,255,0.25)',
               transition: '0.2s ease'
             }}
           />
