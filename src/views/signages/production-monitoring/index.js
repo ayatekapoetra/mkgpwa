@@ -20,6 +20,7 @@ import { localDate } from 'views/operational/mining/fleet-assignment/shared';
 
 import { SLIDE_INTERVAL_SECONDS, SLIDE_TITLES, normalizeSummary } from './prodmonTransform';
 import { SLIDE_SUBTITLES, renderSlide } from './components/Slides';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -264,6 +265,7 @@ export default function ProductionMonitoringScreen() {
                 </Paper>
               </>
             )}
+            <ViewModeSwitcher />
             <Box
               component="button"
               type="button"

@@ -16,6 +16,7 @@ import { PresentionChart, TruckFast, Timer1, Calendar1, HierarchySquare3, Box1, 
 
 import FleetPerformanceChart from './FleetPerformanceChart';
 import { useGetProduksiPitCircleTimeMonitoring, useGetCabangAreaList } from 'api/produksi-pit-circle-time-monitoring';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -351,6 +352,7 @@ export default function ProduksiPitCircleTimeMonitoringScreen() {
             >
               Start
             </Button>
+            <ViewModeSwitcher />
           </Stack>
         </Stack>
       ) : null}

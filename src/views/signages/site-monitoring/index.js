@@ -32,6 +32,7 @@ import EquipmentCard from './components/EquipmentCard';
 import SolarCard from './components/SolarCard';
 import FleetStatusBoardCard from './components/FleetStatusBoardCard';
 import LiveAlertCard from './components/LiveAlertCard';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -140,6 +141,7 @@ export default function SiteMonitoringPanel() {
               </MenuItem>
             ))}
           </Select>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
 

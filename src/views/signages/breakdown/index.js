@@ -16,6 +16,7 @@ import { useGetBreakdownTrendMonthly, useGetRepairTimeDistribution } from 'api/b
 import { useBreakdownPanelFilterOptions, useBreakdownStatusSnapshot, useBreakdownTop10Metrics } from 'api/breakdown-panel';
 import { INITIAL_PRESENTATION, firstOfMonthWita, presentationReducer, todayWita } from './breakdownPanelTransform';
 import { DtReadinessSlide, MonthlyTrendSlide, RepairTimeSlide, RootCauseDailySlide, StatusByCategorySlide, Top10MetricsSlide } from './BreakdownSlides';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 // Urutan FINAL slide (PRD BRKDWN-REFRESH-001 v2 §3).
 const titles = [
@@ -133,6 +134,7 @@ export default function BreakdownScreen() {
             >
               {presentation.running ? 'Stop' : 'Start'}
             </Button>
+            <ViewModeSwitcher />
           </Stack>
         </Stack>
 
