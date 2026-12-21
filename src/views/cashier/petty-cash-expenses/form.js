@@ -14,7 +14,7 @@ import { usePublicBisnis } from "api/bisnis-unit";
 import { savePettyCash, usePettyCashAccess, usePettyCashDetail, usePettyCashOptions } from "api/petty-cash";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
-import { SATUAN_OPTIONS, emptyLine, formFromDoc, lineSubtotal, money, payloadFromForm, today } from "./utils";
+import { emptyLine, formFromDoc, lineSubtotal, money, payloadFromForm, today } from "./utils";
 
 const EMPTY = { bisnis_id: "", kas_id: "", cabang_id: "", division_code: "", trx_date: today(), penerima: "", uraian: "", lines: [emptyLine()] };
 
@@ -43,7 +43,8 @@ export default function PettyCashForm() {
   const setDivisionValue = useCallback((name, value) => setValues((prev) => (prev[name] === value ? prev : { ...prev, [name]: value })), []);
   const setLine = (i, patch) => setValues((prev) => ({ ...prev, lines: prev.lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)) }));
   const total = useMemo(() => values.lines.reduce((s, l) => s + lineSubtotal(l), 0), [values.lines]);
-  const satuanOptions = options?.satuan || SATUAN_OPTIONS;
+  // Pilihan satuan dari sys_options (group satuan) lewat be /petty-cash-expenses/options.
+  const satuanOptions = options?.satuan || [];
   const kas = (options?.kas || []).find((k) => String(k.id) === String(values.kas_id)) || null;
   const coaOptions = options?.coas || [];
   const fieldError = (field) => errors.find((e) => e.field === field && !e.line_no)?.message;
@@ -134,10 +135,11 @@ export default function PettyCashForm() {
                     error={Boolean(err("qty"))} helperText={err("qty") ? "Qty > 0" : undefined} inputProps={{ inputMode: "decimal", "data-testid": `pcx-qty-${i}` }} />
                 </Grid>
                 <Grid item xs={8} md={1.5}>
-                  <Autocomplete size="small" freeSolo options={satuanOptions} value={line.satuan || ""}
-                    onChange={(_, v) => setLine(i, { satuan: String(v || "").toUpperCase() })}
-                    onInputChange={(_, v, reason) => reason === "input" && setLine(i, { satuan: String(v || "").toUpperCase().slice(0, 20) })}
-                    renderInput={(p) => <TextField {...p} label="Satuan *" error={Boolean(err("satuan"))} helperText={err("satuan") ? "Wajib" : undefined} />} />
+                  <TextField select fullWidth size="small" label="Satuan *" value={satuanOptions.some((o) => o.nilai === line.satuan) ? line.satuan : ""}
+                    onChange={(e) => setLine(i, { satuan: e.target.value })} disabled={!satuanOptions.length}
+                    error={Boolean(err("satuan"))} helperText={err("satuan") ? "Pilih satuan" : undefined} inputProps={{ "data-testid": `pcx-satuan-${i}` }}>
+                    {satuanOptions.map((o) => <MenuItem key={o.nilai} value={o.nilai}>{o.teks}</MenuItem>)}
+                  </TextField>
                 </Grid>
                 <Grid item xs={6} md={1.75}>
                   <TextField fullWidth size="small" label="Harga *" value={line.harga} onChange={(e) => setLine(i, { harga: e.target.value })}

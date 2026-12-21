@@ -29,13 +29,13 @@ test('PCX utils: qty × harga = subtotal, payload qty/satuan/harga, form dari de
   const form = u.formFromDoc({
     bisnis: { id: 3 }, kas: { id: 12 }, division_code: 'M', trx_date: '2026-12-22', uraian: 'Konsumsi',
     lines: [
-      { coa_id: 101, uraian: 'Solar', qty: 2.5, satuan: 'LITER', harga: 12345.67, amount: 30864.18 },
+      { coa_id: 101, uraian: 'Solar', qty: 2.5, satuan: 'liter', harga: 12345.67, amount: 30864.18 },
       { coa_id: 102, uraian: null, qty: 1, satuan: null, harga: 0, amount: 50000 }
     ]
   });
-  assert.deepEqual(form.lines[1], { coa_id: '102', uraian: '', qty: '1', satuan: 'LS', harga: '50000' });
+  assert.deepEqual(form.lines[1], { coa_id: '102', uraian: '', qty: '1', satuan: 'unit', harga: '50000' });
   const payload = u.payloadFromForm({ ...form, cabang_id: '' });
-  assert.deepEqual(payload.lines[0], { coa_id: '101', uraian: 'Solar', qty: '2.5', satuan: 'LITER', harga: '12345.67' });
+  assert.deepEqual(payload.lines[0], { coa_id: '101', uraian: 'Solar', qty: '2.5', satuan: 'liter', harga: '12345.67' });
   assert.equal(payload.cabang_id, null);
 });
 

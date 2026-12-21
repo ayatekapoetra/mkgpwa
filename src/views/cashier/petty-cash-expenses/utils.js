@@ -29,9 +29,10 @@ export const OUTBOX_LABELS = {
   DEAD: "Gagal permanen — hubungi akunting"
 };
 
-export const emptyLine = () => ({ coa_id: "", uraian: "", qty: "1", satuan: "PCS", harga: "" });
+/** Satuan = sys_options group 'satuan' (disimpan `nilai`, mis. "pcs"; ditampilkan `teks`). */
+export const DEFAULT_SATUAN = "unit";
 
-export const SATUAN_OPTIONS = ["PCS", "UNIT", "LS", "PAKET", "BOX", "RIM", "LITER", "KG", "METER", "JAM", "HARI", "BULAN", "TRIP", "ORANG"];
+export const emptyLine = () => ({ coa_id: "", uraian: "", qty: "1", satuan: "pcs", harga: "" });
 
 /** Qty dari input: desimal titik atau koma (maks 3 desimal), tanpa pemisah ribuan. */
 export function parseQty(v) {
@@ -66,7 +67,7 @@ export function formFromDoc(doc) {
       coa_id: String(l.coa_id),
       uraian: l.uraian || "",
       qty: String(Number(l.qty) || 1),
-      satuan: l.satuan || "LS",
+      satuan: String(l.satuan || DEFAULT_SATUAN).toLowerCase(),
       harga: String(Number(l.harga) > 0 ? l.harga : l.amount)
     }))
   };
@@ -86,7 +87,7 @@ export function payloadFromForm(v) {
       coa_id: n(l.coa_id),
       uraian: n(l.uraian),
       qty: String(Math.round(parseQty(l.qty) * 1000) / 1000),
-      satuan: n(String(l.satuan || "").trim().toUpperCase()),
+      satuan: n(String(l.satuan || "").trim().toLowerCase()),
       harga: parseAmount(l.harga).toFixed(2)
     }))
   };

@@ -104,7 +104,7 @@ export default function PettyCashDetail() {
                   <td>{l.coa_alias || l.coa_kode} — {l.coa_name}</td>
                   <td>{l.uraian || "—"}</td>
                   <td style={{ textAlign: "right" }}>{new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(Number(l.qty) || 0)}</td>
-                  <td>{l.satuan || "—"}</td>
+                  <td>{l.satuan_label || l.satuan || "—"}</td>
                   <td style={{ textAlign: "right" }}>{money(Number(l.harga) > 0 ? l.harga : l.amount)}</td>
                   <td style={{ textAlign: "right" }}>{money(l.amount)}</td>
                 </tr>
