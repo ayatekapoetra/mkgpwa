@@ -11,8 +11,8 @@
 
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useEffect, useMemo, useState } from 'react';
@@ -104,46 +104,92 @@ export default function SiteMonitoringPanel() {
 
   return (
     <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: dark ? '#000' : '#f5f5f5', p: 1 }}>
-      {/* HEADER */}
-      <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center" sx={{ flexShrink: 0, pb: 1, minHeight: 0 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 18, fontWeight: 900, letterSpacing: 1.2, whiteSpace: 'nowrap' }}>
-            🏗️ SITE MONITORING
-          </Typography>
-          <Typography color="text.secondary" sx={{ fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
-            {dateLabel}
-          </Typography>
+      {/* HEADER — konsep disamakan dengan Mining Dashboard (lihat views/signages/mining-dashboard/index.js:53-86):
+          badge bulat + eyebrow label + title/subtitle di kiri, filter row TextField select di kanan.
+          Filter pakai <TextField select label="..."> (bukan <Select> polos) supaya floating label selalu
+          tampil — ini sekaligus FIX bug dropdown Area/Shift tampil kosong (zero-width space) saat value=''. */}
+      <Stack
+        component="header"
+        direction={{ xs: 'column', lg: 'row' }}
+        spacing={1}
+        justifyContent="space-between"
+        alignItems={{ lg: 'center' }}
+        sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', pb: 1, mb: 1 }}
+      >
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box
+            role="img"
+            aria-label="Logo Site Monitoring"
+            sx={{
+              width: 38,
+              height: 38,
+              border: '2px solid',
+              borderColor: 'info.main',
+              borderRadius: 2,
+              display: 'grid',
+              placeItems: 'center',
+              color: 'info.main',
+              fontSize: 13,
+              fontWeight: 900,
+              boxShadow: `0 0 18px ${alpha(theme.palette.info.main, 0.25)}`
+            }}
+          >
+            SM
+          </Box>
+          <Box>
+            <Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography>
+            <Typography component="h1" sx={{ fontSize: 'clamp(16px, 2.2vh, 24px)', fontWeight: 900 }}>SITE MONITORING</Typography>
+            <Typography color="text.secondary" sx={{ fontSize: 12 }}>Hari Ini: {dateLabel} · WITA</Typography>
+          </Box>
         </Stack>
 
-        <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-          <Select
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <TextField
+            select
+            size="small"
+            label="Periode"
             value={filters.date_ops || ''}
             onChange={(e) => setFilters((p) => ({ ...p, date_ops: e.target.value }))}
-            size="small"
-            sx={{ width: 120, fontSize: 10 }}
+            sx={{ minWidth: 130 }}
           >
             <MenuItem value={localDate()}>Hari Ini</MenuItem>
             <MenuItem value={moment().subtract(1, 'day').format('YYYY-MM-DD')}>Kemarin</MenuItem>
             <MenuItem value={moment().subtract(7, 'day').format('YYYY-MM-DD')}>7 Hari Lalu</MenuItem>
-          </Select>
+          </TextField>
 
-          <Select value={filters.area || ''} onChange={(e) => setFilters((p) => ({ ...p, area: e.target.value }))} size="small" sx={{ width: 110, fontSize: 10 }}>
+          <TextField
+            select
+            size="small"
+            label="Area"
+            value={filters.area || ''}
+            onChange={(e) => setFilters((p) => ({ ...p, area: e.target.value }))}
+            SelectProps={{ displayEmpty: true }}
+            sx={{ minWidth: 140 }}
+          >
             <MenuItem value="">Semua Area</MenuItem>
             {filterOptions.areas.map((a) => (
               <MenuItem key={a} value={a}>
                 {a}
               </MenuItem>
             ))}
-          </Select>
+          </TextField>
 
-          <Select value={filters.shift_id || ''} onChange={(e) => setFilters((p) => ({ ...p, shift_id: e.target.value }))} size="small" sx={{ width: 90, fontSize: 10 }}>
+          <TextField
+            select
+            size="small"
+            label="Shift"
+            value={filters.shift_id || ''}
+            onChange={(e) => setFilters((p) => ({ ...p, shift_id: e.target.value }))}
+            SelectProps={{ displayEmpty: true }}
+            sx={{ minWidth: 120 }}
+          >
             <MenuItem value="">Semua Shift</MenuItem>
             {filterOptions.shifts.map((s) => (
               <MenuItem key={s.id} value={s.id}>
                 {s.shift_name}
               </MenuItem>
             ))}
-          </Select>
+          </TextField>
           <ViewModeSwitcher />
         </Stack>
       </Stack>
