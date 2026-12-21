@@ -4,7 +4,10 @@
 // Konten: Daily hourly chart (auto-rotate ore/ob), Equipment & Spare Part (4 donuts),
 // Solar Keluar & Stock (2 KPI), Fleet Status Board (pit pagination auto-rotate),
 // Live Alert marquee (auto-generated dari fleet data).
-// Layout: top band 65/35 (Daily + Equipment/Solar), bottom 20/80 (Fleet + Alert).
+// Layout (SITEMON-001 FIX R3 — proporsi dikoreksi sesuai docs/prd/site-monitoring-mockup.html final):
+// Row 1 (flex 1 1 60% tinggi grid): Daily chart 58% lebar | Equipment+Solar side-col 42% lebar
+//   (side-col: Equipment flex:1 isi sisa tinggi, Solar height:150px tetap).
+// Row 2 (flex 1 1 40% tinggi grid): Fleet Status Board 70% lebar | Live Alert 30% lebar.
 
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
@@ -145,14 +148,14 @@ export default function SiteMonitoringPanel() {
         </Stack>
       </Stack>
 
-      {/* TOP BAND: Daily (65%) + Equipment/Solar (35%) */}
-      <Box sx={{ flex: '0 0 65%', minHeight: 0, mb: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+      {/* ROW 1 (flex 1 1 60% tinggi grid, sesuai mockup): Daily (58%) + Equipment/Solar side-col (42%) */}
+      <Box sx={{ flex: '1 1 60%', minHeight: 0, mb: 1, display: 'grid', gridTemplateColumns: '58% 1fr', gap: 1 }}>
         {/* Daily Chart */}
         <Box sx={{ minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden' }}>
           <DailyProductionCard filters={filters} ui={dailyUi} surfaceColor={surfaceColor} />
         </Box>
 
-        {/* Equipment + Solar (vertical stack) */}
+        {/* Equipment + Solar (vertical stack, side-col mockup: equip flex:1, solar height:150px tetap) */}
         <Stack spacing={1} sx={{ minHeight: 0 }}>
           {/* Equipment */}
           <Box sx={{ flex: 1, minHeight: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden' }}>
@@ -167,15 +170,15 @@ export default function SiteMonitoringPanel() {
             />
           </Box>
 
-          {/* Solar */}
-          <Box sx={{ flex: '0 0 auto', height: 80, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, p: 1 }}>
+          {/* Solar — height 150px tetap sesuai mockup (.solar-card{height:150px}) */}
+          <Box sx={{ flex: '0 0 auto', height: 150, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, p: 1 }}>
             <SolarCard fuelSummary={fuelSummary.fuelSummary} loading={fuelSummary.loading} error={fuelSummary.error} surfaceColor={surfaceColor} tones={tones} />
           </Box>
         </Stack>
       </Box>
 
-      {/* BOTTOM BAND: Fleet Status Board (20%) + Live Alert (80%) */}
-      <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 240px) 1fr', gap: 1 }}>
+      {/* ROW 2 (flex 1 1 40% tinggi grid, sesuai mockup): Fleet Status Board (70%) + Live Alert (30%) */}
+      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '70% 1fr', gap: 1 }}>
         {/* Fleet Status Board */}
         <Box sx={{ minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0 }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
