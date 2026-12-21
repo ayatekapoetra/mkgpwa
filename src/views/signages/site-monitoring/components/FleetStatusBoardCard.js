@@ -1,0 +1,236 @@
+'use client';
+
+// SITEMON-001 (3.5/3.6): Fleet Status Board untuk site-monitoring.
+// REUSE PENUH fungsi murni dari fleet-monitoring (unitCardStyle.js, groupFleetBoard.js,
+// slides.js, breakdownInfo.js) — TIDAK ada logic baru di sini, hanya render JSX yang
+// disesuaikan untuk ukuran kartu site-monitoring (bukan panel penuh layar) + tambahan
+// label lokasi mini per unit (AC-08) yang tidak ada di SlideUnitBox fleet-monitoring asli.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+
+import { getUnitFullCode, getUnitLabel, groupFleetBoard, STATUS_LABELS } from '../../fleet-monitoring/groupFleetBoard';
+import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../../fleet-monitoring/unitCardStyle';
+import { buildBreakdownTooltip, getBreakdownInfo } from '../../fleet-monitoring/breakdownInfo';
+import { SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex, summarizePit } from '../../fleet-monitoring/slides';
+
+const COLORS = {
+  beroperasi: { main: '#27e879', rgb: '39,232,121' },
+  standby: { main: '#ffc928', rgb: '255,201,40' },
+  breakdown: { main: '#ff4664', rgb: '255,70,100' },
+  nostatus: { main: '#7f93a8', rgb: '127,147,168' }
+};
+
+// Kartu site-monitoring lebih sempit dari board fleet-monitoring penuh layar -> cols lebih kecil.
+const SITE_SLIDE_COLUMNS = 5;
+const BOX_H_VW = 3.6;
+const GAP_VW = 0.4;
+const ROW_VW = BOX_H_VW + GAP_VW;
+const CODE_FONT_VW = 1.15;
+
+function SiteUnitBox({ item }) {
+  const theme = useTheme();
+  const darkMode = theme.palette.mode === 'dark';
+  const status = String(item.status || '').toLowerCase();
+  const visual = getUnitCardVisual(status, darkMode);
+  const label = getUnitLabel(item) || '-';
+  const sub = String(item.kegiatan_name || '').trim() || (STATUS_LABELS[status] || '').toUpperCase();
+  const location = String(item.lokasi_pit_nama || '').trim();
+  const bd = getBreakdownInfo(item);
+  const tip = bd
+    ? buildBreakdownTooltip(item, bd, { unitCode: getUnitFullCode(item), location: item.lokasi_pit_nama || '' })
+    : [getUnitFullCode(item), item.equipment_model || item.equipment_nama || null, item.kegiatan_name || 'Belum ada kegiatan', location || null]
+        .filter(Boolean)
+        .join(' · ');
+
+  return (
+    <Tooltip title={tip} arrow>
+      <Box
+        sx={{
+          height: `${BOX_H_VW}vw`,
+          minWidth: 0,
+          px: '0.3vw',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '0.45vw',
+          ...getUnitCardSx(status, darkMode)
+        }}
+      >
+        {RIVET_KEYS.map((key) => (
+          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: '0.22vw', size: '0.22vw' })} />
+        ))}
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.05 }}>
+          {label}
+        </Typography>
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.55vw', fontWeight: 800, lineHeight: 1.1, mt: '0.1vw' }}>
+          {bd ? bd.line : sub}
+        </Typography>
+        {location && (
+          <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, opacity: 0.75, fontSize: '0.48vw', fontWeight: 600, lineHeight: 1.05 }}>
+            {location}
+          </Typography>
+        )}
+      </Box>
+    </Tooltip>
+  );
+}
+
+function SlideSection({ section }) {
+  const { category, status, kind, units, showCategory, showStatus, showKind } = section;
+  const color = COLORS[status.key] || COLORS.nostatus;
+  return (
+    <Box>
+      {showCategory && (
+        <Typography sx={{ fontSize: '0.85vw', fontWeight: 900, letterSpacing: '0.04em', mb: '0.2vw' }}>{category.label}</Typography>
+      )}
+      {showStatus && !kind && (
+        <Stack direction="row" alignItems="center" spacing="0.4vw" sx={{ mb: '0.15vw' }}>
+          <Box sx={{ width: '0.4vw', height: '0.8vw', borderRadius: '0.15vw', bgcolor: color.main }} />
+          <Typography sx={{ fontSize: '0.7vw', fontWeight: 800, textTransform: 'uppercase' }}>
+            {status.label} ({status.total})
+          </Typography>
+        </Stack>
+      )}
+      {showKind && (
+        <Typography sx={{ pl: '0.8vw', fontSize: '0.62vw', fontWeight: 700, textTransform: 'uppercase', mb: '0.15vw' }}>
+          {status.label} › {kind.label} ({kind.total})
+        </Typography>
+      )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SITE_SLIDE_COLUMNS}, 1fr)`, gap: `${GAP_VW}vw`, mb: `${GAP_VW}vw` }}>
+        {units.map((item, i) => (
+          <SiteUnitBox key={item.item_id || item.equipment_id || `${getUnitLabel(item)}-${i}`} item={item} />
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {Array<object>} props.rows baris matrix fleet mentah (dari useGetSiteMonitoringFleetStatus)
+ * @param {object} props.ui { tones, surface, dark }
+ */
+export default function FleetStatusBoardCard({ rows, ui }) {
+  const bodyRef = useRef(null);
+  const [capacityRows, setCapacityRows] = useState(4);
+  const [active, setActive] = useState(null);
+  const lastIndexRef = useRef(0);
+
+  const groups = useMemo(() => groupFleetBoard(rows), [rows]);
+
+  useEffect(() => {
+    const measure = () => {
+      const el = bodyRef.current;
+      if (!el) return;
+      const rowPx = (ROW_VW / 100) * window.innerWidth;
+      setCapacityRows(Math.max(1, Math.floor(((el.clientHeight + 1) / rowPx) * 100) / 100));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver !== 'undefined' && bodyRef.current ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(bodyRef.current);
+    return () => {
+      window.removeEventListener('resize', measure);
+      if (ro) ro.disconnect();
+    };
+  }, []);
+
+  const slides = useMemo(() => buildSlides(groups, { cols: SITE_SLIDE_COLUMNS, capacityRows }), [groups, capacityRows]);
+  const index = resolveActiveIndex(slides, active, lastIndexRef.current);
+  const slide = slides[index];
+  lastIndexRef.current = index;
+
+  useEffect(() => {
+    if (slide && (!active || active.pitKey !== slide.pitKey || active.page !== slide.page)) {
+      setActive({ pitKey: slide.pitKey, page: slide.page });
+    }
+  }, [slide, active]);
+
+  const go = useCallback(
+    (delta) => {
+      if (!slides.length) return;
+      const nextIndex = (index + delta + slides.length) % slides.length;
+      const next = slides[nextIndex];
+      setActive({ pitKey: next.pitKey, page: next.page });
+    },
+    [slides, index]
+  );
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  useEffect(() => {
+    if (!slides.length) return undefined;
+    const timer = window.setInterval(() => goRef.current(1), SLIDE_INTERVAL_SECONDS * 1000);
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
+
+  if (!slides.length || !slide) {
+    return (
+      <Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
+        <Typography color="text.secondary" sx={{ fontSize: 11 }}>
+          Belum ada data unit fleet.
+        </Typography>
+      </Box>
+    );
+  }
+
+  const summary = summarizePit(groups.find((g) => g.key === slide.pitKey)) || slide.summary;
+  const { pitIndex, pitCount } = pitPosition(slides, index);
+
+  return (
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0 }}>
+        <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.tones.success }}>
+          📍 {slide.pitName}
+          {slide.pageCount > 1 ? ` (${slide.page}/${slide.pageCount})` : ''}
+        </Typography>
+        <Stack direction="row" spacing="0.35vw" flexWrap="wrap">
+          {summary.beroperasi > 0 && <SumBadge label="Beroperasi" value={summary.beroperasi} color={COLORS.beroperasi.main} />}
+          {summary.standby > 0 && <SumBadge label="Standby" value={summary.standby} color={COLORS.standby.main} />}
+          {summary.breakdown > 0 && <SumBadge label="Breakdown" value={summary.breakdown} color={COLORS.breakdown.main} />}
+          {summary.nostatus > 0 && <SumBadge label="Tanpa Status" value={summary.nostatus} color={COLORS.nostatus.main} />}
+        </Stack>
+      </Stack>
+
+      <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        {slide.sections.map((section, i) => (
+          <SlideSection key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`} section={section} />
+        ))}
+      </Box>
+
+      <Stack direction="row" spacing="0.35vw" justifyContent="center" sx={{ flexShrink: 0 }}>
+        {slides.map((s, i) => (
+          <Box
+            key={s.key}
+            sx={{
+              width: i === index ? '1.3vw' : '0.55vw',
+              height: '0.55vw',
+              borderRadius: 999,
+              bgcolor: i === index ? ui.tones.success : 'rgba(255,255,255,0.25)',
+              transition: '0.2s ease'
+            }}
+          />
+        ))}
+      </Stack>
+      <Typography sx={{ fontSize: '0.6vw', color: 'text.secondary', textAlign: 'center', flexShrink: 0 }}>
+        Pit {pitIndex} / {pitCount} · auto-rotate {SLIDE_INTERVAL_SECONDS}s
+      </Typography>
+    </Box>
+  );
+}
+
+function SumBadge({ label, value, color }) {
+  return (
+    <Box sx={{ px: '0.45vw', py: '0.1vw', borderRadius: '0.3vw', border: '1px solid', borderColor: color, bgcolor: `${color}14` }}>
+      <Typography sx={{ fontSize: '0.6vw', fontWeight: 800, color }}>
+        {label} {value}
+      </Typography>
+    </Box>
+  );
+}
