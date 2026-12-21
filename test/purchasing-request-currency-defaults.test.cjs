@@ -36,6 +36,7 @@ async function loadRequestItemsFields() {
         getRelationName: () => '',
         getSelectedOption: () => null,
       };
+      if (name === 'utils/business-unit-policy') return { unitsForNewDocument: (units) => units || [] };
       assert.fail(`Unexpected dependency: ${name}`);
     },
   });
@@ -72,6 +73,7 @@ async function loadPurchasingRequestForm() {
         RequestHeaderFields: () => null,
         RequestItemsFields: () => null,
       };
+      if (name === 'utils/business-unit-policy') return { unitsForNewDocument: (units) => units || [] };
       assert.fail(`Unexpected dependency: ${name}`);
     },
   });

@@ -1,5 +1,6 @@
 import { Stack, Typography, FormControl, TextField, Autocomplete, InputAdornment } from '@mui/material';
 import { usePublicBisnis } from 'api/bisnis-unit';
+import { unitsForNewDocument } from 'utils/business-unit-policy';
 import InputSkeleton from './InputSkeleton';
 
 const normalizeBisnisOptions = (payload) => {
@@ -17,10 +18,13 @@ const OptionBisnisUnit = ({
   touched = false,
   startAdornment = null,
   disabled = false,
-  setFieldValue
+  setFieldValue,
+  /** PRD-KEU-ENT-001: true = sembunyikan unit yang ditutup untuk dokumen baru (bisnis 5), kecuali nilai sekarang. */
+  forNewDocument = false
 }) => {
   const { bisnisUnit: array, bisnisUnitLoading: dataLoading } = usePublicBisnis();
-  const options = normalizeBisnisOptions(array);
+  const all = normalizeBisnisOptions(array);
+  const options = forNewDocument ? unitsForNewDocument(all, value) : all;
 
   if (dataLoading) {
     return <InputSkeleton height={40} />;

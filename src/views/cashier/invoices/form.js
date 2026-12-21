@@ -32,6 +32,7 @@ import { newDetail } from "./LineDetails";
 import LineItems, { applyRevenueItem, newLine } from "./LineItems";
 import NumberField from "./NumberField";
 import { formatDate, money, notifyError, notifySuccess, PPH_LABELS, today } from "./utils";
+import { divisionAfterEntityChange, divisionsForEntity, entitiesForForm } from "./entity-divisions";
 
 const rawNumber = (v) => (v === null || v === undefined || v === "" ? "" : String(v));
 const cleanMessage = (m) => String(m || "").replace(/^Baris \d+:\s*/, "");
@@ -157,6 +158,10 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
   const revenueItems = options.revenue_items || [];
   const customer = options.customers.find((c) => String(c.id) === String(form.pelanggan_id)) || null;
   const entity = options.entities.find((e) => String(e.id) === String(form.bisnis_id)) || null;
+  // PRD-KEU-ENT-001: entitas yang menerima invoice baru & divisi milik entitas terpilih.
+  const entityOptions = entitiesForForm(options, invoiceId ? form.bisnis_id : null);
+  const divisionOptions = divisionsForEntity(options, entity);
+  const divisionLocked = Boolean(entity?.fixed_division_code);
   const needsContract = form.billing_type !== "NORMAL";
   const needsDp = ["TERMIN", "PELUNASAN"].includes(form.billing_type);
   const { rows: dpCandidates, loading: dpLoading } = useDpCandidates(
@@ -203,7 +208,7 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
     setForm((prev) => {
       const prevCustomer = options.customers.find((c) => String(c.id) === String(prev.pelanggan_id));
       const areaWasAuto = !prev.area_code || (prevCustomer && prevCustomer.area_code === prev.area_code);
-      const entityIds = options.entities.map((e) => String(e.id));
+      const entityIds = entitiesForForm(options, null).map((e) => String(e.id));
       return {
         ...prev,
         pelanggan_id: value?.id ?? "",
@@ -212,7 +217,11 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
         customer_nitku: value?.nitku || "",
         customer_address: value?.alamat_tagih || "",
         area_code: areaWasAuto ? value?.area_code || "" : prev.area_code,
-        bisnis_id: prev.bisnis_id || (value && entityIds.includes(String(value.bisnis_id)) ? value.bisnis_id : ""),
+        ...(() => {
+          if (prev.bisnis_id || !value || !entityIds.includes(String(value.bisnis_id))) return {};
+          const next = options.entities.find((e) => String(e.id) === String(value.bisnis_id));
+          return { bisnis_id: value.bisnis_id, division_code: divisionAfterEntityChange(options, next, prev.division_code) };
+        })(),
         dp_ref_ids: [],
       };
     });
@@ -228,7 +237,9 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
       const nextBilling = item?.billing_type && prev.billing_type === "NORMAL" ? item.billing_type : prev.billing_type;
       return {
         ...prev,
-        division_code: prev.division_code || item?.division_code || "",
+        division_code:
+          prev.division_code ||
+          (item?.division_code && divisionOptions.some((d) => d.code === item.division_code) ? item.division_code : ""),
         billing_type: nextBilling,
         dp_ref_ids: nextBilling === prev.billing_type ? prev.dp_ref_ids : [],
         lines: prev.lines.map((l, i) => (i === index ? applyRevenueItem(l, item, prevItem) : l)),
@@ -308,11 +319,19 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   required
                   label="Entitas Penerbit"
                   value={form.bisnis_id}
-                  onChange={(e) => setForm((prev) => ({ ...prev, bisnis_id: e.target.value, dp_ref_ids: [] }))}
+                  onChange={(e) => {
+                    const next = options.entities.find((x) => String(x.id) === String(e.target.value)) || null;
+                    setForm((prev) => ({
+                      ...prev,
+                      bisnis_id: e.target.value,
+                      division_code: divisionAfterEntityChange(options, next, prev.division_code),
+                      dp_ref_ids: [],
+                    }));
+                  }}
                   error={Boolean(fieldErrors.bisnis_id)}
                   helperText={fieldErrors.bisnis_id}
                 >
-                  {options.entities.map((e) => (
+                  {entityOptions.map((e) => (
                     <MenuItem key={e.id} value={e.id}>
                       {e.initial} — {e.name}
                     </MenuItem>
@@ -327,10 +346,14 @@ export default function InvoiceForm({ mode = "create", initialData = null, optio
                   label="Divisi"
                   value={form.division_code}
                   onChange={(e) => set("division_code", e.target.value)}
+                  disabled={divisionLocked}
                   error={Boolean(fieldErrors.division_code)}
-                  helperText={fieldErrors.division_code}
+                  helperText={
+                    fieldErrors.division_code ||
+                    (divisionLocked ? "Otomatis sesuai entitas" : !form.bisnis_id ? "Pilih entitas penerbit dulu" : undefined)
+                  }
                 >
-                  {options.divisions.map((d) => (
+                  {divisionOptions.map((d) => (
                     <MenuItem key={d.code} value={d.code}>
                       {d.prefix} — {d.name}
                     </MenuItem>

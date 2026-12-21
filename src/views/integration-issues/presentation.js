@@ -27,7 +27,20 @@ export const SEVERITY_PRESENTATION = {
   CRITICAL: { label: 'Kritis', color: 'error' }
 };
 
-export const COMPANY_OPTIONS = ['MTK-RNT', 'MTK-MNG', 'MTK-EKS'];
+// PRD-KEU-ENT-001: entitas buku besar mkgkeu. Event lama berkode MTK-RNT/MTK-MNG/MTK-EKS difilter server sebagai MKG/MTK.
+export const COMPANY_OPTIONS = [
+  { value: 'MKG', label: 'MKG — CV. Makkuraga Tama' },
+  { value: 'MTK', label: 'MTK — PT. Makkuraga Tama Kreasindo' }
+];
+
+const LEGACY_COMPANY_CODES = { 'MTK-RNT': 'MKG', 'MTK-MNG': 'MTK', 'MTK-EKS': 'MTK' };
+
+/** Label kode entitas (kode lama ditampilkan dengan entitas barunya). */
+export function companyLabel(code) {
+  if (!code) return '—';
+  const mapped = LEGACY_COMPANY_CODES[code];
+  return mapped ? `${mapped} (dulu ${code})` : code;
+}
 
 export const EMPTY_SUMMARY = {
   pending: 0,

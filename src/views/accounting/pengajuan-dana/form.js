@@ -419,6 +419,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                       touched={touched.bisnis_id}
                       setFieldValue={handleHeaderFieldValue}
                       disabled={isSubmitting}
+                      forNewDocument={mode === 'create'}
                     />
                   </Grid>
                   <Grid item xs={12} md={4}>

@@ -17,6 +17,7 @@ import {
   previewInvoiceEksternal, saveInvoiceEksternal, useInvoiceEksternalAccess, useInvoiceEksternalDetail, useInvoiceEksternalOptions
 } from "api/invoice-eksternal";
 import { emptyLine, formFromInvoice, money, payloadFromForm, today } from "./utils";
+import { unitsForNewDocument } from "utils/business-unit-policy";
 
 const EMPTY = {
   jenis: "SEWA_DT", bisnis_id: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
@@ -161,7 +162,7 @@ export default function InvoiceEksternalForm() {
           <Grid item xs={12} md={5}>
             <TextField select fullWidth size="small" label="PT *" value={values.bisnis_id} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
               onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, cabang_id: "", ap_coa_id: "", lines: prev.lines.map((l) => ({ ...l, coa_id: "", equipment_id: "" })) }))}>
-              {(options?.bisnis || []).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.kode} — {b.nama}</MenuItem>)}
+              {(id ? options?.bisnis || [] : unitsForNewDocument(options?.bisnis, values.bisnis_id)).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.kode} — {b.nama}</MenuItem>)}
             </TextField>
           </Grid>
           <Grid item xs={12} md={4}>

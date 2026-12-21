@@ -433,7 +433,7 @@ function OutboxScreen() {
             <Grid item xs={6} sm={4} lg={1.5}>
               <TextField fullWidth select size="small" label="Company" value={draft.company_code} onChange={(event) => setDraft((current) => ({ ...current, company_code: event.target.value }))}>
                 <MenuItem value="">Semua</MenuItem>
-                {COMPANY_OPTIONS.map((company) => <MenuItem key={company} value={company}>{company}</MenuItem>)}
+                {COMPANY_OPTIONS.map((company) => <MenuItem key={company.value} value={company.value}>{company.label}</MenuItem>)}
               </TextField>
             </Grid>
             <Grid item xs={6} sm={2} lg={1.5}>

@@ -22,6 +22,7 @@ import {
   RequestHeaderFields,
   RequestItemsFields,
 } from "./components";
+import { unitsForNewDocument } from "utils/business-unit-policy";
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -73,7 +74,9 @@ function PurchasingRequestFormBody({
   initialData,
   onSuccess,
 }) {
-  const { rows: businessOptions = [] } = usePurchasingRequestBisnis();
+  const { rows: allBusinessOptions = [] } = usePurchasingRequestBisnis();
+  // PRD-KEU-ENT-001 K15: PR baru tidak boleh memakai bisnis 5 (MTKE); PR lama tetap menampilkan bisnisnya.
+  const businessOptions = isEditMode ? allBusinessOptions : unitsForNewDocument(allBusinessOptions);
   const { rows: rawBranches = [] } = usePurchasingRequestCabang(
     values.bisnis_id ? { bisnis_id: values.bisnis_id } : {},
   );
