@@ -116,7 +116,7 @@ const GIRO_TRANSITIONS = {
 };
 /** Keterangan singkat tiap aksi giro di menu dropdown. */
 const GIRO_ACTION_HINTS = {
-  approve: 'Persetujuan oleh user lain (bukan pembuat)', issue: 'Giro dicetak/ditandatangani', 'hand-over': 'Diserahkan ke penerima',
+  approve: 'Persetujuan oleh user lain (bukan pembuat); developer & administrator dikecualikan', issue: 'Giro dicetak/ditandatangani', 'hand-over': 'Diserahkan ke penerima',
   hold: 'Giro dipegang leasing sebagai jaminan', 'request-return': 'Minta leasing mengembalikan giro (kontrak lunas)', return: 'Fisik giro sudah diterima kembali',
   'approve-execution': 'Setujui pencairan giro jaminan oleh leasing', present: 'Giro diajukan ke bank untuk dicairkan',
   clear: 'Dana didebet bank — saldo berkurang & dijurnal', bounce: 'Giro ditolak bank (dana tidak cukup, dll.)', void: 'Batalkan lembar giro'
