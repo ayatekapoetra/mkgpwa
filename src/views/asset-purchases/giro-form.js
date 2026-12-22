@@ -38,9 +38,9 @@ const PURPOSES = [
 ];
 
 const GUIDE = {
-  purpose: { title: '1. Jenis giro', items: [['Giro pembayaran', 'Untuk instruksi pembayaran yang kanalnya Giro dan sudah disetujui. Data penerima, rekening, dan nominal disalin dari instruksi.'], ['Giro jaminan', 'Untuk jaminan kontrak leasing. Bisa satu giro, atau satu giro per angsuran bila leasing memintanya.']] },
+  purpose: { title: '1. Jenis giro', items: [['Giro pembayaran', 'Untuk instruksi pembayaran yang kanalnya Giro dan sudah disetujui. Data penerima, rekening, dan nominal disalin dari instruksi.'], ['Giro jaminan', 'Untuk jaminan kontrak leasing. Bisa satu giro, atau beberapa giro per angsuran bila leasing memintanya — maksimal 20 giro jaminan per pembiayaan.']] },
   source: { title: '2. Sumber', items: [['Instruksi pembayaran', 'Hanya instruksi kanal Giro yang Disetujui dan belum punya giro aktif. Giro yang ditolak bank (bounce) bisa diganti giro baru.'], ['Kontrak', 'Kontrak leasing yang dijamin; penerima otomatis = leasing kontrak.'], ['Rekening bank', 'Rekening giro perusahaan (buku cek/BG diterbitkan dari rekening ini).']] },
-  giro: { title: '3. Data giro', items: [['Nomor giro', 'Nomor yang tercetak pada lembar bilyet giro. Tidak boleh sama untuk rekening yang sama.'], ['Tanggal terbit', 'Tanggal giro ditulis/ditandatangani.'], ['Tanggal efektif', 'Tanggal paling awal giro boleh dicairkan (giro mundur). Untuk pembayaran otomatis = jatuh tempo instruksi; per angsuran = jatuh tempo tiap angsuran.'], ['Per angsuran', 'Isi nomor giro pertama; nomor berikutnya bertambah otomatis dan tetap bisa diubah per baris.']] }
+  giro: { title: '3. Data giro', items: [['Nomor giro', 'Nomor yang tercetak pada lembar bilyet giro. Tidak boleh sama untuk rekening yang sama.'], ['Tanggal terbit', 'Tanggal giro ditulis/ditandatangani.'], ['Tanggal efektif', 'Tanggal paling awal giro boleh dicairkan (giro mundur). Untuk pembayaran otomatis = jatuh tempo instruksi; per angsuran = jatuh tempo tiap angsuran.'], ['Per angsuran', 'Pilih angsuran yang dijamin (tidak harus semua). Maksimal 20 giro jaminan aktif per pembiayaan. Isi nomor giro pertama; nomor berikutnya bertambah otomatis dan tetap bisa diubah per baris.']] }
 };
 
 function GuidePanel({ active, purpose }) {
@@ -109,6 +109,9 @@ export default function AssetGiroForm({ initialInstructionId = '', initialContra
   const banks = contract ? (data.wallets || {})[String(contract.paying_business_id)] || [] : [];
   const installments = useMemo(() => contract?.installments || [], [contract]);
   const set = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
+  const maxGiros = Number(data.max_collateral_giros || 20);
+  const usedGiros = Number(contract?.collateral_giro_count || 0);
+  const remainingGiros = Math.max(0, maxGiros - usedGiros);
 
   // Prefill dari tombol "Terbitkan giro" (instruksi) / "Giro jaminan" (kontrak).
   useEffect(() => {
@@ -124,7 +127,8 @@ export default function AssetGiroForm({ initialInstructionId = '', initialContra
     const row = contracts.find((item) => String(item.id) === String(value));
     const list = row ? (data.wallets || {})[String(row.paying_business_id)] || [] : [];
     setForm((prev) => ({ ...prev, contract_id: row ? String(row.id) : '', company_bank_id: list.length === 1 ? String(list[0].id) : '' }));
-    setSelectedInstallments(row ? (row.installments || []).map((item) => String(item.id)) : []);
+    // Tidak semua angsuran perlu giro jaminan: user memilih sendiri (maks. sisa kuota per kontrak).
+    setSelectedInstallments([]);
     setOverrides({});
   }
 
@@ -150,6 +154,8 @@ export default function AssetGiroForm({ initialInstructionId = '', initialContra
     else if (form.effective_date < form.issue_date) issues.push('Tanggal efektif tidak boleh sebelum tanggal terbit.');
   } else {
     if (!contract) issues.push('Pilih kontrak.');
+    else if (!remainingGiros) issues.push(`Kontrak ini sudah memiliki ${usedGiros} giro jaminan aktif (batas ${maxGiros}).`);
+    else if (mode === 'installments' && batchRows.length > remainingGiros) issues.push(`Maksimal ${remainingGiros} giro lagi untuk kontrak ini (batas ${maxGiros} per pembiayaan).`);
     if (!form.company_bank_id) issues.push('Pilih rekening bank sumber.');
     if (mode === 'single') {
       if (!form.giro_number.trim()) issues.push('Isi nomor giro.');
@@ -270,7 +276,7 @@ export default function AssetGiroForm({ initialInstructionId = '', initialContra
                       {banks.map((row) => <MenuItem key={row.id} value={String(row.id)}>{row.label || row.name}</MenuItem>)}
                     </TextField>
                   </Grid>
-                  {contract && <Grid item xs={12}><Typography variant="body2" color="text.secondary">Penerima: <b>{contract.provider_name}</b> · Perusahaan: {contract.business_name || '-'}</Typography></Grid>}
+                  {contract && <Grid item xs={12}><Typography variant="body2" color="text.secondary">Penerima: <b>{contract.provider_name}</b> · Perusahaan: {contract.business_name || '-'} · Giro jaminan aktif: <b>{usedGiros}/{maxGiros}</b> (sisa {remainingGiros})</Typography></Grid>}
                 </Grid>
               </Section>
               {contract && <Section id="giro" title="3. Data giro" active={active === 'giro'} onFocus={setActive}>
@@ -292,10 +298,11 @@ export default function AssetGiroForm({ initialInstructionId = '', initialContra
                           multiple limitTags={3} size="small" disableCloseOnSelect
                           options={installments}
                           value={installments.filter((item) => selectedInstallments.includes(String(item.id)))}
-                          onChange={(_, value) => setSelectedInstallments(value.map((item) => String(item.id)))}
+                          onChange={(_, value) => setSelectedInstallments(value.slice(0, remainingGiros).map((item) => String(item.id)))}
+                          getOptionDisabled={(item) => !selectedInstallments.includes(String(item.id)) && selectedInstallments.length >= remainingGiros}
                           getOptionLabel={(item) => `#${item.installment_number}`}
                           isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)}
-                          renderInput={(params) => <TextField {...params} label="Angsuran" helperText={`${selectedInstallments.length} dari ${installments.length} angsuran`} />}
+                          renderInput={(params) => <TextField {...params} label="Angsuran" helperText={`${selectedInstallments.length} dipilih · maks. ${remainingGiros} giro`} />}
                         />
                       </Grid>
                     </Grid>
