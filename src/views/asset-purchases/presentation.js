@@ -37,7 +37,11 @@ export const labels = {
   TRANSFER: 'Transfer bank', GIRO: 'Giro', VIRTUAL_ACCOUNT: 'Virtual account', AUTO_DEBIT: 'Auto debit',
   PRINCIPAL: 'Pokok', INTEREST: 'Bunga', ADMINISTRATION: 'Administrasi', PENALTY: 'Denda',
   SCHEDULED: 'Terjadwal', DUE: 'Jatuh tempo', OVERDUE: 'Terlambat', PARTIALLY_PAID: 'Dibayar sebagian', PAID: 'Lunas', RESTRUCTURED: 'Direstrukturisasi',
-  SUBMITTED: 'Diajukan', EXECUTED: 'Dieksekusi', VOIDED: 'Dibatalkan', REVERSED: 'Direversal'
+  SUBMITTED: 'Diajukan', EXECUTED: 'Dieksekusi', VOIDED: 'Dibatalkan', REVERSED: 'Direversal',
+  // Giro aset
+  PAYMENT: 'Giro pembayaran', COLLATERAL: 'Giro jaminan', ISSUED: 'Diterbitkan', HANDED_OVER: 'Diserahkan', HELD_AS_COLLATERAL: 'Ditahan sebagai jaminan',
+  PRESENTED: 'Diajukan ke bank', CLEARED: 'Cair', BOUNCED: 'Ditolak bank', RETURN_REQUESTED: 'Minta pengembalian', RETURNED: 'Dikembalikan',
+  EXECUTION_NOTIFIED: 'Eksekusi diberitahukan', EXECUTION_APPROVED: 'Eksekusi disetujui', DESTROYED: 'Dimusnahkan', VERIFIED: 'Terverifikasi'
 };
 
 export const statusColor = (status = '') => {
