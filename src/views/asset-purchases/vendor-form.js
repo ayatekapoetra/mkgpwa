@@ -18,6 +18,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 const num = (value) => { const n = Number(String(value ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const toMoney = (value) => Math.max(0, num(value)).toFixed(2);
 const PPN_RATE = 0.11;
+const PRICE_FIELDS = ['gross_amount', 'discount_amount', 'other_cost_amount'];
+/** Harga bersih (bruto − diskon + biaya lain) dan PPN standar 11%-nya, dibulatkan ke sen. */
+const netOf = (values) => Math.max(0, num(values.gross_amount) - num(values.discount_amount) + num(values.other_cost_amount));
+const standardPpn = (values) => (Math.round(netOf(values) * PPN_RATE * 100) / 100).toFixed(2);
 
 const emptyForm = { vendor_id: '', offer_number: '', offer_date: today(), valid_until: '', gross_amount: '', discount_amount: '', tax_amount: '', other_cost_amount: '', payment_terms: '', delivery_terms: '', warranty_terms: '' };
 
@@ -31,6 +35,8 @@ export default function VendorForm({ purchaseId }) {
   // PRD v1.1 #14: vendor dipilih dari Master Pihak Pembiayaan (Leasing).
   const providers = useAssetList(assetEndpoints.providers, { page: 1, per_page: 100 });
   const [form, setForm] = useState(emptyForm);
+  // PPN otomatis 11% dari harga bersih; menjadi "custom" begitu user mengetik nilai PPN sendiri.
+  const [ppnCustom, setPpnCustom] = useState(false);
   const [saving, setSaving] = useState(false);
   const purchase = detail.row;
   const current = useMemo(() => (purchase?.vendor_offers || []).find((row) => !row.deleted_at && (Number(row.is_selected) === 1 || Number(row.id) === Number(purchase?.selected_vendor_offer_id))) || null, [purchase]);
@@ -38,15 +44,27 @@ export default function VendorForm({ purchaseId }) {
   useEffect(() => {
     if (!current) return;
     const text = (value) => (value == null ? '' : String(value));
-    setForm({
+    const loaded = {
       vendor_id: text(current.vendor_id), offer_number: text(current.offer_number), offer_date: text(current.offer_date).slice(0, 10) || today(),
       valid_until: text(current.valid_until).slice(0, 10), gross_amount: text(Number(current.gross_amount) || ''), discount_amount: text(Number(current.discount_amount) || ''),
       tax_amount: text(Number(current.tax_amount) || ''), other_cost_amount: text(Number(current.other_cost_amount) || ''),
       payment_terms: text(current.payment_terms), delivery_terms: text(current.delivery_terms), warranty_terms: text(current.warranty_terms)
-    });
+    };
+    setForm(loaded);
+    setPpnCustom(num(loaded.tax_amount).toFixed(2) !== standardPpn(loaded));
   }, [current]);
 
-  const set = (name) => (event) => setForm((prev) => ({ ...prev, [name]: event.target.value }));
+  const set = (name) => (event) => {
+    const value = event.target.value;
+    if (name === 'tax_amount') setPpnCustom(true);
+    setForm((prev) => {
+      const next = { ...prev, [name]: value };
+      // Harga berubah & PPN belum custom → PPN mengikuti 11% dari harga bersih.
+      if (PRICE_FIELDS.includes(name) && !ppnCustom) next.tax_amount = netOf(next) > 0 ? standardPpn(next) : '';
+      return next;
+    });
+  };
+  const resetPpn = () => { setPpnCustom(false); setForm((prev) => ({ ...prev, tax_amount: netOf(prev) > 0 ? standardPpn(prev) : '' })); };
 
   if (detail.loading) return <LoadingScreen fullScreen={false} message="Memuat pengajuan" />;
   if (detail.error || !purchase) return <ErrorScreen error={detail.error || { message: 'Pengajuan tidak ditemukan' }} variant="data" showDetails={false} />;
@@ -111,8 +129,10 @@ export default function VendorForm({ purchaseId }) {
           <Grid item xs={6} md={3}><TextField fullWidth type="number" inputProps={{ min: 0, step: '0.01' }} label="Diskon (Rp)" value={form.discount_amount} onChange={set('discount_amount')} /></Grid>
           <Grid item xs={6} md={3}><TextField fullWidth type="number" inputProps={{ min: 0, step: '0.01' }} label="Biaya lain (Rp)" value={form.other_cost_amount} onChange={set('other_cost_amount')} helperText="Ongkir, karoseri, dll." /></Grid>
           <Grid item xs={12} md={3}>
-            <TextField fullWidth type="number" inputProps={{ min: 0, step: '0.01' }} label="PPN (Rp)" value={form.tax_amount} onChange={set('tax_amount')}
-              helperText={<Button size="small" sx={{ p: 0, minWidth: 0 }} onClick={() => setForm((prev) => ({ ...prev, tax_amount: (Math.round(net * PPN_RATE * 100) / 100).toFixed(2) }))}>Hitung PPN 11%</Button>} />
+            <TextField fullWidth type="number" inputProps={{ min: 0, step: '0.01' }} label={ppnCustom ? 'PPN (Rp) — custom' : 'PPN (Rp) — otomatis 11%'} value={form.tax_amount} onChange={set('tax_amount')}
+              helperText={ppnCustom
+                ? <Button size="small" sx={{ p: 0, minWidth: 0 }} onClick={resetPpn}>Kembalikan ke otomatis 11%</Button>
+                : 'Ubah nilai bila PPN berbeda (custom)'} />
           </Grid>
         </Grid>
         <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
