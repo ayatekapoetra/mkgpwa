@@ -47,6 +47,7 @@ import StatusDistributionChart from './StatusDistributionChart';
 import Top10CreatorsChart from './Top10CreatorsChart';
 import PrCheckedTrendChart from './PrCheckedTrendChart';
 import UsiaBerikasChart from './UsiaBerikasChart';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 // Helper function untuk safe number formatting
 const safeToFixed = (value, decimals = 1) => {
@@ -391,6 +392,7 @@ export default function PurchasingRequestScreen() {
             <PresentionChart size={18} variant="Bold" />
             {isSlideshow ? 'Stop' : 'Start'}
           </button>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
 

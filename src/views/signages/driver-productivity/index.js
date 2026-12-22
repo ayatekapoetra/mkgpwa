@@ -24,6 +24,7 @@ import { SLIDE_INTERVAL_SECONDS, buildSlides, normalizeDriverProductivity } from
 import Slide from './components/Slide';
 import OperatorSlide from './components/OperatorSlide';
 import { composeSlides, normalizeOperatorProductivity } from './operatorProdTransform';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -299,6 +300,7 @@ export default function DriverProductivityScreen() {
                 </Paper>
               </>
             )}
+            <ViewModeSwitcher />
             <Box
               component="button"
               type="button"

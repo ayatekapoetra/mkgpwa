@@ -14,6 +14,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { useMiningDashboard, useMiningDashboardFilterOptions, miningDashboardErrorMessage } from 'api/mining-dashboard';
 import { INITIAL_PRESENTATION, presentationReducer, scopeWarnings } from './miningDashboardTransform';
 import { ProductionSlide, FuelSlide, InventorySlide } from './Slides';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 const titles = ['Production Overview', 'Fuel Consumption & Fuel Ratio', 'Inventory Stock Ore & Barging'];
 function todayWita() {
@@ -78,6 +79,7 @@ export default function MiningDashboardScreen() {
           <TextField select size="small" label="Penyewa" value={filters.penyewa} onChange={setFilter('penyewa')} disabled={options.loading} sx={{ minWidth: 155, maxWidth: 260 }}><MenuItem value="all">Semua Penyewa</MenuItem>{options.penyewa.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.nama || item.initial || `Penyewa ${item.id}`}</MenuItem>)}</TextField>
           <TextField size="small" type="date" label="Reporting Date" value={filters.date} onChange={setFilter('date')} InputLabelProps={{ shrink: true }} inputProps={{ max: todayWita() }} sx={{ minWidth: 170, colorScheme: dark ? 'dark' : 'light' }} />
           <Button variant={presentation.running ? 'contained' : 'outlined'} color={presentation.running ? 'error' : 'primary'} onClick={() => dispatch({ type: presentation.running ? 'stop' : 'start' })}>{presentation.running ? 'Stop' : 'Start'}</Button>
+          <ViewModeSwitcher />
         </Stack>
       </Stack>
       <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 'clamp(2px, 0.6vh, 8px)' }}>

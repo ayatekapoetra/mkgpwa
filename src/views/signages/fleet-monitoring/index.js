@@ -43,6 +43,7 @@ import { getUnitFullCode, getUnitLabel, groupFleetBoard } from './groupFleetBoar
 import { DAILY_BREAKDOWN_NOTE, buildBreakdownTooltip, getBreakdownInfo, groupHasDailyBreakdown } from './breakdownInfo';
 import SlideBoard from './components/SlideBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from './unitCardStyle';
+import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
 
@@ -588,6 +589,8 @@ export default function FleetMonitoringScreen() {
                 </Paper>
               </>
             )}
+
+            <ViewModeSwitcher />
 
             <Box
               component="button"
