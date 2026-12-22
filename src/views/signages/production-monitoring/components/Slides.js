@@ -38,13 +38,15 @@ export function Panel({ title, tone, right, children, ui, sx }) {
         ...sx
       }}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing="0.8vw" sx={{ mb: '0.5vw', flexShrink: 0 }}>
-        <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0 }}>
-          <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: accent, boxShadow: `0 0 7px ${alpha(accent, 0.7)}`, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>{title}</Typography>
+      {(title || right) && (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing="0.8vw" sx={{ mb: '0.5vw', flexShrink: 0 }}>
+          <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0 }}>
+            <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: accent, boxShadow: `0 0 7px ${alpha(accent, 0.7)}`, flexShrink: 0 }} />
+            <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>{title}</Typography>
+          </Stack>
+          {right}
         </Stack>
-        {right}
-      </Stack>
+      )}
       <Box sx={{ flex: 1, minHeight: 0 }}>{children}</Box>
     </Box>
   );
@@ -79,7 +81,7 @@ export function KpiCard({ label, value, unit, note, tone, ui, noteTone, compact 
   );
 }
 
-function Legend({ items, ui }) {
+function Legend({ items, ui, fontSizeVw = '0.82vw' }) {
   return (
     <Stack direction="row" spacing="1.2vw" flexWrap="wrap" useFlexGap alignItems="center" sx={{ minWidth: 0 }}>
       {items.map((it) => (
@@ -89,7 +91,7 @@ function Legend({ items, ui }) {
           ) : (
             <Box sx={{ width: '0.8vw', height: '0.8vw', borderRadius: '0.15vw', bgcolor: it.color }} />
           )}
-          <Typography sx={{ color: 'text.secondary', fontSize: '0.82vw', fontWeight: 700 }}>{it.label}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: fontSizeVw, fontWeight: 700 }}>{it.label}</Typography>
         </Stack>
       ))}
     </Stack>
@@ -319,6 +321,12 @@ export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactKpi ? '0.4vw' : '0.7vw', flex: 1, minHeight: 0 }}>
+      {compactKpi && (
+        <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0, flexShrink: 0 }}>
+          <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: barColor, boxShadow: `0 0 7px ${alpha(barColor, 0.7)}`, flexShrink: 0 }} />
+          <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>Daily — TMM Per Jam & Akumulasi</Typography>
+        </Stack>
+      )}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: compactKpi ? '0.4vw' : '0.7vw', flexShrink: 0 }}>
         <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} compact={compactKpi} />
         <KpiCard label="Target s/d jam ini" value={fmtNum(h.targetToNow)} unit="MT" note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`} tone="error" ui={ui} compact={compactKpi} />
@@ -326,23 +334,39 @@ export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
         <KpiCard label="Jam tertinggi" value={h.peak ? fmtNum(h.peak.tonnage) : '-'} unit={h.peak ? `MT · ${h.peak.label}:00` : ''} tone="info" ui={ui} compact={compactKpi} />
       </Box>
       <Panel
-        title={`${isOre ? 'Ore' : 'OB'} per Jam & Akumulasi Harian: Aktual vs Target`}
+        title={compactKpi ? '' : `${isOre ? 'Ore' : 'OB'} per Jam & Akumulasi Harian: Aktual vs Target`}
         tone={barTone}
         ui={ui}
         sx={{ flex: 1 }}
         right={
-          <Legend
-            ui={ui}
-            items={[
-              { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
-              { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
-              { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
-              { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
-            ]}
-          />
+          compactKpi
+            ? undefined
+            : (
+              <Legend
+                ui={ui}
+                items={[
+                  { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
+                  { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
+                  { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
+                  { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
+                ]}
+              />
+            )
         }
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+          {compactKpi && (
+            <Legend
+              ui={ui}
+              fontSizeVw="0.535vw"
+              items={[
+                { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
+                { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
+                { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
+                { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
+              ]}
+            />
+          )}
           <Box ref={chartBoxRef} sx={{ flex: 1, minHeight: fit ? 0 : '26vw' }}>
             <ComboChart
               categories={cats}
