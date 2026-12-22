@@ -21,19 +21,6 @@ function isRequired(name) {
 }
 
 export const resourceFieldDefinitions = {
-  offers: {
-    title: 'Penawaran Vendor',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers`,
-    updateEndpoint: (purchaseId, rowId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers/${rowId}`,
-    detailEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers`,
-    fields: [
-      ['vendor_id', 'ID vendor', 'text'], ['offer_number', 'Nomor penawaran', 'text'], ['offer_date', 'Tanggal penawaran', 'date'],
-      ['valid_until', 'Berlaku sampai', 'date'], ['currency_code', 'Mata uang', 'select', CURRENCIES], ['gross_amount', 'Nilai bruto', 'number'],
-      ['discount_amount', 'Diskon', 'number'], ['tax_amount', 'Pajak', 'number'], ['other_cost_amount', 'Biaya lain', 'number'],
-      ['payment_terms', 'Termin pembayaran', 'text'], ['delivery_terms', 'Termin pengiriman', 'text'], ['warranty_terms', 'Garansi', 'text']
-    ]
-  },
   receipts: {
     title: 'Penerimaan Aset',
     parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
@@ -170,7 +157,6 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
   const { row: existing, loading: detailLoading, error: detailError, mutate: mutateDetail } = useAssetDetail(detailEndpoint, Boolean(detailEndpoint));
 
   const [form, setForm] = useState(() => {
-    if (definitionKey === 'offers') return { currency_code: 'IDR' };
     if (definitionKey === 'payments') return { currency_code: 'IDR', allocations: [{ installment_id: '', allocation_type: 'PRINCIPAL', planned_amount: '' }] };
     if (definitionKey === 'giros') return { currency_code: 'IDR' };
     if (definitionKey === 'providers') return { provider_type: 'LEASING', is_active: '1' };

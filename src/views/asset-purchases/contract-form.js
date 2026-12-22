@@ -82,7 +82,7 @@ export default function ContractForm({ purchaseId }) {
   const blockers = [];
   if (!detail.permissions.can_manage_contract) blockers.push('Anda tidak memiliki hak mengelola kontrak pembiayaan.');
   if (!FINANCED_TYPES.includes(purchase.financing_type)) blockers.push(`Skema ${humanize(purchase.financing_type)} tidak memerlukan kontrak pembiayaan.`);
-  if (purchase.status !== 'PROCUREMENT' || !offer) blockers.push('Pilih penawaran vendor terlebih dahulu (tab Penawaran Vendor).');
+  if (purchase.status !== 'PROCUREMENT' || !offer) blockers.push('Isi vendor & harga terlebih dahulu (tab Vendor & Harga).');
   if ((purchase.contracts || []).some((row) => row.status !== 'CANCELLED')) blockers.push('Pengajuan ini sudah memiliki kontrak.');
 
   const valid = !blockers.length && form.pihak_pembiayaan_id && form.contract_number.trim() && form.contract_date && form.start_date && num(form.tenor_months) >= 1 && dp < price;
@@ -113,7 +113,7 @@ export default function ContractForm({ purchaseId }) {
           <Grid container spacing={2}>
             <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Skema</Typography><Typography fontWeight={600}>{humanize(purchase.financing_type)}</Typography></Grid>
             <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Kepemilikan</Typography><Typography fontWeight={600}>{humanize(purchase.ownership_scheme)}</Typography></Grid>
-            <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Harga aset (penawaran terpilih)</Typography><Typography fontWeight={600}>{offer ? money(price) : '-'}</Typography></Grid>
+            <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Harga aset (vendor)</Typography><Typography fontWeight={600}>{offer ? money(price) : '-'}</Typography></Grid>
             <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Nomor penawaran</Typography><Typography fontWeight={600}>{offer?.offer_number || '-'}</Typography></Grid>
           </Grid>
         </Paper>
