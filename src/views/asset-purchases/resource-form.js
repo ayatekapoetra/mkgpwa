@@ -36,22 +36,7 @@ export const resourceFieldDefinitions = {
     ]
   },
   // Instruksi pembayaran: form khusus views/asset-purchases/payment-form.js (pilihan & alokasi otomatis).
-  giros: {
-    title: 'Giro Aset',
-    parentBase: () => '/asset-giros',
-    createEndpoint: () => assetEndpoints.giros,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['payment_instruction_id', 'ID instruksi pembayaran', 'text'], ['asset_purchase_id', 'ID pengajuan', 'text'],
-      ['contract_id', 'ID kontrak', 'text'], ['paying_business_id', 'ID perusahaan pembayar', 'text'],
-      ['purpose', 'Tujuan giro', 'select', ['PAYMENT', 'COLLATERAL']], ['company_bank_id', 'ID rekening bank sumber', 'text'],
-      ['giro_number', 'Nomor giro', 'text'], ['payee_type', 'Jenis penerima', 'select', ['VENDOR', 'FINANCING_PROVIDER', 'NOTARY', 'BROKER', 'TAX_AUTHORITY', 'APPRAISER', 'INSURANCE_PROVIDER', 'OTHER']],
-      ['payee_source_id', 'ID penerima', 'text'], ['payee_name_snapshot', 'Nama penerima', 'text'],
-      ['currency_code', 'Mata uang', 'select', CURRENCIES], ['amount', 'Nominal', 'number'],
-      ['issue_date', 'Tanggal terbit', 'date'], ['effective_date', 'Tanggal efektif', 'date']
-    ]
-  }
+  // Giro: form khusus views/asset-purchases/giro-form.js (giro pembayaran dari instruksi, giro jaminan dari kontrak).
 };
 
 export const settingsFieldDefinitions = {
@@ -127,7 +112,6 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
   const { row: existing, loading: detailLoading, error: detailError, mutate: mutateDetail } = useAssetDetail(detailEndpoint, Boolean(detailEndpoint));
 
   const [form, setForm] = useState(() => {
-    if (definitionKey === 'giros') return { currency_code: 'IDR' };
     if (definitionKey === 'providers') return { provider_type: 'LEASING', is_active: '1' };
     return {};
   });
