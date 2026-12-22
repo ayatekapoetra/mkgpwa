@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { ArrowDown2 } from 'iconsax-react';
 import moment from 'moment';
 import Link from 'next/link';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Dialog, ListItemText, Menu, MenuItem, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 
 import { assetEndpoints, getAssetErrorMessage, isVersionConflict, reversePaymentInstruction, runResourceAction, useAssetContract, useAssetGiro, useAssetPayment } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
@@ -19,7 +20,7 @@ import { StatusChip } from './shared';
 const definitions = {
   contracts: { title: 'Kontrak Pembiayaan', base: '/asset-financing-contracts', hook: useAssetContract, endpoint: assetEndpoints.contract, actions: [['activate', 'Aktifkan', 'can_manage_contract'], ['restructure', 'Restrukturisasi', 'can_manage_contract'], ['request-ownership-transfer', 'Ajukan transfer ownership', 'can_manage_contract'], ['confirm-ownership-transfer', 'Konfirmasi transfer ownership', 'can_manage_contract']] },
   payments: { title: 'Instruksi Pembayaran', base: '/asset-payment-instructions', hook: useAssetPayment, endpoint: assetEndpoints.payment, actions: [['submit', 'Submit', 'can_create_payment_instruction'], ['approve', 'Setujui', 'can_approve_payment_instruction'], ['execute', 'Eksekusi pembayaran', 'can_execute_payment'], ['void', 'Void', 'can_execute_payment']] },
-  giros: { title: 'Giro Aset', base: '/asset-giros', hook: useAssetGiro, endpoint: assetEndpoints.giro, actions: [['approve', 'Setujui', 'can_manage_giro'], ['issue', 'Terbitkan', 'can_manage_giro'], ['hand-over', 'Serahkan', 'can_manage_giro'], ['hold', 'Tahan sebagai collateral', 'can_manage_giro'], ['approve-execution', 'Setujui eksekusi', 'can_manage_giro'], ['present', 'Present', 'can_manage_giro'], ['clear', 'Clearing', 'can_clear_giro'], ['bounce', 'Tandai bounced', 'can_clear_giro'], ['return', 'Kembalikan', 'can_manage_giro'], ['void', 'Void', 'can_manage_giro']] }
+  giros: { title: 'Giro Aset', base: '/asset-giros', hook: useAssetGiro, endpoint: assetEndpoints.giro, actions: [['approve', 'Setujui', 'can_manage_giro'], ['issue', 'Terbitkan', 'can_manage_giro'], ['hand-over', 'Serahkan', 'can_manage_giro'], ['hold', 'Tahan sebagai collateral', 'can_manage_giro'], ['approve-execution', 'Setujui eksekusi', 'can_manage_giro'], ['present', 'Present', 'can_manage_giro'], ['clear', 'Clearing', 'can_clear_giro'], ['bounce', 'Tandai bounced', 'can_clear_giro'], ['request-return', 'Minta pengembalian', 'can_manage_giro'], ['return', 'Kembalikan', 'can_manage_giro'], ['void', 'Void', 'can_manage_giro']] }
 };
 
 /**
@@ -92,12 +93,35 @@ const PAYMENT_ACTION_STATUSES = {
 };
 const ACTION_STATUSES = { contracts: CONTRACT_ACTION_STATUSES, payments: PAYMENT_ACTION_STATUSES };
 const actionVisible = (type, action, status, row = {}) => {
+  if (type === 'giros') return (GIRO_TRANSITIONS[row.purpose]?.[status] || []).includes(GIRO_ACTION_TARGET[action]);
   // Kanal Giro: instruksi dieksekusi otomatis saat giro dicairkan (tombol "Terbitkan giro" menggantikan Eksekusi).
   if (type === 'payments' && action === 'execute' && row.payment_channel === 'GIRO') return false;
   const map = ACTION_STATUSES[type];
   return !map || !map[action] || map[action].includes(status);
 };
 const REVERSIBLE_PAYMENT_STATUSES = ['EXECUTED', 'VERIFIED'];
+
+/** Giro: aksi → status tujuan; transisi sama dengan AssetPurchasePolicy.GIRO_TRANSITIONS (backend). */
+const GIRO_ACTION_TARGET = {
+  approve: 'APPROVED', issue: 'ISSUED', 'hand-over': 'HANDED_OVER', hold: 'HELD_AS_COLLATERAL', 'request-return': 'RETURN_REQUESTED',
+  'approve-execution': 'EXECUTION_APPROVED', present: 'PRESENTED', clear: 'CLEARED', bounce: 'BOUNCED', return: 'RETURNED', void: 'VOIDED'
+};
+const GIRO_TRANSITIONS = {
+  PAYMENT: { DRAFT: ['APPROVED'], APPROVED: ['ISSUED'], ISSUED: ['HANDED_OVER', 'VOIDED'], HANDED_OVER: ['PRESENTED', 'BOUNCED'], PRESENTED: ['CLEARED', 'BOUNCED'] },
+  COLLATERAL: {
+    DRAFT: ['APPROVED'], APPROVED: ['ISSUED'], ISSUED: ['HANDED_OVER', 'VOIDED'], HANDED_OVER: ['HELD_AS_COLLATERAL'],
+    HELD_AS_COLLATERAL: ['RETURN_REQUESTED'], RETURN_REQUESTED: ['RETURNED'], RETURNED: ['VOIDED'], EXECUTION_NOTIFIED: ['EXECUTION_APPROVED'],
+    EXECUTION_APPROVED: ['PRESENTED'], PRESENTED: ['CLEARED']
+  }
+};
+/** Keterangan singkat tiap aksi giro di menu dropdown. */
+const GIRO_ACTION_HINTS = {
+  approve: 'Persetujuan oleh user lain (bukan pembuat)', issue: 'Giro dicetak/ditandatangani', 'hand-over': 'Diserahkan ke penerima',
+  hold: 'Giro dipegang leasing sebagai jaminan', 'request-return': 'Minta leasing mengembalikan giro (kontrak lunas)', return: 'Fisik giro sudah diterima kembali',
+  'approve-execution': 'Setujui pencairan giro jaminan oleh leasing', present: 'Giro diajukan ke bank untuk dicairkan',
+  clear: 'Dana didebet bank — saldo berkurang & dijurnal', bounce: 'Giro ditolak bank (dana tidak cukup, dll.)', void: 'Batalkan lembar giro'
+};
+const DANGER_ACTIONS = ['void', 'bounce'];
 
 /** Label field Informasi (pengganti humanize nama kolom) & kolom yang disembunyikan. */
 const FIELD_LABELS = {
@@ -147,6 +171,20 @@ function InstallmentSchedule({ contract, canPay = false }) {
       <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><Table size="small" sx={cellSx}>{head}<TableBody>{history.filter((item) => Number(item.schedule_version) === version).map(row)}</TableBody></Table></Box>
     </Box>)}
   </Paper>;
+}
+
+/** Tombol dropdown aksi (giro): hanya aksi yang sah untuk status saat ini. */
+function ActionMenu({ actions, onSelect }) {
+  const [anchor, setAnchor] = useState(null);
+  if (!actions.length) return null;
+  return <>
+    <Button variant="contained" endIcon={<ArrowDown2 size={16} />} onClick={(event) => setAnchor(event.currentTarget)}>Aksi ({actions.length})</Button>
+    <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+      {actions.map((item) => <MenuItem key={item[0]} onClick={() => { setAnchor(null); onSelect(item); }} sx={{ minWidth: 260 }}>
+        <ListItemText primary={item[1]} secondary={GIRO_ACTION_HINTS[item[0]]} primaryTypographyProps={{ fontWeight: 600, color: DANGER_ACTIONS.includes(item[0]) ? 'error.main' : 'text.primary' }} secondaryTypographyProps={{ variant: 'caption' }} />
+      </MenuItem>)}
+    </Menu>
+  </>;
 }
 
 function ReversePaymentDialog({ open, onClose, onSubmit, loading, user, permissions, instructionNumber }) {
@@ -216,9 +254,13 @@ function ReversePaymentDialog({ open, onClose, onSubmit, loading, user, permissi
   );
 }
 
+// Aksi giro yang wajib isian: Cair → referensi mutasi bank; Bounce → alasan.
+const REQUIRED_NOTES = { clear: 'Referensi mutasi bank', bounce: 'Alasan ditolak bank' };
+
 function MutationDialog({ action, open, onClose, onSubmit, loading }) {
   const [notes, setNotes] = useState('');
-  return <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm"><DialogTitle>{action?.[1]}</DialogTitle><DialogContent><Alert severity="info" sx={{ mb: 2 }}>Aksi ini dicatat pada audit trail dan menggunakan idempotency key baru.</Alert><TextField fullWidth multiline minRows={3} label="Catatan/alasan" value={notes} onChange={(event) => setNotes(event.target.value)} /></DialogContent><DialogActions><Button onClick={onClose}>Batal</Button><Button variant="contained" disabled={loading} onClick={() => onSubmit({ reason: notes, notes })}>Konfirmasi</Button></DialogActions></Dialog>;
+  const required = REQUIRED_NOTES[action?.[0]];
+  return <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm"><DialogTitle>{action?.[1]}</DialogTitle><DialogContent>{GIRO_ACTION_HINTS[action?.[0]] && <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{GIRO_ACTION_HINTS[action?.[0]]}.</Typography>}<Alert severity="info" sx={{ mb: 2 }}>Aksi ini dicatat pada audit trail dan menggunakan idempotency key baru.</Alert><TextField fullWidth multiline minRows={3} required={Boolean(required)} label={required || 'Catatan/alasan'} value={notes} onChange={(event) => setNotes(event.target.value)} /></DialogContent><DialogActions><Button onClick={onClose}>Batal</Button><Button variant="contained" disabled={loading || (required && !notes.trim())} onClick={() => onSubmit({ reason: notes, notes })}>Konfirmasi</Button></DialogActions></Dialog>;
 }
 
 export default function AssetRegisterDetail({ type, id }) {
@@ -285,7 +327,7 @@ export default function AssetRegisterDetail({ type, id }) {
   const values = Object.entries(row).filter(([key, value]) => !excluded.includes(key) && (['string', 'number', 'boolean'].includes(typeof value) || (value === null && type === 'payments' && FIELD_LABELS[key])));
   return <>
     <Breadcrumbs custom heading={definition.title} links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: definition.title, to: definition.base }, { title: String(id) }]} />
-    <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status, row)).map((item) => type === 'contracts' && item[0] === 'restructure' ? <Button key={item[0]} variant="outlined" component={Link} href={`/asset-financing-contracts/${id}/restructure`}>{item[1]}</Button> : <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.payment_channel === 'GIRO' && row.status === 'APPROVED' && result.permissions.can_manage_giro && <Button variant="contained" component={Link} href={`/asset-giros/create?instruction=${id}`}>Terbitkan giro</Button>}{type === 'contracts' && result.permissions.can_manage_giro && PAYABLE_CONTRACT_STATUSES.concat('DRAFT').includes(row.status) && <Button variant="outlined" component={Link} href={`/asset-giros/create?contract=${id}`}>Giro jaminan</Button>}{type === 'contracts' && result.permissions.can_create_payment_instruction && PAYABLE_CONTRACT_STATUSES.includes(row.status) && (row.installments || []).some(PAYABLE_INSTALLMENT) && <Button variant="contained" component={Link} href={payHref(row)}>Bayar angsuran</Button>}{type === 'payments' && REVERSIBLE_PAYMENT_STATUSES.includes(row.status) && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
+    <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{type === 'giros' && <ActionMenu actions={definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status, row))} onSelect={setAction} />}{type !== 'giros' && definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status, row)).map((item) => type === 'contracts' && item[0] === 'restructure' ? <Button key={item[0]} variant="outlined" component={Link} href={`/asset-financing-contracts/${id}/restructure`}>{item[1]}</Button> : <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.payment_channel === 'GIRO' && row.status === 'APPROVED' && result.permissions.can_manage_giro && <Button variant="contained" component={Link} href={`/asset-giros/create?instruction=${id}`}>Terbitkan giro</Button>}{type === 'contracts' && result.permissions.can_manage_giro && PAYABLE_CONTRACT_STATUSES.concat('DRAFT').includes(row.status) && <Button variant="outlined" component={Link} href={`/asset-giros/create?contract=${id}`}>Giro jaminan</Button>}{type === 'contracts' && result.permissions.can_create_payment_instruction && PAYABLE_CONTRACT_STATUSES.includes(row.status) && (row.installments || []).some(PAYABLE_INSTALLMENT) && <Button variant="contained" component={Link} href={payHref(row)}>Bayar angsuran</Button>}{type === 'payments' && REVERSIBLE_PAYMENT_STATUSES.includes(row.status) && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
       <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{FIELD_LABELS[key] || humanize(key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{value === null || value === '' ? '-' : fieldValue(row, key, value)}</Typography></Grid>)}</Grid></Paper>{type === 'contracts' && <InstallmentSchedule contract={row} canPay={result.permissions.can_create_payment_instruction && PAYABLE_CONTRACT_STATUSES.includes(row.status)} />}</Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper><FeatureGuide type={type} status={row.status} /></Grid></Grid>
       </Box>
     </MainCard><MutationDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} />
