@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { Add, DocumentDownload, Edit, TickCircle } from 'iconsax-react';
 
 import { assetEndpoints, getAssetErrorMessage, getAssetPurchasePoPdf, isVersionConflict, runApprovalAction, runPurchaseAction, useAssetDetail, useAssetList, useAssetPurchase } from 'api/asset-purchases';
@@ -12,7 +12,7 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { date, humanize, money, rowValue } from './presentation';
+import { FINANCED_TYPES, date, humanize, money, rowValue } from './presentation';
 import { StateContent, StatusChip } from './shared';
 
 const tabs = [
@@ -21,13 +21,12 @@ const tabs = [
 ];
 
 const sectionEndpoints = {
-  approval: assetEndpoints.approvalSteps, offers: assetEndpoints.offers, financing: assetEndpoints.proposals,
+  approval: assetEndpoints.approvalSteps, offers: assetEndpoints.offers,
   receipts: assetEndpoints.receipts, units: assetEndpoints.units
 };
 
 const sectionConfig = {
   offers: { title: 'Penawaran vendor', permission: 'can_procure', createPath: (id) => `/asset-purchases/${id}/offers/create`, editPath: (id, rowId) => `/asset-purchases/${id}/offers/${rowId}/edit` },
-  financing: { title: 'Proposal pembiayaan', permission: 'can_verify_financing', createPath: (id) => `/asset-purchases/${id}/financing/create`, editPath: (id, rowId) => `/asset-purchases/${id}/financing/${rowId}/edit` },
   receipts: { title: 'Penerimaan aset', permission: 'can_receive', createPath: (id) => `/asset-purchases/${id}/receipts/create`, editPath: (id, rowId) => `/asset-purchases/${id}/receipts/${rowId}/edit` }
 };
 
@@ -105,9 +104,32 @@ function LazyResourceSection({ tab, purchase, permissions, onMutatePurchase }) {
   return <Stack spacing={2}>{config && permissions[config.permission] && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={config.createPath(purchase.id)}>Tambah {config.title}</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind={config?.title || humanize(tab)} canSelect={['offers', 'financing'].includes(tab) && permissions[config?.permission]} onSelect={select} editPath={config?.editPath ? (rowId) => config.editPath(purchase.id, rowId) : null} /></StateContent></Stack>;
 }
 
+/** PRD v1.1 #12 — satu kontrak pembiayaan per pengajuan (tanpa proposal). */
 function ContractSection({ purchase, permissions }) {
-  const result = useAssetList(assetEndpoints.contracts, { asset_purchase_id: purchase.id });
-  return <Box sx={{ mt: 3 }}><Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}><Box><Typography variant="h5">Kontrak dan jadwal angsuran</Typography><Typography variant="body2" color="text.secondary">{purchase.financing_type === 'CASH' ? 'Pembelian tunai tidak memerlukan kontrak pembiayaan.' : 'Jadwal dibentuk backend saat kontrak diaktifkan.'}</Typography></Box>{purchase.financing_type !== 'CASH' && permissions.can_manage_contract && !result.rows.length && <Button startIcon={<Add />} component={Link} href={`/asset-purchases/${purchase.id}/contracts/create`}>Buat kontrak</Button>}</Stack><StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind="Kontrak" editPath={(rowId) => `/asset-financing-contracts/${rowId}`} /></StateContent></Box>;
+  const financed = FINANCED_TYPES.includes(purchase.financing_type);
+  const contracts = (purchase.contracts || []).filter((row) => !row.deleted_at);
+  const hasActive = contracts.some((row) => row.status !== 'CANCELLED');
+  const offerSelected = purchase.status === 'PROCUREMENT' && Boolean(purchase.selected_vendor_offer_id);
+  if (!financed) return <Alert severity="info">Skema {humanize(purchase.financing_type)} tidak memerlukan kontrak pembiayaan — pembayaran langsung ke vendor lewat Instruksi Pembayaran Aset.</Alert>;
+  return <Stack spacing={1.5}>
+    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1}>
+      <Box><Typography variant="h5">Kontrak pembiayaan</Typography><Typography variant="body2" color="text.secondary">Harga aset dari penawaran vendor terpilih; jadwal angsuran terbentuk saat kontrak diaktifkan.</Typography></Box>
+      {permissions.can_manage_contract && !hasActive && <Button variant="contained" startIcon={<Add />} disabled={!offerSelected} component={offerSelected ? Link : 'button'} href={offerSelected ? `/asset-purchases/${purchase.id}/contracts/create` : undefined}>Buat kontrak</Button>}
+    </Stack>
+    {!hasActive && !offerSelected && <Alert severity="warning">Pilih penawaran vendor terlebih dahulu (tab Penawaran Vendor) sebelum membuat kontrak.</Alert>}
+    {contracts.map((row) => <Paper key={row.id} variant="outlined" sx={{ p: 2 }}>
+      <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={1.5}>
+        <Box><Typography fontWeight={700}>{row.contract_number}</Typography><Typography variant="body2" color="text.secondary">{humanize(row.financing_type)} · {humanize(row.ownership_scheme)} · {row.tenor_months} bulan · bunga {Number(row.interest_rate || 0)}% ({humanize(row.interest_method)})</Typography></Box>
+        <Stack direction="row" spacing={1} alignItems="center"><StatusChip status={row.status} /><Button size="small" component={Link} href={`/asset-financing-contracts/${row.id}`}>Buka kontrak & jadwal</Button></Stack>
+      </Stack>
+      <Grid container spacing={2} sx={{ mt: 0.5 }}>
+        <Grid item xs={6} md={3}><Info label="Harga aset" value={money(row.asset_price)} /></Grid>
+        <Grid item xs={6} md={3}><Info label="Uang muka" value={money(row.down_payment_amount)} /></Grid>
+        <Grid item xs={6} md={3}><Info label="Pokok pembiayaan" value={money(row.principal_amount)} /></Grid>
+        <Grid item xs={6} md={3}><Info label="Jatuh tempo" value={date(row.maturity_date)} /></Grid>
+      </Grid>
+    </Paper>)}
+  </Stack>;
 }
 
 function PurchasePayments({ purchase }) {
@@ -194,7 +216,8 @@ export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
       <Box sx={{ p: { xs: 2, md: 3 } }}>
         {tab === 'summary' && <Grid container spacing={2}><Grid item xs={12} md={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi transaksi</Typography><Grid container spacing={2}>{[['Tanggal dokumen', date(purchase.document_date)], ['Jenis aset', humanize(purchase.asset_type)], ['Kategori', purchase.category_code], ['Pembiayaan', humanize(purchase.financing_type)], ['Kepemilikan', humanize(purchase.ownership_scheme)], ['Versi', purchase.version]].map(([label, value]) => <Grid item xs={6} md={4} key={label}><Info label={label} value={value} /></Grid>)}</Grid></Paper></Grid><Grid item xs={12} md={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Organisasi</Typography><Stack spacing={2}><Info label="Bisnis pemohon" value={purchase.requesting_business_name || purchase.requesting_business_id} /><Info label="Cabang pemohon" value={purchase.requesting_branch_name || purchase.requesting_branch_id || '-'} /></Stack></Paper></Grid></Grid>}
         {tab === 'approval' && <ApprovalSection purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
-        {['offers', 'financing', 'receipts', 'units'].includes(tab) && <><LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />{tab === 'financing' && <ContractSection purchase={purchase} permissions={result.permissions} />}</>}
+        {['offers', 'receipts', 'units'].includes(tab) && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
+        {tab === 'financing' && <ContractSection purchase={purchase} permissions={result.permissions} />}
         {tab === 'payments' && <PurchasePayments purchase={purchase} />}
         {['items', 'documents', 'integration', 'audit'].includes(tab) && <RowCards rows={embedded[tab] || []} kind={tabs.find(([value]) => value === tab)?.[1]} />}
       </Box>

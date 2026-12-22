@@ -12,9 +12,9 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, humanize, isOwnershipDisabled, ownershipFor } from './presentation';
+import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, PROVIDER_TYPES, humanize, isOwnershipDisabled, ownershipFor } from './presentation';
 
-const OPTIONAL_FIELDS = ['max_amount', 'effective_to', 'fee_expense_account_source_id', 'current_liability_account_source_id', 'debit_account_source_id', 'contract_id', 'payment_instruction_id', 'notes', 'brand', 'model', 'manufacture_year', 'requesting_branch_id', 'operational_site_id', 'budget_reference'];
+const OPTIONAL_FIELDS = ['max_amount', 'effective_to', 'fee_expense_account_source_id', 'current_liability_account_source_id', 'debit_account_source_id', 'contract_id', 'payment_instruction_id', 'notes', 'brand', 'model', 'manufacture_year', 'requesting_branch_id', 'operational_site_id', 'budget_reference', 'code', 'tax_number', 'address', 'contact_phone', 'contact_email', 'contact_name', 'pic_phone', 'bank_name', 'account_number', 'account_name'];
 
 function isRequired(name) {
   return !OPTIONAL_FIELDS.includes(name);
@@ -34,24 +34,6 @@ export const resourceFieldDefinitions = {
       ['payment_terms', 'Termin pembayaran', 'text'], ['delivery_terms', 'Termin pengiriman', 'text'], ['warranty_terms', 'Garansi', 'text']
     ]
   },
-  financing: {
-    title: 'Proposal Pembiayaan',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals`,
-    updateEndpoint: (purchaseId, rowId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals/${rowId}`,
-    detailEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals`,
-    fields: [
-      ['financing_provider_id', 'ID provider', 'text'], ['financing_product_id', 'ID produk', 'text'],
-      ['proposal_number', 'Nomor proposal', 'text'], ['proposal_date', 'Tanggal proposal', 'date'],
-      ['valid_until', 'Berlaku sampai', 'date'], ['asset_price', 'Harga aset', 'number'],
-      ['down_payment_amount', 'Down payment', 'number'], ['financed_principal', 'Pokok pembiayaan', 'number'],
-      ['tenor_months', 'Tenor (bulan)', 'number'], ['interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['interest_rate', 'Bunga (%)', 'number'], ['installment_amount', 'Nilai angsuran', 'number'],
-      ['balloon_payment_amount', 'Balloon payment', 'number'], ['administration_fee', 'Fee administrasi', 'number'],
-      ['provision_fee', 'Provision fee', 'number'], ['insurance_amount', 'Asuransi', 'number'],
-      ['fiduciary_notary_fee', 'Fee fiduciari/notaris', 'number'], ['other_fee', 'Biaya lain', 'number']
-    ]
-  },
   receipts: {
     title: 'Penerimaan Aset',
     parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
@@ -64,29 +46,6 @@ export const resourceFieldDefinitions = {
       ['location_business_id', 'ID bisnis lokasi', 'text'], ['location_branch_id', 'ID cabang lokasi', 'text'],
       ['quantity_received', 'Quantity diterima', 'number'], ['quantity_accepted', 'Quantity diterima (accepted)', 'number'],
       ['quantity_rejected', 'Quantity ditolak', 'number'], ['notes', 'Catatan', 'text']
-    ]
-  },
-  contracts: {
-    title: 'Kontrak Pembiayaan',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/contracts`,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['contract_number', 'Nomor kontrak', 'text'], ['financing_provider_id', 'ID provider', 'text'],
-      ['financing_type', 'Skema pembiayaan', 'select', FINANCING_TYPES], ['ownership_scheme', 'Kepemilikan', 'select', ['COMPANY_OWNED', 'SGU']],
-      ['legal_owner_type', 'Tipe legal owner', 'select', ['COMPANY', 'FINANCING_PROVIDER']],
-      ['legal_owner_business_id', 'ID bisnis legal owner', 'text'], ['paying_business_id', 'ID perusahaan pembayar', 'text'],
-      ['operational_user_business_id', 'ID pengguna operasional', 'text'], ['currency_code', 'Mata uang', 'select', CURRENCIES],
-      ['asset_price', 'Harga aset', 'number'], ['down_payment_amount', 'Down payment', 'number'],
-      ['principal_amount', 'Pokok pembiayaan', 'number'], ['interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['interest_rate', 'Bunga (%)', 'number'], ['tenor_months', 'Tenor (bulan)', 'number'],
-      ['start_date', 'Tanggal mulai', 'date'], ['maturity_date', 'Jatuh tempo', 'date'],
-      ['buyout_amount', 'Nilai buyout', 'number'], ['finance_pic_user_id', 'ID PIC finance', 'text'],
-      ['liability_account_source_id', 'ID akun liabilitas', 'text'],
-      ['interest_expense_account_source_id', 'ID akun beban bunga', 'text'],
-      ['fee_expense_account_source_id', 'ID akun beban biaya (opsional)', 'text'],
-      ['current_liability_account_source_id', 'ID akun liabilitas lancar (opsional)', 'text']
     ]
   },
   payments: {
@@ -126,30 +85,20 @@ export const resourceFieldDefinitions = {
 
 export const settingsFieldDefinitions = {
   providers: {
-    title: 'Pihak Pembiayaan',
+    title: 'Pihak Pembiayaan (Leasing)',
     parentBase: () => '/financing-providers',
     createEndpoint: () => assetEndpoints.providers,
     updateEndpoint: (id) => assetEndpoints.provider(id),
     listEndpoint: assetEndpoints.providers,
+    // PRD v1.1 #12: jenis disederhanakan; kode otomatis (FP-0001) bila kosong; satu rekening utama.
     fields: [
-      ['code', 'Kode provider', 'text'], ['name', 'Nama legal', 'text'],
-      ['provider_type', 'Jenis provider', 'select', ['BANK', 'LEASING', 'MULTIFINANCE', 'COOPERATIVE', 'INTERNAL', 'OTHER']],
-      ['tax_number', 'NPWP', 'text'], ['contact_name', 'Nama kontak', 'text'],
-      ['contact_email', 'Email', 'email'], ['contact_phone', 'Telepon', 'text'],
-      ['address', 'Alamat', 'text'], ['is_active', 'Status', 'select', ['1', '0']]
-    ]
-  },
-  products: {
-    title: 'Produk Pembiayaan',
-    parentBase: () => '/financing-providers',
-    createEndpoint: () => assetEndpoints.products,
-    updateEndpoint: (id) => assetEndpoints.product(id),
-    listEndpoint: assetEndpoints.products,
-    fields: [
-      ['financing_provider_id', 'ID provider', 'text'], ['code', 'Kode produk', 'text'],
-      ['name', 'Nama produk', 'text'], ['financing_type', 'Skema', 'select', FINANCING_TYPES],
-      ['default_tenor_months', 'Tenor default', 'number'], ['default_interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['default_interest_rate', 'Bunga default (%)', 'number'], ['is_active', 'Status', 'select', ['1', '0']]
+      ['name', 'Nama legal', 'text'], ['provider_type', 'Jenis', 'select', PROVIDER_TYPES],
+      ['code', 'Kode (kosongkan = otomatis)', 'text'], ['tax_number', 'NPWP', 'text'],
+      ['address', 'Alamat', 'text'], ['contact_phone', 'Telepon kantor', 'text'],
+      ['contact_email', 'Email', 'email'], ['contact_name', 'Nama PIC', 'text'],
+      ['pic_phone', 'Telepon PIC', 'text'], ['bank_name', 'Bank (rekening pembayaran angsuran)', 'text'],
+      ['account_number', 'Nomor rekening', 'text'], ['account_name', 'Atas nama rekening', 'text'],
+      ['is_active', 'Status', 'select', ['1', '0']]
     ]
   },
   rules: {
@@ -224,13 +173,13 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
     if (definitionKey === 'offers') return { currency_code: 'IDR' };
     if (definitionKey === 'payments') return { currency_code: 'IDR', allocations: [{ installment_id: '', allocation_type: 'PRINCIPAL', planned_amount: '' }] };
     if (definitionKey === 'giros') return { currency_code: 'IDR' };
-    if (definitionKey === 'contracts') return { currency_code: 'IDR', financing_type: 'BANK_LOAN', ownership_scheme: 'COMPANY_OWNED', interest_method: 'FLAT' };
+    if (definitionKey === 'providers') return { provider_type: 'LEASING', is_active: '1' };
     return {};
   });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (isEdit && existing) setForm({ ...existing, currency_code: existing.currency_code || 'IDR' });
+    if (isEdit && existing) setForm({ ...existing, currency_code: existing.currency_code || 'IDR', ...(typeof existing.is_active === 'boolean' ? { is_active: existing.is_active ? '1' : '0' } : {}) });
   }, [isEdit, existing]);
 
   // Finance lease hanya dengan kepemilikan SGU (PRD Pembelian Aset v1.1).

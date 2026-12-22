@@ -4,6 +4,10 @@ export const ASSET_TYPES = ['VEHICLE', 'HEAVY_EQUIPMENT', 'PROPERTY', 'OTHER'];
 // MULTIFINANCE bukan lagi skema pembiayaan (label tetap ada untuk data lama).
 export const FINANCING_TYPES = ['CASH', 'VENDOR_CREDIT', 'BANK_LOAN', 'FINANCE_LEASE', 'OPERATING_LEASE', 'OTHER'];
 export const OWNERSHIP_SCHEMES = ['COMPANY_OWNED', 'SGU'];
+/** PRD v1.1 #12 — skema yang memerlukan kontrak pembiayaan & metode bunga kontrak. */
+export const FINANCED_TYPES = ['BANK_LOAN', 'FINANCE_LEASE', 'OPERATING_LEASE', 'OTHER'];
+export const INTEREST_METHODS = ['FLAT', 'EFFECTIVE', 'ANNUITY'];
+export const PROVIDER_TYPES = ['BANK', 'LEASING', 'OTHER'];
 /** Skema yang hanya boleh dengan kepemilikan SGU (Milik perusahaan dinonaktifkan). */
 export const SGU_ONLY_FINANCING_TYPES = ['FINANCE_LEASE'];
 export const isOwnershipDisabled = (financingType, scheme) => SGU_ONLY_FINANCING_TYPES.includes(financingType) && scheme !== 'SGU';
@@ -14,7 +18,9 @@ export const CURRENCIES = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'CNY', 'AUD'];
 export const labels = {
   VEHICLE: 'Kendaraan', HEAVY_EQUIPMENT: 'Alat berat', PROPERTY: 'Properti', OTHER: 'Lainnya', NEW: 'Baru', USED: 'Bekas',
   CASH: 'Tunai', VENDOR_CREDIT: 'Kredit vendor', BANK_LOAN: 'Pinjaman bank', MULTIFINANCE: 'Multifinance',
-  FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha'
+  FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha',
+  FLAT: 'Flat', EFFECTIVE: 'Efektif (menurun)', ANNUITY: 'Anuitas (angsuran tetap)', BANK: 'Bank', LEASING: 'Leasing',
+  PROCUREMENT: 'Pengadaan', CONTRACTED: 'Terkontrak', IN_APPROVAL: 'Dalam approval', APPROVED: 'Disetujui'
 };
 
 export const statusColor = (status = '') => {
