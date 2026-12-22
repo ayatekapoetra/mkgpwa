@@ -75,7 +75,7 @@ export default function SiteMonitoringPanel() {
   // DEFECT-3 FIX: default date_ops = localDate() (pola sama production-monitoring/index.js:122).
   // Sebelumnya '' -> Boolean('') selalu false di DailyProductionCard -> fetch tidak pernah jalan
   // di signage device tanpa interaksi user (macet "Memuat data..." selamanya).
-  const [filters, setFilters] = useState({ date_ops: localDate(), area: '', penyewa_id: '', shift_id: '', lokasi_site_id: '', lokasi_pit_id: '' });
+  const [filters, setFilters] = useState({ date_ops: localDate(), area: '', penyewa_id: '', lokasi_site_id: '', lokasi_pit_id: '' });
 
   // Data hooks — semua menerima filter params (kecuali Solar di v1, tapi tetap dikirim untuk future-compat)
   const heStatus = useGetSiteMonitoringHeStatus(filters);
@@ -101,14 +101,21 @@ export default function SiteMonitoringPanel() {
   // Helper: format tanggal filter untuk tampilan
   const dateLabel = filters.date_ops ? moment(filters.date_ops, 'YYYY-MM-DD').format('dddd, D MMM') : 'Today';
 
-  // SITEMON-001 FIX R7 (FIX 2): border 'divider' MUI dark mode default ≈rgba(255,255,255,0.12) nyaris tak
-  // terlihat di kartu TV gelap. Naikkan opacity + boxShadow inset tipis (pola sama persis dgn Panel di
-  // production-monitoring/components/Slides.js baris 32-36) — diterapkan KONSISTEN ke SEMUA 5 kartu
-  // (Daily, Equipment, Solar, Fleet Status Board, Live Alert), tidak beda-beda treatment antar kartu.
+  // SITEMON-001 FIX R7 (FIX 2): border 'divider' MUI nyaris tak terlihat di kedua mode — dark mode
+  // ≈rgba(255,255,255,0.12) di atas bg hitam, LIGHT MODE (default render app di staging/TV, bg
+  // ~rgb(248,249,250)) 'divider' ≈rgba(0,0,0,0.12) jadi hampir identik dgn bg nyaris putih, jadi tetap
+  // nyaris tak terlihat. Review round 2 (live, computed style) mengonfirmasi hal ini: FIX sebelumnya
+  // cuma menaikkan kontras untuk dark, light tidak disentuh sama sekali (fallback ke 'divider' lama).
+  // Fix: pakai warna solid eksplisit (BUKAN alpha tipis) utk KEDUA mode — dark pakai alpha(white,0.18)+
+  // inset shadow (pola Panel production-monitoring/Slides.js), light pakai abu-abu gelap solid
+  // (grey[400], jauh lebih kontras vs divider yg grey[300]@12%) + boxShadow outline tipis supaya kartu
+  // putih di atas bg abu terang tetap kelihatan jelas bertepi.
   const cardBorderSx = {
     border: '1px solid',
-    borderColor: dark ? alpha(theme.palette.common.white, 0.18) : 'divider',
-    boxShadow: dark ? `inset 0 1px 0 ${alpha(theme.palette.common.white, 0.08)}` : 'none'
+    borderColor: dark ? alpha(theme.palette.common.white, 0.18) : theme.palette.grey[500],
+    boxShadow: dark
+      ? `inset 0 1px 0 ${alpha(theme.palette.common.white, 0.08)}`
+      : `0 0 0 1px ${alpha(theme.palette.common.black, 0.1)}`
   };
 
   return (
@@ -158,21 +165,8 @@ export default function SiteMonitoringPanel() {
             yang default value='all' non-empty sehingga shrink otomatis) — fix: InputLabelProps shrink
             eksplisit di semua select bervalue bisa kosong (Area/Shift/Penyewa baru). */}
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <TextField
-            select
-            size="small"
-            label="Periode"
-            value={filters.date_ops || ''}
-            onChange={(e) => setFilters((p) => ({ ...p, date_ops: e.target.value }))}
-            sx={{ minWidth: 130 }}
-          >
-            <MenuItem value={localDate()}>Hari Ini</MenuItem>
-            <MenuItem value={moment().subtract(1, 'day').format('YYYY-MM-DD')}>Kemarin</MenuItem>
-            <MenuItem value={moment().subtract(7, 'day').format('YYYY-MM-DD')}>7 Hari Lalu</MenuItem>
-          </TextField>
-
-          {/* Reporting Date — override manual tanggal tunggal, field terpisah dari "Periode" (shortcut),
-              keduanya sinkron karena sama-sama menulis filters.date_ops. */}
+          {/* SITEMON-001 FIX R8: TextField "Periode" (quick-select Hari Ini/Kemarin/7 Hari Lalu) dihapus
+              atas instruksi owner. Kontrol tanggal cukup via Reporting Date di bawah (filters.date_ops). */}
           <TextField
             size="small"
             type="date"
@@ -219,24 +213,6 @@ export default function SiteMonitoringPanel() {
             {filterOptions.penyewa.map((item) => (
               <MenuItem key={item.id} value={String(item.id)}>
                 {item.nama || item.initial || `Penyewa ${item.id}`}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <TextField
-            select
-            size="small"
-            label="Shift"
-            value={filters.shift_id || ''}
-            onChange={(e) => setFilters((p) => ({ ...p, shift_id: e.target.value }))}
-            SelectProps={{ displayEmpty: true }}
-            InputLabelProps={{ shrink: true }}
-            sx={{ minWidth: 120 }}
-          >
-            <MenuItem value="">Semua Shift</MenuItem>
-            {filterOptions.shifts.map((s) => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.shift_name}
               </MenuItem>
             ))}
           </TextField>
