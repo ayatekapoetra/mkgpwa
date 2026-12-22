@@ -21,6 +21,60 @@ const definitions = {
   giros: { title: 'Giro Aset', base: '/asset-giros', hook: useAssetGiro, endpoint: assetEndpoints.giro, actions: [['approve', 'Setujui', 'can_manage_giro'], ['issue', 'Terbitkan', 'can_manage_giro'], ['hand-over', 'Serahkan', 'can_manage_giro'], ['hold', 'Tahan sebagai collateral', 'can_manage_giro'], ['approve-execution', 'Setujui eksekusi', 'can_manage_giro'], ['present', 'Present', 'can_manage_giro'], ['clear', 'Clearing', 'can_clear_giro'], ['bounce', 'Tandai bounced', 'can_clear_giro'], ['return', 'Kembalikan', 'can_manage_giro'], ['void', 'Void', 'can_manage_giro']] }
 };
 
+/**
+ * Penjelasan fitur (bahasa awam) per jenis halaman. `steps` = [status yang relevan, judul, penjelasan];
+ * langkah yang cocok dengan status dokumen saat ini disorot.
+ */
+const FEATURE_GUIDES = {
+  contracts: {
+    intro: 'Kontrak pembiayaan mencatat perjanjian cicilan dengan leasing/bank untuk aset pengajuan ini: pokok hutang, bunga, tenor, dan jadwal angsuran.',
+    steps: [
+      [['DRAFT'], 'Aktifkan', 'Menyatakan kontrak resmi berlaku. Sistem membuat jadwal angsuran, status pengajuan menjadi Terkontrak, dan akuntansi (mkgkeu) mencatat hutang pembiayaan. Hanya untuk kontrak Draft — kontrak yang dibuat dengan "Simpan & aktifkan" sudah aktif.'],
+      [['ACTIVE'], 'Bayar angsuran', 'Setiap jatuh tempo, buat Instruksi Pembayaran Aset yang dialokasikan ke angsuran. Pokok mengurangi hutang, bunga dicatat sebagai biaya. Pengingat muncul H-14, H-7, dan H-1.'],
+      [['ACTIVE', 'SUSPENDED'], 'Restrukturisasi', 'Hanya bila ada perjanjian ulang dengan leasing (tenor/bunga/angsuran berubah). Saat ini tombol ini baru mengubah status menjadi Direstrukturisasi — jadwal angsuran TIDAK diganti. Jangan ditekan tanpa restrukturisasi nyata.'],
+      [['ACTIVE', 'RESTRUCTURED', 'SETTLEMENT_PENDING'], 'Ajukan transfer kepemilikan', 'Khusus Sewa Guna Usaha (SGU): setelah semua angsuran lunas, giro jaminan kembali, dan dokumen kepemilikan (BPKB/sertifikat) diterima. Sistem menolak bila masih ada sisa hutang.'],
+      [['OWNERSHIP_TRANSFER_PENDING'], 'Konfirmasi transfer kepemilikan', 'Dilakukan user lain (bukan yang mengajukan). Aset resmi menjadi milik perusahaan dan kontrak selesai. Tidak ada uang yang bergerak, jadi tanpa jurnal.'],
+    ],
+  },
+  payments: {
+    intro: 'Instruksi pembayaran adalah perintah membayar terkait pengajuan aset — DP ke vendor, angsuran ke leasing, atau biaya lain — yang dieksekusi kasir.',
+    steps: [
+      [['DRAFT'], 'Submit', 'Pembuat mengajukan instruksi untuk disetujui. Masih bisa di-Void bila salah.'],
+      [['SUBMITTED'], 'Setujui', 'Harus user lain (bukan pembuat) — kontrol dua orang untuk pengeluaran uang.'],
+      [['APPROVED'], 'Eksekusi pembayaran', 'Kasir mentransfer/membayar. Saldo kas/bank berkurang, angsuran ditandai terbayar, dan akuntansi (mkgkeu) membuat jurnal: angsuran → hutang + bunga; tanpa kontrak (DP) → uang muka aset.'],
+      [['EXECUTED', 'VERIFIED', 'POSTED'], 'Reversal', 'Membatalkan pembayaran yang sudah dieksekusi (salah nominal/rekening). Hanya Finance Manager/Direksi; saldo kas/bank dikembalikan.'],
+    ],
+  },
+  giros: {
+    intro: 'Giro aset mencatat cek/bilyet giro yang diterbitkan untuk pembayaran atau sebagai jaminan ke leasing.',
+    steps: [
+      [['DRAFT', 'APPROVED', 'ISSUED'], 'Setujui → Terbitkan → Serahkan', 'Giro disetujui, dicetak (nomor giro), lalu diserahkan ke penerima. Belum ada uang keluar.'],
+      [['HANDED_OVER', 'PRESENTED'], 'Present → Cair', 'Penerima mencairkan giro ke bank. Pembayaran baru dianggap terjadi saat giro CAIR — saat itulah saldo bank berkurang dan jurnal dibuat.'],
+      [['HANDED_OVER', 'HELD_AS_COLLATERAL'], 'Giro jaminan', 'Giro jaminan tidak mengurangi hutang. Dikembalikan saat kontrak lunas, atau dieksekusi (dicairkan leasing) bila perusahaan gagal bayar — eksekusi butuh persetujuan.'],
+      [['BOUNCED'], 'Ditolak bank', 'Giro kosong/ditolak: ganti dengan giro baru atau proses sengketa. Hutang tetap ada.'],
+    ],
+  },
+};
+
+function FeatureGuide({ type, status }) {
+  const guide = FEATURE_GUIDES[type];
+  if (!guide) return null;
+  return <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}>
+    <Typography variant="h5">Penjelasan fitur</Typography>
+    <Divider sx={{ my: 2 }} />
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{guide.intro}</Typography>
+    <Stack spacing={1.25}>
+      {guide.steps.map(([statuses, title, text]) => {
+        const current = statuses.includes(status);
+        return <Box key={title} sx={{ p: 1.25, borderRadius: 1, border: '1px solid', borderColor: current ? 'primary.main' : 'divider', bgcolor: current ? 'primary.lighter' : 'transparent' }}>
+          <Typography variant="subtitle2" color={current ? 'primary.main' : 'text.primary'}>{title}{current ? ' — berlaku untuk status saat ini' : ''}</Typography>
+          <Typography variant="caption" color="text.secondary" component="div">{text}</Typography>
+        </Box>;
+      })}
+    </Stack>
+  </Paper>;
+}
+
 function ReversePaymentDialog({ open, onClose, onSubmit, loading, user, permissions, instructionNumber }) {
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
@@ -157,7 +211,7 @@ export default function AssetRegisterDetail({ type, id }) {
   return <>
     <Breadcrumbs custom heading={definition.title} links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: definition.title, to: definition.base }, { title: String(id) }]} />
     <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{definition.actions.filter((item) => result.permissions[item[2]]).map((item) => <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.status === 'EXECUTED' && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
-      <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{humanize(key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{key.includes('amount') || key.includes('principal') ? money(value, row.currency_code) : key.includes('date') ? date(value) : humanize(value)}</Typography></Grid>)}</Grid></Paper></Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper></Grid></Grid>
+      <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{humanize(key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{key.includes('amount') || key.includes('principal') ? money(value, row.currency_code) : key.includes('date') ? date(value) : humanize(value)}</Typography></Grid>)}</Grid></Paper></Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper><FeatureGuide type={type} status={row.status} /></Grid></Grid>
         {type === 'contracts' && <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}><Typography variant="h5" sx={{ mb: 2 }}>Jadwal angsuran</Typography>{(row.installments || []).length ? <Stack divider={<Divider />} spacing={1.5}>{row.installments.map((item) => <Stack key={item.id} direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between"><Box><Typography fontWeight={700}>Angsuran #{item.installment_number}</Typography><Typography variant="caption">Jatuh tempo {date(item.due_date)}</Typography></Box><Box sx={{ textAlign: { sm: 'right' } }}><Typography>{money(item.outstanding_amount ?? item.total_due, row.currency_code)}</Typography><StatusChip status={item.status} /></Box></Stack>)}</Stack> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk backend saat kontrak diaktifkan.</Typography>}</Paper>}
       </Box>
     </MainCard><MutationDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} />
