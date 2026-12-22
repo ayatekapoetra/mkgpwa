@@ -31,9 +31,11 @@ const COLORS = {
 // kolom yang dirender persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide
 // kosong/unit hilang kalau dua angka ini tidak sinkron).
 const GRID_WIDTH_PX = 1102; // FIX R10: TETAP 1102, match lebar card luar Fleet Status Board baru
-const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px)
-const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 125px + 7 gap pas ke GRID_WIDTH_PX (lihat COLUMN_GAP_PX)
-const COLUMN_GAP_PX = (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS * BOX_W_PX) / (SITE_SLIDE_COLUMNS - 1); // ~14.571px
+const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16.
+const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 125px, TETAP 8 kolom (tidak lagi harus pas ke GRID_WIDTH_PX, lihat COLUMN_GAP_PX FIX R16)
+const COLUMN_GAP_PX = 8; // FIX R16: gap antar box dipersempit jadi FIXED 8px (sebelumnya dihitung otomatis ~14.571px dari formula
+// (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS*BOX_W_PX)/(SITE_SLIDE_COLUMNS-1)). Grid 8*125 + 7*8 = 1056px, lebih kecil dari
+// GRID_WIDTH_PX 1102px -> grid rata kiri, sisa ruang kosong ~46px di kanan card (WAJAR, bukan bug).
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
