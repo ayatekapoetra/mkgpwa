@@ -14,7 +14,8 @@ export const CURRENCIES = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'CNY', 'AUD'];
 export const labels = {
   VEHICLE: 'Kendaraan', HEAVY_EQUIPMENT: 'Alat berat', PROPERTY: 'Properti', OTHER: 'Lainnya', NEW: 'Baru', USED: 'Bekas',
   CASH: 'Tunai', VENDOR_CREDIT: 'Kredit vendor', BANK_LOAN: 'Pinjaman bank', MULTIFINANCE: 'Multifinance',
-  FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha'
+  FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha',
+  AVAILABLE: 'Tersedia', INSUFFICIENT: 'Tidak cukup', EXCEPTION_APPROVED: 'Pengecualian disetujui', NOT_APPLICABLE: 'Tidak memakai budget', PENDING: 'Menunggu'
 };
 
 export const statusColor = (status = '') => {

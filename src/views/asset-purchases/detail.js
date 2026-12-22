@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { Add, DocumentDownload, Edit, TickCircle } from 'iconsax-react';
 
 import { assetEndpoints, getAssetErrorMessage, getAssetPurchasePoPdf, isVersionConflict, runApprovalAction, runPurchaseAction, useAssetDetail, useAssetList, useAssetPurchase } from 'api/asset-purchases';
@@ -14,6 +14,7 @@ import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
 import { date, humanize, money, rowValue } from './presentation';
 import { StateContent, StatusChip } from './shared';
+import BudgetCheckDialog, { BUDGET_PASS } from './budget-check';
 
 const tabs = [
   ['summary', 'Ringkasan'], ['items', 'Item'], ['approval', 'Approval'], ['offers', 'Penawaran Vendor'], ['financing', 'Pembiayaan'],
@@ -48,7 +49,11 @@ function ApprovalSection({ purchase, permissions, onMutatePurchase }) {
   const result = useAssetList(assetEndpoints.approvalSteps(purchase.id));
   const [action, setAction] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const active = result.rows.find((row) => ['PENDING', 'ACTIVE'].includes(row.status) || row.is_actionable);
+  // Step Pemeriksaan Budget baru bisa disetujui setelah cek budget lolos (server: BUDGET_INSUFFICIENT).
+  const budgetStep = active?.step_type === 'BUDGET_REVIEW';
+  const budgetBlocked = budgetStep && !BUDGET_PASS.includes(purchase.budget_status);
   const process = async (payload) => {
     setLoading(true);
     try {
@@ -74,7 +79,7 @@ function ApprovalSection({ purchase, permissions, onMutatePurchase }) {
       setLoading(false);
     }
   };
-  return <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><Stack spacing={1.5}>{result.rows.map((step) => <Paper variant="outlined" sx={{ p: 2 }} key={step.id}><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{step.sequence}. {step.name || humanize(step.step_type)}</Typography><Typography variant="body2" color="text.secondary">{step.approver_name || step.approver_role || humanize(step.approver_type)} · quorum {step.approval_count || 0}/{step.required_approvals || 1}</Typography></Box><StatusChip status={step.status} /></Stack></Paper>)}{permissions.can_approve && active && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}><Button variant="contained" color="success" onClick={() => setAction('approve')}>Setujui step aktif</Button>{permissions.can_reject && <Button color="error" onClick={() => setAction('reject')}>Tolak</Button>}{permissions.can_return && <Button color="warning" onClick={() => setAction('return')}>Kembalikan</Button>}</Stack>}<ActionDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} /></Stack></StateContent>;
+  return <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><Stack spacing={1.5}>{result.rows.map((step) => <Paper variant="outlined" sx={{ p: 2 }} key={step.id}><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{step.sequence}. {step.name || humanize(step.step_type)}</Typography><Typography variant="body2" color="text.secondary">{step.approver_name || step.approver_role || humanize(step.approver_type)} · quorum {step.approval_count || 0}/{step.required_approvals || 1}</Typography></Box><StatusChip status={step.status} /></Stack></Paper>)}{budgetStep && <Alert severity={budgetBlocked ? 'warning' : 'success'} action={permissions.can_verify_budget ? <Button color="inherit" size="small" onClick={() => setBudgetOpen(true)}>{purchase.budget_status && purchase.budget_status !== 'PENDING' ? 'Cek ulang budget' : 'Cek budget'}</Button> : null}>Budget: <b>{humanize(purchase.budget_status || 'PENDING')}</b>{budgetBlocked ? ' — isi cek budget sebelum menyetujui step ini.' : ''}</Alert>}{permissions.can_approve && active && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}><Button variant="contained" color="success" disabled={budgetBlocked} onClick={() => setAction('approve')}>Setujui step aktif</Button>{permissions.can_reject && <Button color="error" onClick={() => setAction('reject')}>Tolak</Button>}{permissions.can_return && <Button color="warning" onClick={() => setAction('return')}>Kembalikan</Button>}</Stack>}<ActionDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} /><BudgetCheckDialog open={budgetOpen} purchase={purchase} onClose={() => setBudgetOpen(false)} onSaved={async () => { await onMutatePurchase?.(); await result.mutate(); }} /></Stack></StateContent>;
 }
 
 function LazyResourceSection({ tab, purchase, permissions, onMutatePurchase }) {
