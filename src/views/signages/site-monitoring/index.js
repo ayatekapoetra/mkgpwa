@@ -42,7 +42,11 @@ moment.locale('id');
 export default function SiteMonitoringPanel() {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
-  const surfaceColor = dark ? alpha('#000', 0.4) : alpha('#fff', 0.08);
+  // SITEMON-001 FIX R13: surfaceColor disamakan PERSIS dgn dailyUi.surface (solid
+  // theme.palette.background.paper di light / '#0c1a29' solid di dark), BUKAN lagi
+  // alpha tipis (alpha('#fff',0.08) nyaris identik dgn background body -> kartu
+  // "seakan transparan"). Pola solid ini konsisten dgn mining-dashboard & production-monitoring.
+  const surfaceColor = dark ? '#0c1a29' : theme.palette.background.paper;
   const tones = theme.palette;
   // DailyProductionCard -> HourlySlide (reuse dari production-monitoring/components/Slides.js)
   // butuh bundle ui.{tones,surface,muted,strong,onBar,dark} (ui.tones NESTED), BUKAN theme.palette
