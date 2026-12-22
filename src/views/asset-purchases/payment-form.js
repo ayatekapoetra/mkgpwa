@@ -124,6 +124,7 @@ function GuidePanel({ active, withContract, summary }) {
  * PRD Pembelian Aset v1.1 — form Tambah Instruksi Pembayaran.
  * Pilihan dari GET /asset-payment-instructions/options; perusahaan pembayar & mata uang diturunkan server dari pengajuan.
  * Angsuran kontrak dipecah otomatis per komponen (pokok, bunga, ...) agar jurnal mkgkeu benar.
+ * Deploy produksi (urutan mkgkeu → be → nextjs, DDL): be/docs/akunting/fitur-pembelian-aset.md §50.
  */
 export default function AssetPaymentForm({ initialPurchaseId = '', initialContractId = '', initialInstallmentId = '' }) {
   const router = useRouter();
