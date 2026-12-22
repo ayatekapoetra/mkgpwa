@@ -43,7 +43,7 @@ const FEATURE_GUIDES = {
       [['DRAFT'], 'Submit', 'Pembuat mengajukan instruksi untuk disetujui. Masih bisa di-Void bila salah.'],
       [['SUBMITTED'], 'Setujui', 'Harus user lain (bukan pembuat) — kontrol dua orang untuk pengeluaran uang. Pengecualian: usertype developer boleh menyetujui instruksi buatannya sendiri (untuk pengujian).'],
       [['APPROVED'], 'Eksekusi pembayaran', 'Kasir mentransfer/membayar. Saldo kas/bank berkurang, angsuran ditandai terbayar, dan akuntansi (mkgkeu) membuat jurnal: angsuran → hutang + bunga; tanpa kontrak (DP) → uang muka aset.'],
-      [['EXECUTED', 'VERIFIED', 'POSTED'], 'Reversal', 'Membatalkan pembayaran yang sudah dieksekusi (salah nominal/rekening). Hanya Finance Manager/Direksi; saldo kas/bank dikembalikan.'],
+      [['EXECUTED', 'VERIFIED', 'POSTED'], 'Reversal', 'Membatalkan pembayaran yang sudah dieksekusi (salah nominal/rekening). Hanya Finance Manager/Direksi. Saldo kas/bank dikembalikan, angsuran dibuka kembali, dan jurnal di mkgkeu otomatis ditolak (belum diposting) atau dibalik (sudah diposting). Ditolak bila periode akuntansinya sudah ditutup.'],
     ],
   },
   giros: {
@@ -182,7 +182,7 @@ function ReversePaymentDialog({ open, onClose, onSubmit, loading, user, permissi
           </Alert>
         ) : (
           <Alert severity="warning" sx={{ mb: 2 }}>
-            Perhatian: Tindakan ini akan membatalkan status pembayaran, mengeksekusi reversing journal pada buku besar, mengembalikan saldo kas/bank, dan mengembalikan status cicilan terkait ke <strong>DUE</strong>.
+            Perhatian: tindakan ini <strong>mengembalikan saldo kas/bank</strong>, membuka kembali angsuran yang dibayar (status kembali <strong>Terjadwal</strong> / Dibayar sebagian), dan mengirim pembatalan ke akuntansi (mkgkeu): jurnal yang belum diposting <strong>ditolak</strong>, jurnal yang sudah diposting <strong>dibalik</strong> otomatis. Reversal ditolak bila jurnalnya sudah diposting di periode yang ditutup.
           </Alert>
         )}
         <TextField
