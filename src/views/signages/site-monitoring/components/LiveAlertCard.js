@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 import { keyframes } from '@mui/material/styles';
 
 import { buildLiveAlertSegments } from '../liveAlert';
+import SolarCard from './SolarCard';
 
 const tickerScroll = keyframes`
   from { transform: translateX(0); }
@@ -18,7 +19,7 @@ const tickerScroll = keyframes`
 const TONE_COLOR = { red: '#ff8a9b', yellow: '#ffe484', grey: '#c7d2db' };
 const TONE_DOT = { red: '🔴', yellow: '🟡', grey: '⚪' };
 
-export default function LiveAlertCard({ rows, updatedLabel }) {
+export default function LiveAlertCard({ rows, updatedLabel, fuelSummary, loadingFuel, errorFuel, surfaceColor, tones }) {
   const segments = buildLiveAlertSegments(rows);
 
   return (
@@ -61,7 +62,9 @@ export default function LiveAlertCard({ rows, updatedLabel }) {
         </Box>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0 }} />
+      <Box sx={{ flex: 1, minHeight: 0 }}>
+        <SolarCard fuelSummary={fuelSummary} loading={loadingFuel} error={errorFuel} surfaceColor={surfaceColor} tones={tones} />
+      </Box>
 
       <Stack direction="row" justifyContent="center" sx={{ flexShrink: 0 }}>
         <Typography sx={{ fontSize: '0.6vw', color: 'text.secondary' }}>

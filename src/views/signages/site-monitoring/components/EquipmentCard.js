@@ -50,8 +50,11 @@ const LABEL_MAP = {
 };
 
 function DonutSVG({ data, size = 60, centerText }) {
-  // Stroke & font ikut scale ukuran donut (donut responsive, bukan fixed).
-  const strokeWidth = Math.max(3, Math.min(8, size * 0.07));
+  // R15 FIX (pertebal donut, instruksi owner): stroke dinaikkan dari 0.07*size (max 8px) ke
+  // 0.11*size (max 13px) agar donut besar (100-120px) terlihat jelas tebal; batas min dinaikkan
+  // 3->5 supaya donut terkecil (36px) juga ikut lebih tebal tanpa menutup radius (radius tetap
+  // >= size*0.25 di seluruh rentang 36-120px, diverifikasi visual di browser).
+  const strokeWidth = Math.max(5, Math.min(13, size * 0.11));
   const radius = size / 2 - strokeWidth;
   const circumference = 2 * Math.PI * radius;
   const centerFontSize = Math.max(9, Math.min(20, size * 0.18));

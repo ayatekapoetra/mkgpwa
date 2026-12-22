@@ -32,7 +32,6 @@ import {
 
 import DailyProductionCard from './components/DailyProductionCard';
 import EquipmentCard from './components/EquipmentCard';
-import SolarCard from './components/SolarCard';
 import FleetStatusBoardCard from './components/FleetStatusBoardCard';
 import LiveAlertCard from './components/LiveAlertCard';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
@@ -104,7 +103,6 @@ export default function SiteMonitoringPanel() {
   }, [lastUpdateTime]);
 
   // Helper: format tanggal filter untuk tampilan
-  const dateLabel = filters.date_ops ? moment(filters.date_ops, 'YYYY-MM-DD').format('dddd, D MMM') : 'Today';
 
   // SITEMON-001 FIX R14: owner — "border kartu ... terlalu gelap, tiru border chart area" (EquipSubCard,
   // `Paper variant="outlined"` di EquipmentCard.js — computed live rgba(219,224,229,0.65), persis
@@ -160,7 +158,6 @@ export default function SiteMonitoringPanel() {
           <Box>
             <Typography color="primary.main" sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800 }}>INTEGRATED CONTROL ROOM</Typography>
             <Typography component="h1" sx={{ fontSize: 'clamp(16px, 2.2vh, 24px)', fontWeight: 900 }}>SITE MONITORING</Typography>
-            <Typography color="text.secondary" sx={{ fontSize: 12 }}>Hari Ini: {dateLabel} · WITA</Typography>
           </Box>
         </Stack>
 
@@ -233,26 +230,19 @@ export default function SiteMonitoringPanel() {
           <DailyProductionCard filters={filters} ui={dailyUi} surfaceColor={surfaceColor} />
         </Box>
 
-        {/* Equipment + Solar (vertical stack, side-col mockup: equip flex:1, solar height:150px tetap) */}
-        <Stack spacing={1} sx={{ minHeight: 0 }}>
-          {/* Equipment */}
-          <Box sx={{ flex: 1, minHeight: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', ...cardBorderSx }}>
-            <EquipmentCard
-              heStatus={heStatus.heStatus}
-              dtStatus={dtStatus.dumpTruckStatus}
-              standbyHeDetail={standbyHeDetail.standbyHeDetail}
-              standbyDtDetail={standbyDtDetail.standbyDtDetail}
-              loading={heStatus.loading || dtStatus.loading}
-              error={heStatus.error || dtStatus.error}
-              surfaceColor={surfaceColor}
-            />
-          </Box>
-
-          {/* Solar — height 150px tetap sesuai mockup (.solar-card{height:150px}) */}
-          <Box sx={{ flex: '0 0 auto', height: 150, borderRadius: 1.5, bgcolor: surfaceColor, p: 1, ...cardBorderSx }}>
-            <SolarCard fuelSummary={fuelSummary.fuelSummary} loading={fuelSummary.loading} error={fuelSummary.error} surfaceColor={surfaceColor} tones={tones} />
-          </Box>
-        </Stack>
+        {/* Equipment — SITEMON-001 R15: Solar dipindah ke dalam Live Alert (Row 2 kol 2),
+            Equipment sekarang full height kolom ini (tidak lagi dibagi dgn Solar 150px). */}
+        <Box sx={{ minHeight: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', ...cardBorderSx }}>
+          <EquipmentCard
+            heStatus={heStatus.heStatus}
+            dtStatus={dtStatus.dumpTruckStatus}
+            standbyHeDetail={standbyHeDetail.standbyHeDetail}
+            standbyDtDetail={standbyDtDetail.standbyDtDetail}
+            loading={heStatus.loading || dtStatus.loading}
+            error={heStatus.error || dtStatus.error}
+            surfaceColor={surfaceColor}
+          />
+        </Box>
       </Box>
 
       {/* ROW 2 (flex 1 1 40% tinggi grid, sesuai mockup): Fleet Status Board (70%) + Live Alert (30%) */}
@@ -267,7 +257,15 @@ export default function SiteMonitoringPanel() {
         {/* Live Alert */}
         <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0, ...cardBorderSx }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <LiveAlertCard rows={fleetStatus.fleetStatus || []} updatedLabel={updatedLabel} />
+            <LiveAlertCard
+              rows={fleetStatus.fleetStatus || []}
+              updatedLabel={updatedLabel}
+              fuelSummary={fuelSummary.fuelSummary}
+              loadingFuel={fuelSummary.loading}
+              errorFuel={fuelSummary.error}
+              surfaceColor={surfaceColor}
+              tones={tones}
+            />
           </Box>
         </Box>
       </Box>
