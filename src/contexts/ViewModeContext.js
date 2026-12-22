@@ -42,6 +42,120 @@ function readStoredMode() {
   }
 }
 
+// SITEMON-001 FIX R20: Android TV / Smart TV browser (TV Bro dkk di Sharp
+// Aquos dsb) melaporkan window.innerWidth JAUH lebih kecil dari resolusi
+// fisik TV (density scaling layer bawaan Android TV) — akibatnya mode 'tv'
+// jadi mengecil total (scale << 1). Untuk viewMode === 'tv' SAJA, basis
+// scale dipindah ke window.screen.width (resolusi layar fisik, tidak
+// dipengaruhi density layer tsb di kebanyakan TV browser), fallback ke
+// window.innerWidth kalau screen.width tidak tersedia/0. Mode desktop/mobile
+// TETAP pakai window.innerWidth seperti sebelumnya (tidak disentuh).
+function readQueryParam(name) {
+  if (typeof window === 'undefined') return null;
+  try {
+    return new URLSearchParams(window.location.search).get(name);
+  } catch {
+    return null;
+  }
+}
+
+// Fallback manual utk operator lapangan kalau deteksi otomatis screen.width
+// ternyata tidak reliable juga di device TV tertentu: ?tvWidth=1920 override
+// basis lebar mode TV secara eksplisit (hanya berlaku saat viewMode==='tv').
+function readForcedTvWidth() {
+  const raw = readQueryParam('tvWidth');
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function isVmDebugEnabled() {
+  return readQueryParam('__vmdebug') === '1';
+}
+
+// Basis lebar yang dipakai utk menghitung scale, tergantung viewMode.
+function measureBasisWidth(viewMode) {
+  if (typeof window === 'undefined') return VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
+  if (viewMode === 'tv') {
+    const forced = readForcedTvWidth();
+    if (forced) return forced;
+    const screenWidth = window.screen && window.screen.width;
+    if (screenWidth && screenWidth > 0) return screenWidth;
+    return window.innerWidth;
+  }
+  // desktop/mobile: TIDAK diubah, tetap window.innerWidth seperti semula.
+  return window.innerWidth;
+}
+
+// ==============================|| VIEW MODE DEBUG OVERLAY ||============================== //
+// Aktif HANYA via ?__vmdebug=1 di URL (default TIDAK tampil). Overlay kecil
+// pojok kanan-bawah, menampilkan metrik viewport/screen mentah supaya
+// QA/owner bisa membuka URL ini langsung di TV fisik (mis. Sharp Aquos via
+// TV Bro) dan mengirimkan screenshot angka-angka ini utk verifikasi lapangan
+// sebelum & sesudah fix — kita tidak punya akses fisik ke TV tsb.
+function ViewModeDebugOverlay({ viewMode, basisWidth, targetWidth, scale }) {
+  const [metrics, setMetrics] = useState(null);
+
+  useEffect(() => {
+    function readMetrics() {
+      if (typeof window === 'undefined') return;
+      setMetrics({
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        outerWidth: window.outerWidth,
+        outerHeight: window.outerHeight,
+        screenWidth: window.screen ? window.screen.width : null,
+        screenHeight: window.screen ? window.screen.height : null,
+        devicePixelRatio: window.devicePixelRatio,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
+      });
+    }
+    readMetrics();
+    window.addEventListener('resize', readMetrics);
+    return () => window.removeEventListener('resize', readMetrics);
+  }, []);
+
+  if (!metrics) return null;
+
+  const row = { margin: 0 };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 8,
+        right: 8,
+        zIndex: 999999,
+        background: 'rgba(0,0,0,0.85)',
+        color: '#0f0',
+        fontFamily: 'monospace',
+        fontSize: 12,
+        lineHeight: 1.4,
+        padding: '8px 10px',
+        borderRadius: 6,
+        maxWidth: '46vw',
+        wordBreak: 'break-all',
+        pointerEvents: 'none'
+      }}
+    >
+      <p style={row}>[__vmdebug] viewMode={viewMode}</p>
+      <p style={row}>innerWidth x innerHeight = {metrics.innerWidth} x {metrics.innerHeight}</p>
+      <p style={row}>outerWidth x outerHeight = {metrics.outerWidth} x {metrics.outerHeight}</p>
+      <p style={row}>screen.width x screen.height = {metrics.screenWidth} x {metrics.screenHeight}</p>
+      <p style={row}>devicePixelRatio = {metrics.devicePixelRatio}</p>
+      <p style={row}>basisWidth(used) = {basisWidth} | targetWidth = {targetWidth}</p>
+      <p style={row}>scale = {Number.isFinite(scale) ? scale.toFixed(4) : scale}</p>
+      <p style={row}>UA: {metrics.userAgent}</p>
+    </div>
+  );
+}
+
+ViewModeDebugOverlay.propTypes = {
+  viewMode: PropTypes.oneOf(VALID_VIEW_MODES).isRequired,
+  basisWidth: PropTypes.number,
+  targetWidth: PropTypes.number,
+  scale: PropTypes.number
+};
+
 // ==============================|| VIEW MODE SCALE STAGE ||============================== //
 // Membungkus children dalam container lebar tetap sesuai `viewMode`, lalu
 // menerapkan transform: scale(window.innerWidth / targetWidth) supaya hasil
@@ -50,21 +164,26 @@ function readStoredMode() {
 // tidak bergantung pada dukungan <meta viewport>.
 function ViewModeScaleStage({ viewMode, children }) {
   const contentRef = useRef(null);
-  const [windowWidth, setWindowWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE]
-  );
+  const [basisWidth, setBasisWidth] = useState(() => measureBasisWidth(viewMode));
   const [contentHeight, setContentHeight] = useState(0);
+  const [debugEnabled, setDebugEnabled] = useState(false);
 
-  // Lebar window ASLI via resize listener — bukan CSS media query/breakpoint,
-  // supaya scale mengikuti ukuran window fisik secara real-time.
+  useEffect(() => {
+    setDebugEnabled(isVmDebugEnabled());
+  }, []);
+
+  // Basis lebar ASLI via resize listener — bukan CSS media query/breakpoint,
+  // supaya scale mengikuti ukuran window fisik secara real-time. Untuk mode
+  // 'tv' basisnya window.screen.width (lihat measureBasisWidth), mode
+  // desktop/mobile tetap window.innerWidth seperti semula.
   useEffect(() => {
     function handleResize() {
-      setWindowWidth(window.innerWidth);
+      setBasisWidth(measureBasisWidth(viewMode));
     }
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [viewMode]);
 
   // Ukur tinggi konten natural (dirender pada lebar target tetap) supaya
   // container pembungkus luar bisa diset tingginya persis = tinggi hasil
@@ -83,7 +202,7 @@ function ViewModeScaleStage({ viewMode, children }) {
   }, [viewMode]);
 
   const targetWidth = VIEW_MODE_WIDTH[viewMode] || VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
-  const scale = windowWidth > 0 ? windowWidth / targetWidth : 1;
+  const scale = basisWidth > 0 ? basisWidth / targetWidth : 1;
   const scaledHeight = contentHeight > 0 ? contentHeight * scale : undefined;
 
   return (
@@ -98,6 +217,9 @@ function ViewModeScaleStage({ viewMode, children }) {
       >
         {children}
       </div>
+      {debugEnabled && (
+        <ViewModeDebugOverlay viewMode={viewMode} basisWidth={basisWidth} targetWidth={targetWidth} scale={scale} />
+      )}
     </div>
   );
 }
