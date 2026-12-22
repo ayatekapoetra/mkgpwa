@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 
 import { assetEndpoints, getAssetErrorMessage, isVersionConflict, reversePaymentInstruction, runResourceAction, useAssetContract, useAssetGiro, useAssetPayment } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
@@ -31,7 +31,7 @@ const FEATURE_GUIDES = {
     steps: [
       [['DRAFT'], 'Aktifkan', 'Menyatakan kontrak resmi berlaku. Sistem membuat jadwal angsuran, status pengajuan menjadi Terkontrak, dan akuntansi (mkgkeu) mencatat hutang pembiayaan. Hanya untuk kontrak Draft — kontrak yang dibuat dengan "Simpan & aktifkan" sudah aktif.'],
       [['ACTIVE'], 'Bayar angsuran', 'Setiap jatuh tempo, buat Instruksi Pembayaran Aset yang dialokasikan ke angsuran. Pokok mengurangi hutang, bunga dicatat sebagai biaya. Pengingat muncul H-14, H-7, dan H-1.'],
-      [['ACTIVE', 'SUSPENDED'], 'Restrukturisasi', 'Hanya bila ada perjanjian ulang dengan leasing (tenor/bunga/angsuran berubah). Saat ini tombol ini baru mengubah status menjadi Direstrukturisasi — jadwal angsuran TIDAK diganti. Jangan ditekan tanpa restrukturisasi nyata.'],
+      [['ACTIVE', 'SUSPENDED'], 'Restrukturisasi', 'Bila ada perjanjian ulang dengan leasing (tenor/bunga/angsuran berubah): upload tabel angsuran baru dari leasing. Angsuran yang belum dibayar diganti, angsuran lunas tetap, jadwal lama tersimpan di Riwayat restrukturisasi. Bila pokok berubah, selisihnya dijurnal ke akuntansi.'],
       [['ACTIVE', 'RESTRUCTURED', 'SETTLEMENT_PENDING'], 'Ajukan transfer kepemilikan', 'Khusus Sewa Guna Usaha (SGU): setelah semua angsuran lunas, giro jaminan kembali, dan dokumen kepemilikan (BPKB/sertifikat) diterima. Sistem menolak bila masih ada sisa hutang.'],
       [['OWNERSHIP_TRANSFER_PENDING'], 'Konfirmasi transfer kepemilikan', 'Dilakukan user lain (bukan yang mengajukan). Aset resmi menjadi milik perusahaan dan kontrak selesai. Tidak ada uang yang bergerak, jadi tanpa jurnal.'],
     ],
@@ -72,6 +72,37 @@ function FeatureGuide({ type, status }) {
         </Box>;
       })}
     </Stack>
+  </Paper>;
+}
+
+/** PRD v1.1 #16 — tombol aksi kontrak sesuai status (Aktifkan hanya Draft, dst.). Jenis lain: semua tampil. */
+const CONTRACT_ACTION_STATUSES = {
+  activate: ['DRAFT'],
+  restructure: ['ACTIVE', 'SUSPENDED', 'RESTRUCTURED'],
+  'request-ownership-transfer': ['ACTIVE', 'RESTRUCTURED', 'SETTLEMENT_PENDING'],
+  'confirm-ownership-transfer': ['OWNERSHIP_TRANSFER_PENDING']
+};
+const actionVisible = (type, action, status) => type !== 'contracts' || !CONTRACT_ACTION_STATUSES[action] || CONTRACT_ACTION_STATUSES[action].includes(status);
+
+/** Jadwal aktif (bukan RESTRUCTURED) + riwayat versi yang diganti restrukturisasi. */
+function InstallmentSchedule({ contract }) {
+  const [showHistory, setShowHistory] = useState(false);
+  const rows = contract.installments || [];
+  const active = rows.filter((item) => item.status !== 'RESTRUCTURED');
+  const history = rows.filter((item) => item.status === 'RESTRUCTURED');
+  const versions = [...new Set(history.map((item) => Number(item.schedule_version)))].sort((a, b) => a - b);
+  const row = (item) => <TableRow key={item.id}><TableCell>{item.installment_number}</TableCell><TableCell>{date(item.due_date)}</TableCell><TableCell align="right">{money(item.principal_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.interest_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.total_due, contract.currency_code)}</TableCell><TableCell align="right">{money(item.outstanding_amount, contract.currency_code)}</TableCell><TableCell><StatusChip status={item.status} /></TableCell></TableRow>;
+  const head = <TableHead><TableRow><TableCell>No</TableCell><TableCell>Jatuh tempo</TableCell><TableCell align="right">Pokok</TableCell><TableCell align="right">Bunga</TableCell><TableCell align="right">Angsuran</TableCell><TableCell align="right">Sisa</TableCell><TableCell>Status</TableCell></TableRow></TableHead>;
+  return <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+      <Typography variant="h5">Jadwal angsuran{active.length ? ` (${active.length} angsuran)` : ''}</Typography>
+      {history.length > 0 && <Button size="small" onClick={() => setShowHistory((v) => !v)}>{showHistory ? 'Sembunyikan riwayat' : `Riwayat restrukturisasi (${versions.length} versi)`}</Button>}
+    </Stack>
+    {active.length ? <Box sx={{ overflowX: 'auto', maxHeight: 480 }}><Table size="small" stickyHeader>{head}<TableBody>{active.map(row)}</TableBody></Table></Box> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk saat kontrak diaktifkan.</Typography>}
+    {showHistory && versions.map((version) => <Box key={version} sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>Jadwal versi {version} — diganti restrukturisasi</Typography>
+      <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><Table size="small">{head}<TableBody>{history.filter((item) => Number(item.schedule_version) === version).map(row)}</TableBody></Table></Box>
+    </Box>)}
   </Paper>;
 }
 
@@ -210,9 +241,9 @@ export default function AssetRegisterDetail({ type, id }) {
   const values = Object.entries(row).filter(([key, value]) => !excluded.includes(key) && ['string', 'number', 'boolean'].includes(typeof value));
   return <>
     <Breadcrumbs custom heading={definition.title} links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: definition.title, to: definition.base }, { title: String(id) }]} />
-    <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{definition.actions.filter((item) => result.permissions[item[2]]).map((item) => <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.status === 'EXECUTED' && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
+    <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status)).map((item) => type === 'contracts' && item[0] === 'restructure' ? <Button key={item[0]} variant="outlined" component={Link} href={`/asset-financing-contracts/${id}/restructure`}>{item[1]}</Button> : <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.status === 'EXECUTED' && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
       <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{humanize(key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{key.includes('amount') || key.includes('principal') ? money(value, row.currency_code) : key.includes('date') ? date(value) : humanize(value)}</Typography></Grid>)}</Grid></Paper></Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper><FeatureGuide type={type} status={row.status} /></Grid></Grid>
-        {type === 'contracts' && <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}><Typography variant="h5" sx={{ mb: 2 }}>Jadwal angsuran</Typography>{(row.installments || []).length ? <Stack divider={<Divider />} spacing={1.5}>{row.installments.map((item) => <Stack key={item.id} direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between"><Box><Typography fontWeight={700}>Angsuran #{item.installment_number}</Typography><Typography variant="caption">Jatuh tempo {date(item.due_date)}</Typography></Box><Box sx={{ textAlign: { sm: 'right' } }}><Typography>{money(item.outstanding_amount ?? item.total_due, row.currency_code)}</Typography><StatusChip status={item.status} /></Box></Stack>)}</Stack> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk backend saat kontrak diaktifkan.</Typography>}</Paper>}
+        {type === 'contracts' && <InstallmentSchedule contract={row} />}
       </Box>
     </MainCard><MutationDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} />
     <ReversePaymentDialog open={reverseOpen} onClose={() => setReverseOpen(false)} onSubmit={handleReverse} loading={reverseLoading} user={user} permissions={result.permissions} instructionNumber={rowValue(row, 'instruction_number', 'number')} />
