@@ -251,7 +251,7 @@ export default function SiteMonitoringPanel() {
       </Box>
 
       {/* ROW 2 (flex 1 1 40% tinggi grid, sesuai mockup): Fleet Status Board (70%) + Live Alert (30%) */}
-      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '70% 1fr', gap: 1 }}>
+      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '1102px 1fr', gap: 1 }}>
         {/* Fleet Status Board */}
         <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0, ...cardBorderSx }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>

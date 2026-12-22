@@ -30,10 +30,10 @@ const COLORS = {
 // (tidak melebar mengisi 1fr lagi). SITE_SLIDE_COLUMNS dihitung dari GRID_WIDTH_PX/BOX_W_PX agar jumlah
 // kolom yang dirender persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide
 // kosong/unit hilang kalau dua angka ini tidak sinkron).
-const GRID_WIDTH_PX = 1102; // FIX R9: lebar total grid Fleet Status Board (match lebar kartu Daily)
-const BOX_W_PX = 130; // FIX R9: lebar box ID unit (fixed, tidak lagi 1fr)
-const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 130px + 7 gap pas ke GRID_WIDTH_PX (lihat COLUMN_GAP_PX)
-const COLUMN_GAP_PX = (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS * BOX_W_PX) / (SITE_SLIDE_COLUMNS - 1); // ~8.857px
+const GRID_WIDTH_PX = 1102; // FIX R10: TETAP 1102, match lebar card luar Fleet Status Board baru
+const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px)
+const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 125px + 7 gap pas ke GRID_WIDTH_PX (lihat COLUMN_GAP_PX)
+const COLUMN_GAP_PX = (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS * BOX_W_PX) / (SITE_SLIDE_COLUMNS - 1); // ~14.571px
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
@@ -41,7 +41,7 @@ const COLUMN_GAP_PX = (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS * BOX_W_PX) / (SITE_SL
 const BOX_H_VW = 2;
 const GAP_VW = 0.4; // dipakai HANYA utk row-gap vertikal & estimasi capacityRows (ROW_VW) — tinggi tidak disentuh.
 const ROW_VW = BOX_H_VW + GAP_VW;
-const CODE_FONT_VW = 1.15;
+const CODE_FONT_VW = 1.08; // FIX R10: diperkecil dari 1.15 agar pas di box 125px (lihat verifikasi visual)
 
 function SiteUnitBox({ item }) {
   const theme = useTheme();
