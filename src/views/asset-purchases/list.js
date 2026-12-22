@@ -3,14 +3,15 @@
 import { useState } from 'react';
 import useFilterStorage from 'hooks/useFilterStorage';
 import Link from 'next/link';
-import { Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { Add, Filter, SearchNormal1 } from 'iconsax-react';
+import { Button, IconButton, Stack, Typography } from '@mui/material';
+import { Add, Filter, Refresh } from 'iconsax-react';
 
 import { useAssetPurchases } from 'api/asset-purchases';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
 import { APP_DEFAULT_PATH } from 'config';
-import { ASSET_TYPES, FINANCING_TYPES, date, humanize, money, rowValue } from './presentation';
+import AssetPurchaseFilter, { EMPTY_FILTERS } from './filter';
+import { date, humanize, money, rowValue } from './presentation';
 import { ResponsiveResourceRows, StateContent, StatusChip } from './shared';
 
 const columns = [
@@ -21,28 +22,44 @@ const columns = [
   { label: 'Status', render: (row) => <StatusChip status={row.status} /> }
 ];
 
+const INITIAL_FILTERS = { ...EMPTY_FILTERS, page: 1, per_page: 25 };
+
+/** Daftar Pembelian Aset — layout & filter drawer mengikuti Orders Payments. */
 export default function AssetPurchaseList() {
-  const initial = { search: '', status: '', asset_type: '', financing_type: '', page: 1, per_page: 25 };
-  const [filters, setFilters, resetFilters] = useFilterStorage('mkg_filter_asset_purchases', initial);
-  const [draft, setDraft] = useState(filters);
+  const [filters, setFilters, resetFilters] = useFilterStorage('mkg_filter_asset_purchases', INITIAL_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
   const result = useAssetPurchases(filters);
   const canCreate = result.permissions.can_insert;
+  const activeFilters = Object.keys(EMPTY_FILTERS).filter((key) => filters[key]).length;
+
+  const handleApply = (draft) => {
+    setFilters((current) => ({ ...current, ...draft, page: 1 }));
+    setFilterOpen(false);
+  };
+  const handleReset = () => {
+    resetFilters();
+    setFilterOpen(false);
+  };
 
   return <>
     <Breadcrumbs custom heading="Pembelian Aset" links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: 'Accounting/Finance' }, { title: 'Pembelian Aset' }]} />
-    <Box sx={{ p: { xs: 2.5, md: 4 }, mb: 3, borderRadius: 3, color: 'common.white', background: 'linear-gradient(125deg, #172554 0%, #1e3a8a 52%, #0f766e 130%)' }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2} alignItems={{ md: 'center' }}><Box><Typography variant="overline" sx={{ opacity: .8 }}>CAPEX procurement workspace</Typography><Typography variant="h2" color="inherit">Pembelian aset, terkendali dari usulan hingga unit aktif</Typography><Typography sx={{ mt: 1, opacity: .82 }}>Pantau approval, pembiayaan, pembayaran, penerimaan, dan kapitalisasi dalam satu alur.</Typography></Box>{canCreate && <Button component={Link} href="/asset-purchases/create" variant="contained" color="secondary" startIcon={<Add />}>Pengajuan baru</Button>}</Stack>
-    </Box>
-    <MainCard content={false}>
-      <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} sx={{ p: 2 }}>
-        <TextField size="small" placeholder="Cari nomor atau tujuan..." value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} InputProps={{ startAdornment: <SearchNormal1 size={17} style={{ marginRight: 8 }} /> }} sx={{ flex: 1 }} />
-        <TextField select size="small" label="Status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })} sx={{ minWidth: 170 }}><MenuItem value="">Semua status</MenuItem>{['DRAFT', 'IN_APPROVAL', 'APPROVED', 'PROCUREMENT', 'CONTRACTED', 'ACCEPTED', 'ACTIVE', 'COMPLETED'].map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}</TextField>
-        <TextField select size="small" label="Jenis aset" value={draft.asset_type} onChange={(e) => setDraft({ ...draft, asset_type: e.target.value })} sx={{ minWidth: 160 }}><MenuItem value="">Semua aset</MenuItem>{ASSET_TYPES.map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}</TextField>
-        <TextField select size="small" label="Pembiayaan" value={draft.financing_type} onChange={(e) => setDraft({ ...draft, financing_type: e.target.value })} sx={{ minWidth: 180 }}><MenuItem value="">Semua skema</MenuItem>{FINANCING_TYPES.map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}</TextField>
-        <Button variant="contained" startIcon={<Filter size={17} />} onClick={() => setFilters({ ...draft, page: 1 })}>Terapkan</Button>
-        <Button variant="outlined" color="secondary" onClick={() => { resetFilters(); setDraft(initial); }}>Reset</Button>
-      </Stack>
-      <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate} emptyText="Belum ada pengajuan pada filter ini."><ResponsiveResourceRows rows={result.rows} columns={columns} href={(row) => `/asset-purchases/${row.id}`} pagination={result.pagination} setPage={(page) => setFilters({ ...filters, page })} /></StateContent>
+    <MainCard
+      content={false}
+      title={<Typography variant="h5">Pembelian Aset</Typography>}
+      secondary={
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          {canCreate && <Button component={Link} href="/asset-purchases/create" variant="contained" startIcon={<Add />}>Pengajuan baru</Button>}
+          <IconButton color="secondary" onClick={() => result.mutate()} sx={{ border: '1px solid', borderColor: 'divider' }} aria-label="Muat ulang"><Refresh size={20} /></IconButton>
+          <Button variant={activeFilters ? 'contained' : 'outlined'} startIcon={<Filter />} onClick={() => setFilterOpen(true)} data-testid="asset-filter-button">
+            {activeFilters ? ` (${activeFilters})` : ''}
+          </Button>
+        </Stack>
+      }
+    >
+      <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate} emptyText="Belum ada pengajuan pada filter ini.">
+        <ResponsiveResourceRows rows={result.rows} columns={columns} href={(row) => `/asset-purchases/${row.id}`} pagination={result.pagination} setPage={(page) => setFilters({ ...filters, page })} />
+      </StateContent>
     </MainCard>
+    <AssetPurchaseFilter open={filterOpen} params={filters} onClose={() => setFilterOpen(false)} onApply={handleApply} onReset={handleReset} />
   </>;
 }
