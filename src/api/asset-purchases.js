@@ -29,7 +29,7 @@ export const assetEndpoints = {
 };
 
 const permissionNames = [
-  'read', 'insert', 'update', 'remove', 'submit', 'approve', 'reject', 'return', 'procure', 'verify_budget',
+  'read', 'insert', 'update', 'remove', 'submit', 'approve', 'reject', 'return', 'procure',
   'verify_financing', 'verify_legal', 'receive', 'inspect', 'create_payment_instruction', 'approve_payment_instruction',
   'execute_payment', 'reverse_payment', 'manage_giro', 'clear_giro', 'manage_contract', 'capitalize_request', 'configure_approval_matrix',
   'configure_financing_master', 'import', 'view_audit'
