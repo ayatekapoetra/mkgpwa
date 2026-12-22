@@ -35,6 +35,7 @@ import DailyProductionCard from './components/DailyProductionCard';
 import EquipmentCard from './components/EquipmentCard';
 import FleetStatusBoardCard from './components/FleetStatusBoardCard';
 import LiveAlertCard from './components/LiveAlertCard';
+import LiveAlertTicker from './components/LiveAlertTicker';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
@@ -180,7 +181,7 @@ export default function SiteMonitoringPanel() {
         alignItems={{ lg: 'center' }}
         sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', pb: 1, mb: 1 }}
       >
-        <Stack direction="row" spacing={1.5} alignItems="center">
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexShrink: 0 }}>
           <Box
             role="img"
             aria-label="Logo Site Monitoring"
@@ -206,12 +207,24 @@ export default function SiteMonitoringPanel() {
           </Box>
         </Stack>
 
+        {/* SITEMON-001 FIX R24: running text (ticker) dipindah ke header atas instruksi owner —
+            "running text saya letakkan saja di header antara tulisan site monitoring (sisi kiri)
+            dan filter (sisi kanan)". Klarifikasi PM/owner: ticker MENGISI ruang kosong yang SUDAH
+            ADA secara alami di tengah header (karena justifyContent="space-between" dgn 2 child
+            flexShrink:0 sebelumnya), BUKAN menggeser/mengecilkan judul atau filter — flex:1 di sini
+            otomatis mengambil persis ruang kosong itu tanpa mendorong apa pun. Hanya tampil mulai lg
+            (sejajar dengan judul kiri & filter kanan); di bawah lg header jadi kolom (judul→ticker→
+            filter bertumpuk), jadi ticker tetap full-width di situ. */}
+        <Box sx={{ flex: { lg: 1 }, minWidth: 0, width: { xs: '100%', lg: 'auto' } }}>
+          <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
+        </Box>
+
         {/* SITEMON-001 FIX R7 (FIX 1): tambah Penyewa + Reporting Date (sebelumnya cuma quick-select
             "Periode"). Area/Shift SEBELUMNYA overlap label<->value karena TextField select dgn
             SelectProps.displayEmpty=true + value='' tidak auto-shrink label MUI (beda dgn mining-dashboard
             yang default value='all' non-empty sehingga shrink otomatis) — fix: InputLabelProps shrink
             eksplisit di semua select bervalue bisa kosong (Area/Shift/Penyewa baru). */}
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ flexShrink: 0 }}>
           {/* SITEMON-001 FIX R8: TextField "Periode" (quick-select Hari Ini/Kemarin/7 Hari Lalu) dihapus
               atas instruksi owner. Kontrol tanggal cukup via Reporting Date di bawah (filters.date_ops). */}
           <TextField
@@ -290,8 +303,15 @@ export default function SiteMonitoringPanel() {
         </Box>
       </Box>
 
-      {/* ROW 2 (flex 1 1 40% tinggi grid, sesuai mockup): Fleet Status Board (70%) + Live Alert (30%) */}
-      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '1102px 1fr', gap: 1 }}>
+      {/* ROW 2 (flex 1 1 40% tinggi grid, sesuai mockup): Fleet Status Board diperlebar, Live Alert dipersempit.
+          SITEMON-001 FIX R24 — instruksi owner: Live Alert sekarang HANYA Solar Keluar + Stock (ditumpuk),
+          jadi lebarnya diukur dari konten real (label terpanjang "Stock Tersisa (semua tangki)" ~162px +
+          padding SolarCard p:1.25 (~20px) + padding outer card p:1 (~16px) ≈ 198px minimum; 280px dipilih
+          supaya ada margin aman utk angka besar (diuji sampai 7 digit ~178px) tanpa terlihat sempit/terpotong,
+          sesuai instruksi owner "mungkin cukup ~250-350px, SILAKAN UKUR dari konten real". Sisa lebar row2
+          (1904px dikurangi gap 8px dikurangi 280px) = 1616px untuk Fleet Status Board — match persis dgn
+          GRID_WIDTH_PX di FleetStatusBoardCard.js (TETAP 11 kolom muat, lihat komentar di sana). */}
+      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '1616px 280px', gap: 1 }}>
         {/* Fleet Status Board */}
         <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0, ...cardBorderSx }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -299,11 +319,10 @@ export default function SiteMonitoringPanel() {
           </Box>
         </Box>
 
-        {/* Live Alert */}
+        {/* Live Alert — FIX R24: sekarang hanya Solar Keluar + Stock (ditumpuk), kartu jadi lebih sempit */}
         <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0, ...cardBorderSx }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <LiveAlertCard
-              rows={fleetStatus.fleetStatus || []}
               updatedLabel={updatedLabel}
               fuelSummary={fuelSummary.fuelSummary}
               loadingFuel={fuelSummary.loading}

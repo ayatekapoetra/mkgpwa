@@ -26,16 +26,22 @@ const COLORS = {
 };
 
 // SITEMON-001 FIX R9: grid Fleet Status Board & box ID unit kini pakai ukuran fixed px (bukan vw lagi),
-// supaya konsisten lebarnya (1102px) dengan kartu Daily di sebelahnya, dan box ID unit fixed 130x38px
+// supaya konsisten lebarnya dengan kartu di sebelahnya, dan box ID unit fixed 125x38px
 // (tidak melebar mengisi 1fr lagi). SITE_SLIDE_COLUMNS dihitung dari GRID_WIDTH_PX/BOX_W_PX agar jumlah
 // kolom yang dirender persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide
 // kosong/unit hilang kalau dua angka ini tidak sinkron).
-const GRID_WIDTH_PX = 1102; // FIX R10: TETAP 1102, match lebar card luar Fleet Status Board baru
-const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16.
-const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 125px, TETAP 8 kolom (tidak lagi harus pas ke GRID_WIDTH_PX, lihat COLUMN_GAP_PX FIX R16)
-const COLUMN_GAP_PX = 11; // FIX R18: gap antar box diubah jadi FIXED 11px (dari 9px di FIX R17; sebelumnya dihitung otomatis
-// ~14.571px dari formula (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS*BOX_W_PX)/(SITE_SLIDE_COLUMNS-1)). Grid 8*125 + 7*11 = 1077px,
-// lebih kecil dari GRID_WIDTH_PX 1102px -> grid rata kiri, sisa ruang kosong ~25px di kanan card (WAJAR, bukan bug).
+// SITEMON-001 FIX R24: owner — "live alert ditumpuk, memperlebar kartu fleet status board". Live Alert
+// kini hanya Solar Keluar+Stock (lebar diukur ~280px, lihat index.js baris ROW 2), sisa lebar row2 jadi
+// milik Fleet Status Board: 1904px (lebar row2 total) - 8px (gap) - 280px (Live Alert) = 1616px.
+// GRID_WIDTH_PX 1102 -> 1616. SITE_SLIDE_COLUMNS dihitung ulang dari lebar baru (BOX_W_PX/COLUMN_GAP_PX
+// TETAP 125px/11px, tidak boleh diubah — lihat instruksi "yang TIDAK BOLEH diubah" di kartu R24):
+// n kolom muat jika n*125 + (n-1)*11 <= 1616. n=11 -> 11*125+10*11 = 1375+110 = 1485 (muat, sisa ~131px
+// di kanan, grid rata kiri — WAJAR, pola sama seperti FIX R18). n=12 -> 12*125+11*11 = 1500+121 = 1621
+// (OVERFLOW 5px dari 1616, box ke-12 akan terpotong) -> TIDAK dipakai. Jadi 11 kolom per baris, dari 8.
+const GRID_WIDTH_PX = 1616; // FIX R24: 1102 -> 1616 (lihat perhitungan di atas)
+const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16/R24.
+const SITE_SLIDE_COLUMNS = 11; // FIX R24: 8 -> 11 kolom (match GRID_WIDTH_PX 1616px baru, lihat perhitungan di atas)
+const COLUMN_GAP_PX = 11; // FIX R18: gap antar box FIXED 11px. TETAP di FIX R24 (tidak boleh diubah).
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).

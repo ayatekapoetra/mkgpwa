@@ -3,6 +3,9 @@
 // SITEMON-001 (3.4): kartu Solar Keluar & Stock. v1 TIDAK ikut filter Area/Penyewa
 // (keputusan PM pasca-audit BA, lihat PRD §3.7 & komentar kartu t_f8428fd4) — angka
 // selalu agregat semua cabang Fuel aktif.
+// FIX R24: instruksi owner — "Live alert hanya akan berisi solar keluar dan stock dan
+// ditumpuk. Solar keluar diatas dan stock di bawah." direction="row" (sisi-sampingan)
+// diubah jadi "column" (ditumpuk vertikal), Solar Keluar DI ATAS, Stock Tersisa DI BAWAH.
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
@@ -31,7 +34,7 @@ export default function SolarCard({ fuelSummary, loading, error, surfaceColor, t
   const stockPercent = movedTotal > 0 ? Math.min(100, Math.round((stock / movedTotal) * 100)) : 0;
 
   return (
-    <Stack direction="row" spacing={1.25} sx={{ height: '100%' }}>
+    <Stack direction="column" spacing={1.25} sx={{ height: '100%' }}>
       <Box
         sx={{
           flex: 1,
