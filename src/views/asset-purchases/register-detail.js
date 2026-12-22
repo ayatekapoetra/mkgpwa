@@ -91,6 +91,8 @@ function InstallmentSchedule({ contract }) {
   const active = rows.filter((item) => item.status !== 'RESTRUCTURED');
   const history = rows.filter((item) => item.status === 'RESTRUCTURED');
   const versions = [...new Set(history.map((item) => Number(item.schedule_version)))].sort((a, b) => a - b);
+  // Teks satu baris; tabel bergulir horizontal bila kolom tidak muat.
+  const cellSx = { '& th, & td': { whiteSpace: 'nowrap', px: 1.25 } };
   const row = (item) => <TableRow key={item.id}><TableCell>{item.installment_number}</TableCell><TableCell>{date(item.due_date)}</TableCell><TableCell align="right">{money(item.principal_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.interest_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.total_due, contract.currency_code)}</TableCell><TableCell align="right">{money(item.outstanding_amount, contract.currency_code)}</TableCell><TableCell><StatusChip status={item.status} /></TableCell></TableRow>;
   const head = <TableHead><TableRow><TableCell>No</TableCell><TableCell>Jatuh tempo</TableCell><TableCell align="right">Pokok</TableCell><TableCell align="right">Bunga</TableCell><TableCell align="right">Angsuran</TableCell><TableCell align="right">Sisa</TableCell><TableCell>Status</TableCell></TableRow></TableHead>;
   return <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}>
@@ -98,10 +100,10 @@ function InstallmentSchedule({ contract }) {
       <Typography variant="h5">Jadwal angsuran{active.length ? ` (${active.length} angsuran)` : ''}</Typography>
       {history.length > 0 && <Button size="small" onClick={() => setShowHistory((v) => !v)}>{showHistory ? 'Sembunyikan riwayat' : `Riwayat restrukturisasi (${versions.length} versi)`}</Button>}
     </Stack>
-    {active.length ? <Box sx={{ overflowX: 'auto', maxHeight: 480 }}><Table size="small" stickyHeader>{head}<TableBody>{active.map(row)}</TableBody></Table></Box> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk saat kontrak diaktifkan.</Typography>}
+    {active.length ? <Box sx={{ overflowX: 'auto', maxHeight: 480 }}><Table size="small" stickyHeader sx={cellSx}>{head}<TableBody>{active.map(row)}</TableBody></Table></Box> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk saat kontrak diaktifkan.</Typography>}
     {showHistory && versions.map((version) => <Box key={version} sx={{ mt: 2 }}>
       <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>Jadwal versi {version} — diganti restrukturisasi</Typography>
-      <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><Table size="small">{head}<TableBody>{history.filter((item) => Number(item.schedule_version) === version).map(row)}</TableBody></Table></Box>
+      <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><Table size="small" sx={cellSx}>{head}<TableBody>{history.filter((item) => Number(item.schedule_version) === version).map(row)}</TableBody></Table></Box>
     </Box>)}
   </Paper>;
 }
