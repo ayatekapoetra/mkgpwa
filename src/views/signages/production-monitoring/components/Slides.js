@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -264,6 +265,14 @@ export function Slide2({ data, ui, fit }) {
 // `compactKpi` (opsional, default false — TIDAK mengubah perilaku lama di production-monitoring):
 // SITEMON-001 R5, dipakai HANYA oleh site-monitoring/DailyProductionCard supaya tinggi row KPI
 // berkurang signifikan dan chart combo bisa memenuhi sisa tinggi kartu.
+// SITEMON-001 FIX R7 (FIX 3): ComboChart viewBox desain 1000x440 (aspect ≈2.27:1) di-render dgn
+// preserveAspectRatio="xMidYMid meet". Saat compactKpi=true (site-monitoring), kartu Daily jauh lebih
+// pendek relatif ke lebarnya drpd slide production-monitoring penuh layar -> aspect ratio container
+// JAUH lebih lebar dari 2.27:1 -> SVG "meet" nge-letterbox (sisa kosong kiri-kanan) & plot area jadi
+// kecil relatif thd padding+font (unit viewBox tetap). Fix: ukur aspect ratio container ASLI via
+// ResizeObserver, kirim `height` viewBox yang proporsional (bukan 440 tetap) KHUSUS saat compactKpi
+// true, supaya SVG mengisi penuh tanpa letterbox — production-monitoring/mining-dashboard (compactKpi
+// selalu false/undefined di sana) TIDAK terdampak (height tetap 440 seperti semula).
 export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
   const isOre = kind === 'ore';
   const h = data.hourly[kind];
@@ -284,6 +293,30 @@ export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
   const ach = h.achievementPct;
   const achTone = ach >= 100 ? 'success' : ach >= 70 ? 'warning' : 'error';
   const label = isOre ? 'ore' : 'OB';
+
+  // Adaptif viewBox height: default 440 (sama persis perilaku lama) selama belum terukur / bukan
+  // compactKpi. Hanya aktif saat compactKpi=true (eksklusif site-monitoring).
+  const chartBoxRef = useRef(null);
+  const [chartHeight, setChartHeight] = useState(440);
+  useEffect(() => {
+    if (!compactKpi) return undefined;
+    const el = chartBoxRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const w = el.clientWidth;
+      const ht = el.clientHeight;
+      if (w > 0 && ht > 0) setChartHeight(Math.max(220, Math.round((ht / w) * 1000)));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [compactKpi]);
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactKpi ? '0.4vw' : '0.7vw', flex: 1, minHeight: 0 }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: compactKpi ? '0.4vw' : '0.7vw', flexShrink: 0 }}>
@@ -310,15 +343,15 @@ export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
         }
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-          <Box sx={{ flex: 1, minHeight: fit ? 0 : '26vw' }}>
+          <Box ref={chartBoxRef} sx={{ flex: 1, minHeight: fit ? 0 : '26vw' }}>
             <ComboChart
               categories={cats}
               lines={lines}
               rightAxis
-              height={440}
+              height={compactKpi ? chartHeight : 440}
               colors={colors}
               barRatio={0.72}
-              fontScale={0.9}
+              fontScale={compactKpi ? 0.72 : 0.9}
               unit="MT/jam"
               groups={[
                 { from: 0, to: 11, label: 'SHIFT 1 · 07:00–18:00', color: ui.tones.warning },

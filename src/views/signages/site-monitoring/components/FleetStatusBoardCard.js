@@ -27,7 +27,10 @@ const COLORS = {
 
 // Kartu site-monitoring lebih sempit dari board fleet-monitoring penuh layar -> cols lebih kecil.
 const SITE_SLIDE_COLUMNS = 5;
-const BOX_H_VW = 3.6;
+// SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
+// membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
+// tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
+const BOX_H_VW = 2;
 const GAP_VW = 0.4;
 const ROW_VW = BOX_H_VW + GAP_VW;
 const CODE_FONT_VW = 1.15;
@@ -38,6 +41,7 @@ function SiteUnitBox({ item }) {
   const status = String(item.status || '').toLowerCase();
   const visual = getUnitCardVisual(status, darkMode);
   const label = getUnitLabel(item) || '-';
+  // sub/location TIDAK dirender lagi secara visual (FIX R7 FIX 4) — tetap dihitung untuk `tip` tooltip.
   const sub = String(item.kegiatan_name || '').trim() || (STATUS_LABELS[status] || '').toUpperCase();
   const location = String(item.lokasi_pit_nama || '').trim();
   const bd = getBreakdownInfo(item);
@@ -68,14 +72,6 @@ function SiteUnitBox({ item }) {
         <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.05 }}>
           {label}
         </Typography>
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.subColor, textShadow: visual.subShadow, fontSize: '0.55vw', fontWeight: 800, lineHeight: 1.1, mt: '0.1vw' }}>
-          {bd ? bd.line : sub}
-        </Typography>
-        {location && (
-          <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, opacity: 0.75, fontSize: '0.48vw', fontWeight: 600, lineHeight: 1.05 }}>
-            {location}
-          </Typography>
-        )}
       </Box>
     </Tooltip>
   );
