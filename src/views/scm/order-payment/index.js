@@ -7,7 +7,10 @@ import {
   Button,
   IconButton,
   CircularProgress,
+  Badge,
   Stack,
+  Tab,
+  Tabs,
   Typography,
 } from "@mui/material";
 import { Add as AddIcon, Filter as FilterIcon, Refresh as RefreshIcon } from "iconsax-react";
@@ -28,6 +31,7 @@ import OrderPaymentFilter, {
   defaultDateStart,
 } from "./filter";
 import OrderPaymentList from "./list";
+import AssetPaymentList, { useAssetPaymentQueueCount } from "./asset-payments";
 import useFilterStorage from "hooks/useFilterStorage";
 
 const money = (v) =>
@@ -55,6 +59,9 @@ export default function OrderPaymentPage() {
     buildDefaultFilters
   );
   const [filterOpen, setFilterOpen] = useState(false);
+  // Tab "Pembayaran Aset": instruksi pembayaran aset (angsuran leasing/DP), baca-saja di sini.
+  const [tab, setTab] = useState("invoice");
+  const assetQueue = useAssetPaymentQueueCount(params, true);
   const {
     permissions,
     loading: accessLoading,
@@ -200,7 +207,11 @@ export default function OrderPaymentPage() {
       <MainCard
         title={<Typography variant="h5">Orders Payments</Typography>}
         secondary={
-          canRead ? (
+          tab === "asset" ? (
+            <Button variant="contained" startIcon={<AddIcon />} href="/asset-payment-instructions/create">
+              Instruksi Aset
+            </Button>
+          ) : canRead ? (
             <Stack direction="row" spacing={1.5} alignItems="center">
               {permissions?.can_post || permissions?.can_create || permissions?.can_update ? (
                 <Button
@@ -231,7 +242,20 @@ export default function OrderPaymentPage() {
           ) : null
         }
       >
-        {accessLoading || loading ? (
+        <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
+          <Tab value="invoice" label="Pembayaran Faktur" />
+          <Tab
+            value="asset"
+            label={
+              <Badge color="warning" badgeContent={assetQueue} invisible={!assetQueue} sx={{ "& .MuiBadge-badge": { right: -12 } }}>
+                Pembayaran Aset
+              </Badge>
+            }
+          />
+        </Tabs>
+        {tab === "asset" ? (
+          <AssetPaymentList params={params} />
+        ) : accessLoading || loading ? (
           <Box py={6} display="flex" justifyContent="center">
             <CircularProgress size={28} />
           </Box>
