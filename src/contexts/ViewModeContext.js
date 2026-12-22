@@ -72,15 +72,33 @@ function isVmDebugEnabled() {
   return readQueryParam('__vmdebug') === '1';
 }
 
+// SITEMON-001 FIX R21: data real TV Sharp Aquos TVX19B (TV Bro) menunjukkan
+// screen.width (960) TIDAK sama dengan resolusi fisik Full HD (1920) — TV
+// tsb melaporkan screen.width sudah dibagi devicePixelRatio (960 x DPR2 =
+// 1920). Basis R20 (screen.width SAJA) jadi masih separuh di device ini.
+// Basis TV sekarang: screen.width * devicePixelRatio (fallback ke
+// screen.width polos kalau devicePixelRatio tidak valid, lalu ke
+// innerWidth kalau screen.width tidak tersedia). ?tvWidth= override tetap
+// berlaku, TAPI sebagai override basisWidth HASIL AKHIR (setelah dikali
+// devicePixelRatio), bukan sebelum — jadi dicek PALING TERAKHIR.
+function computeTvRawBasisWidth() {
+  if (typeof window === 'undefined') return VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
+  const screenWidth = window.screen && window.screen.width;
+  const dpr = window.devicePixelRatio;
+  if (screenWidth && screenWidth > 0) {
+    if (dpr && dpr > 0) return screenWidth * dpr;
+    return screenWidth;
+  }
+  return window.innerWidth;
+}
+
 // Basis lebar yang dipakai utk menghitung scale, tergantung viewMode.
 function measureBasisWidth(viewMode) {
   if (typeof window === 'undefined') return VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
   if (viewMode === 'tv') {
+    const raw = computeTvRawBasisWidth();
     const forced = readForcedTvWidth();
-    if (forced) return forced;
-    const screenWidth = window.screen && window.screen.width;
-    if (screenWidth && screenWidth > 0) return screenWidth;
-    return window.innerWidth;
+    return forced || raw;
   }
   // desktop/mobile: TIDAK diubah, tetap window.innerWidth seperti semula.
   return window.innerWidth;
@@ -142,6 +160,12 @@ function ViewModeDebugOverlay({ viewMode, basisWidth, targetWidth, scale }) {
       <p style={row}>outerWidth x outerHeight = {metrics.outerWidth} x {metrics.outerHeight}</p>
       <p style={row}>screen.width x screen.height = {metrics.screenWidth} x {metrics.screenHeight}</p>
       <p style={row}>devicePixelRatio = {metrics.devicePixelRatio}</p>
+      {viewMode === 'tv' && (
+        <p style={row}>
+          basisWidth = screen.width({metrics.screenWidth}) * devicePixelRatio({metrics.devicePixelRatio}) ={' '}
+          {metrics.screenWidth && metrics.devicePixelRatio ? metrics.screenWidth * metrics.devicePixelRatio : 'n/a'}
+        </p>
+      )}
       <p style={row}>basisWidth(used) = {basisWidth} | targetWidth = {targetWidth}</p>
       <p style={row}>scale = {Number.isFinite(scale) ? scale.toFixed(4) : scale}</p>
       <p style={row}>UA: {metrics.userAgent}</p>
