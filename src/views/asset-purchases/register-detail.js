@@ -40,7 +40,7 @@ const FEATURE_GUIDES = {
     intro: 'Instruksi pembayaran adalah perintah membayar terkait pengajuan aset — DP ke vendor, angsuran ke leasing, atau biaya lain — yang dieksekusi kasir.',
     steps: [
       [['DRAFT'], 'Submit', 'Pembuat mengajukan instruksi untuk disetujui. Masih bisa di-Void bila salah.'],
-      [['SUBMITTED'], 'Setujui', 'Harus user lain (bukan pembuat) — kontrol dua orang untuk pengeluaran uang.'],
+      [['SUBMITTED'], 'Setujui', 'Harus user lain (bukan pembuat) — kontrol dua orang untuk pengeluaran uang. Pengecualian: usertype developer boleh menyetujui instruksi buatannya sendiri (untuk pengujian).'],
       [['APPROVED'], 'Eksekusi pembayaran', 'Kasir mentransfer/membayar. Saldo kas/bank berkurang, angsuran ditandai terbayar, dan akuntansi (mkgkeu) membuat jurnal: angsuran → hutang + bunga; tanpa kontrak (DP) → uang muka aset.'],
       [['EXECUTED', 'VERIFIED', 'POSTED'], 'Reversal', 'Membatalkan pembayaran yang sudah dieksekusi (salah nominal/rekening). Hanya Finance Manager/Direksi; saldo kas/bank dikembalikan.'],
     ],

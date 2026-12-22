@@ -114,7 +114,7 @@ function GuidePanel({ active, withContract, summary }) {
         </TableBody>
       </Table>
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5 }}>
-        Alur setelah disimpan: <b>Draft</b> → Submit → <b>Setujui</b> (user lain, bukan pembuat) → <b>Eksekusi</b> oleh kasir.
+        Alur setelah disimpan: <b>Draft</b> → Submit → <b>Setujui</b> (user lain, bukan pembuat; developer dikecualikan) → <b>Eksekusi</b> oleh kasir.
       </Typography>
     </Paper>
   </Stack>;
