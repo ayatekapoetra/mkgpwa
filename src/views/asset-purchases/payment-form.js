@@ -16,7 +16,7 @@ import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
 import {
-  ALLOCATION_TYPES, CONTRACT_PURPOSES, MASTER_PAYEE_TYPES, NON_CONTRACT_PURPOSES, PAYEE_TYPES, PAYMENT_CHANNELS, date, humanize, money
+  CONTRACT_PURPOSES, MASTER_PAYEE_TYPES, NON_CONTRACT_PURPOSES, PAYEE_TYPES, PAYMENT_CHANNELS, date, humanize, money
 } from './presentation';
 
 const NO_CONTRACT = 'NONE';
@@ -43,7 +43,7 @@ const GUIDE = {
       ['Angsuran', 'Pilih satu atau beberapa angsuran yang belum lunas. Angsuran pertama yang belum dibayar dipilih otomatis.'],
       ['Rincian alokasi', 'Terisi sendiri sesuai tabel angsuran: pokok dan bunga dipisah karena dijurnal ke akun berbeda. Pokok mengurangi hutang leasing, bunga dicatat sebagai biaya.'],
       ['Bayar sebagian', 'Ubah nilai "Dibayar" bila hanya membayar sebagian. Nilai tidak boleh melebihi sisa.'],
-      ['Denda / biaya', 'Gunakan "Tambah komponen" untuk denda, asuransi, atau administrasi yang ditagih leasing.']
+      ['Denda', 'Gunakan "Tambah denda" bila leasing menagih denda keterlambatan. Denda tidak mengurangi sisa pokok/bunga; dicatat sebagai beban biaya pembiayaan.']
     ]
   },
   nonContract: {
@@ -383,7 +383,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
                         const item = installments.find((i) => String(i.id) === String(row.installment_id));
                         return <TableRow key={row.key}>
                           <TableCell>{row.fixedType ? `#${item?.installment_number ?? '-'}` : <TextField select size="small" value={row.installment_id} onChange={(e) => updateAllocation(row.key, 'installment_id', e.target.value)}>{installments.filter((i) => form.installment_ids.includes(String(i.id))).map((i) => <MenuItem key={i.id} value={String(i.id)}>#{i.installment_number}</MenuItem>)}</TextField>}</TableCell>
-                          <TableCell>{row.fixedType ? humanize(row.allocation_type) : <TextField select size="small" value={row.allocation_type} onChange={(e) => updateAllocation(row.key, 'allocation_type', e.target.value)}>{ALLOCATION_TYPES.filter((t) => !['PRINCIPAL', 'INTEREST'].includes(t)).map((t) => <MenuItem key={t} value={t}>{humanize(t)}</MenuItem>)}</TextField>}</TableCell>
+                          <TableCell>{humanize(row.allocation_type)}{!row.fixedType && <Typography variant="caption" color="text.secondary" component="div">tagihan tambahan</Typography>}</TableCell>
                           <TableCell align="right">{row.max !== null ? money(row.max) : '—'}</TableCell>
                           <TableCell align="right"><TextField size="small" type="number" inputProps={{ min: 0, step: '0.01', style: { textAlign: 'right' } }} value={row.planned_amount} onChange={(e) => updateAllocation(row.key, 'planned_amount', e.target.value)} error={row.max !== null && cents(row.planned_amount) > cents(row.max)} /></TableCell>
                           <TableCell><Tooltip title="Hapus baris"><IconButton size="small" color="error" onClick={() => removeAllocation(row.key)}><Trash size={16} /></IconButton></Tooltip></TableCell>
@@ -393,7 +393,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
                     </TableBody>
                   </Table>
                 </Box>}
-                {form.installment_ids.length > 0 && <Box><Button size="small" startIcon={<Add size={16} />} onClick={addAllocation}>Tambah komponen (denda / asuransi / administrasi)</Button></Box>}
+                {form.installment_ids.length > 0 && <Box><Button size="small" startIcon={<Add size={16} />} onClick={addAllocation}>Tambah denda</Button></Box>}
               </Stack>
             </Section>}
 
