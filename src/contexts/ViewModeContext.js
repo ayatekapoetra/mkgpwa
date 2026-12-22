@@ -27,7 +27,9 @@ export const VIEW_MODE_WIDTH = {
 
 const initialState = {
   viewMode: DEFAULT_VIEW_MODE,
-  setViewMode: () => {}
+  setViewMode: () => {},
+  scale: 1,
+  targetWidth: VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE]
 };
 
 const ViewModeContext = createContext(initialState);
@@ -186,28 +188,14 @@ ViewModeDebugOverlay.propTypes = {
 // VISUAL selalu identik dengan desain target (1920/1440/390), berapa pun
 // lebar window browser sungguhan — bekerja di desktop MAUPUN mobile browser,
 // tidak bergantung pada dukungan <meta viewport>.
-function ViewModeScaleStage({ viewMode, children }) {
+function ViewModeScaleStage({ viewMode, basisWidth, children }) {
   const contentRef = useRef(null);
-  const [basisWidth, setBasisWidth] = useState(() => measureBasisWidth(viewMode));
   const [contentHeight, setContentHeight] = useState(0);
   const [debugEnabled, setDebugEnabled] = useState(false);
 
   useEffect(() => {
     setDebugEnabled(isVmDebugEnabled());
   }, []);
-
-  // Basis lebar ASLI via resize listener — bukan CSS media query/breakpoint,
-  // supaya scale mengikuti ukuran window fisik secara real-time. Untuk mode
-  // 'tv' basisnya window.screen.width (lihat measureBasisWidth), mode
-  // desktop/mobile tetap window.innerWidth seperti semula.
-  useEffect(() => {
-    function handleResize() {
-      setBasisWidth(measureBasisWidth(viewMode));
-    }
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [viewMode]);
 
   // Ukur tinggi konten natural (dirender pada lebar target tetap) supaya
   // container pembungkus luar bisa diset tingginya persis = tinggi hasil
@@ -250,6 +238,7 @@ function ViewModeScaleStage({ viewMode, children }) {
 
 ViewModeScaleStage.propTypes = {
   viewMode: PropTypes.oneOf(VALID_VIEW_MODES).isRequired,
+  basisWidth: PropTypes.number,
   children: PropTypes.node
 };
 
@@ -257,11 +246,32 @@ ViewModeScaleStage.propTypes = {
 
 export function ViewModeProvider({ children }) {
   const [viewMode, setViewModeState] = useState(DEFAULT_VIEW_MODE);
+  // SITEMON-001 FIX R23: basisWidth dipindah ke Provider (sebelumnya hidup di
+  // dalam ViewModeScaleStage) supaya `scale` hasil turunannya bisa diexpose
+  // lewat useViewMode() ke komponen halaman manapun (mis. site-monitoring
+  // index.js) — dipakai utk menghitung tinggi halaman TANPA satuan vh (vh
+  // selalu merujuk viewport FISIK, bukan ruang virtual 1920/1440/390px ini).
+  // Formula scale ITU SENDIRI (measureBasisWidth/computeTvRawBasisWidth,
+  // R20-R22) TIDAK diubah sama sekali, hanya dipindah lokasi state-nya.
+  const [basisWidth, setBasisWidth] = useState(() => measureBasisWidth(DEFAULT_VIEW_MODE));
 
   // Baca localStorage sekali saat mount (client-only; SSR tetap default 'tv').
   useEffect(() => {
     setViewModeState(readStoredMode());
   }, []);
+
+  // Basis lebar ASLI via resize listener — bukan CSS media query/breakpoint,
+  // supaya scale mengikuti ukuran window fisik secara real-time. Untuk mode
+  // 'tv' basisnya window.screen.width (lihat measureBasisWidth), mode
+  // desktop/mobile tetap window.innerWidth seperti semula.
+  useEffect(() => {
+    function handleResize() {
+      setBasisWidth(measureBasisWidth(viewMode));
+    }
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [viewMode]);
 
   const setViewMode = useCallback((mode) => {
     const next = VALID_VIEW_MODES.includes(mode) ? mode : DEFAULT_VIEW_MODE;
@@ -275,11 +285,21 @@ export function ViewModeProvider({ children }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ viewMode, setViewMode }), [viewMode, setViewMode]);
+  const targetWidth = VIEW_MODE_WIDTH[viewMode] || VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
+  const scale = basisWidth > 0 ? basisWidth / targetWidth : 1;
+
+  // value.scale: dipakai halaman (mis. site-monitoring/index.js) utk menghitung
+  // tinggi page = window.innerHeight / scale — dalam ruang koordinat virtual
+  // targetWidth, SELALU identik dgn 100vh lama saat scale===1 (kondisi normal
+  // desktop/mobile sekarang, TIDAK regresi), tapi benar menyesuaikan ruang
+  // virtual saat scale!==1 (mode TV, basisWidth fisik < targetWidth virtual).
+  const value = useMemo(() => ({ viewMode, setViewMode, scale, targetWidth }), [viewMode, setViewMode, scale, targetWidth]);
 
   return (
     <ViewModeContext.Provider value={value}>
-      <ViewModeScaleStage viewMode={viewMode}>{children}</ViewModeScaleStage>
+      <ViewModeScaleStage viewMode={viewMode} basisWidth={basisWidth}>
+        {children}
+      </ViewModeScaleStage>
     </ViewModeContext.Provider>
   );
 }

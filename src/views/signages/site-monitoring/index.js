@@ -15,10 +15,11 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import moment from 'moment';
 import 'moment/locale/id';
 import { localDate } from 'views/operational/mining/fleet-assignment/shared';
+import { useViewMode } from 'contexts/ViewModeContext';
 
 import {
   useGetSiteMonitoringHeStatus,
@@ -121,8 +122,52 @@ export default function SiteMonitoringPanel() {
       : `0 0 0 1px ${alpha(theme.palette.common.black, 0.1)}`
   };
 
+  // SITEMON-001 FIX R23: `height:'100vh'` pada Box pembungkus terluar (lama)
+  // SELALU dihitung terhadap viewport FISIK (window.innerHeight) — tidak
+  // mengikuti ruang virtual `width:1920px` milik ViewModeScaleStage
+  // (contexts/ViewModeContext.js). Di mode TV, viewport fisik jauh lebih
+  // kecil (mis. 540px) daripada tinggi alami desain pada 1920px (~1000px+),
+  // sehingga Box "dipotong" di 540px lalu di-scale 0.5x -> sisa ruang
+  // viewport jadi blank kosong di bawah (lihat laporan owner).
+  //
+  // FIX: pakai `scale` dari useViewMode() (diexpose R23, lihat
+  // ViewModeContext.js — formula scale ITU SENDIRI tidak diubah) untuk
+  // menghitung tinggi page dalam RUANG VIRTUAL target (1920/1440/390px):
+  //   pageHeight = window.innerHeight / scale
+  // Saat scale===1 (kondisi normal desktop/mobile sekarang, basisWidth===
+  // targetWidth) ini PERSIS identik dgn 100vh lama -> TIDAK regresi.
+  // Saat scale!==1 (mode TV, basisWidth fisik < targetWidth virtual) hasilnya
+  // adalah tinggi penuh ruang virtual 1920px (mis. 1080px utk TV 16:9),
+  // sehingga flex children (`flex:'1 1 60%'`/`flex:'1 1 40%'`) tetap punya
+  // parent berukuran EKSPLISIT utk resolve proporsinya, dan
+  // `inner.scrollHeight` yang diukur ViewModeScaleStage jadi benar2
+  // merefleksikan tinggi desain, bukan terpotong vh viewport fisik.
+  // Fallback '100vh' dipakai HANYA saat window belum tersedia (SSR) / scale
+  // belum terukur (render pertama) supaya tidak ada flash of unstyled height.
+  const { scale } = useViewMode();
+  const [pageHeight, setPageHeight] = useState(null);
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const computeHeight = () => {
+      const s = scale > 0 ? scale : 1;
+      setPageHeight(window.innerHeight / s);
+    };
+    computeHeight();
+    window.addEventListener('resize', computeHeight);
+    return () => window.removeEventListener('resize', computeHeight);
+  }, [scale]);
+
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: dark ? '#000' : '#f5f5f5', p: 1 }}>
+    <Box
+      sx={{
+        height: pageHeight ? `${pageHeight}px` : '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        bgcolor: dark ? '#000' : '#f5f5f5',
+        p: 1
+      }}
+    >
       {/* HEADER — konsep disamakan dengan Mining Dashboard (lihat views/signages/mining-dashboard/index.js:53-86):
           badge bulat + eyebrow label + title/subtitle di kiri, filter row TextField select di kanan.
           Filter pakai <TextField select label="..."> (bukan <Select> polos) supaya floating label selalu
