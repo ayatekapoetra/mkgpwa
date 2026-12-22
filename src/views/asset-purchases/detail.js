@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import moment from 'moment';
 import Link from 'next/link';
 import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { Add, DocumentDownload, Edit, TickCircle } from 'iconsax-react';
@@ -157,9 +158,29 @@ function ContractSection({ purchase, permissions }) {
   </Stack>;
 }
 
+/** Kartu instruksi pembayaran: teks informatif (kode pengajuan/kontrak, penerima, rekening), bukan ID. */
+function PaymentCards({ rows }) {
+  const fields = (row) => [
+    ['Pengajuan', row.asset_purchase_number || '-'],
+    ['Kontrak', row.contract_number || 'Tanpa kontrak'],
+    ['Penerima', row.payee_name_snapshot || '-'],
+    ['Tujuan · kanal', `${humanize(row.payment_purpose)} · ${humanize(row.payment_channel)}`],
+    ['Rekening sumber', row.company_wallet_name ? `${row.company_wallet_name}${row.company_wallet_account ? ` (${row.company_wallet_account})` : ''}` : '-'],
+    ['Nilai', money(row.amount, row.currency_code || 'IDR')],
+    ['Jatuh tempo', date(row.due_date)],
+    ['Dibuat pada', row.created_at && moment(row.created_at).isValid() ? moment(row.created_at).format('DD-MM-YYYY HH:mm') : '-']
+  ];
+  return <Grid container spacing={1.5}>{rows.map((row, index) => <Grid item xs={12} md={6} key={row.id}><Card variant="outlined" sx={{ height: '100%' }}><CardContent><Stack spacing={1.25}>
+    <Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="caption" color="text.secondary">Instruksi Pembayaran {index + 1}</Typography><Typography variant="h6">{row.instruction_number}</Typography></Box><StatusChip status={row.status} /></Stack>
+    <Divider />
+    {fields(row).map(([label, value]) => <Stack key={label} direction="row" justifyContent="space-between" gap={2}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="body2" textAlign="right">{value}</Typography></Stack>)}
+    <Box><Button component={Link} href={`/asset-payment-instructions/${row.id}`} variant="outlined" size="small">Buka detail</Button></Box>
+  </Stack></CardContent></Card></Grid>)}</Grid>;
+}
+
 function PurchasePayments({ purchase, permissions }) {
   const result = useAssetList(assetEndpoints.payments, { asset_purchase_id: purchase.id });
-  return <Stack spacing={2}>{permissions.can_create_payment_instruction && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={`/asset-payment-instructions/create?purchase=${purchase.id}`}>Buat instruksi pembayaran</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind="Instruksi Pembayaran" editPath={(rowId) => `/asset-payment-instructions/${rowId}`} /></StateContent></Stack>;
+  return <Stack spacing={2}>{permissions.can_create_payment_instruction && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={`/asset-payment-instructions/create?purchase=${purchase.id}`}>Buat instruksi pembayaran</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><PaymentCards rows={result.rows} /></StateContent></Stack>;
 }
 
 export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
