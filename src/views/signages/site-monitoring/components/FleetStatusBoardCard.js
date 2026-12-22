@@ -25,13 +25,21 @@ const COLORS = {
   nostatus: { main: '#7f93a8', rgb: '127,147,168' }
 };
 
-// Kartu site-monitoring lebih sempit dari board fleet-monitoring penuh layar -> cols lebih kecil.
-const SITE_SLIDE_COLUMNS = 5;
+// SITEMON-001 FIX R9: grid Fleet Status Board & box ID unit kini pakai ukuran fixed px (bukan vw lagi),
+// supaya konsisten lebarnya (1102px) dengan kartu Daily di sebelahnya, dan box ID unit fixed 130x38px
+// (tidak melebar mengisi 1fr lagi). SITE_SLIDE_COLUMNS dihitung dari GRID_WIDTH_PX/BOX_W_PX agar jumlah
+// kolom yang dirender persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide
+// kosong/unit hilang kalau dua angka ini tidak sinkron).
+const GRID_WIDTH_PX = 1102; // FIX R9: lebar total grid Fleet Status Board (match lebar kartu Daily)
+const BOX_W_PX = 130; // FIX R9: lebar box ID unit (fixed, tidak lagi 1fr)
+const SITE_SLIDE_COLUMNS = 8; // 8 kolom x 130px + 7 gap pas ke GRID_WIDTH_PX (lihat COLUMN_GAP_PX)
+const COLUMN_GAP_PX = (GRID_WIDTH_PX - SITE_SLIDE_COLUMNS * BOX_W_PX) / (SITE_SLIDE_COLUMNS - 1); // ~8.857px
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
+// TIDAK diubah di FIX R9 (tinggi box 38px di 1920px sudah sesuai target, dipertahankan).
 const BOX_H_VW = 2;
-const GAP_VW = 0.4;
+const GAP_VW = 0.4; // dipakai HANYA utk row-gap vertikal & estimasi capacityRows (ROW_VW) — tinggi tidak disentuh.
 const ROW_VW = BOX_H_VW + GAP_VW;
 const CODE_FONT_VW = 1.15;
 
@@ -56,7 +64,8 @@ function SiteUnitBox({ item }) {
       <Box
         sx={{
           height: `${BOX_H_VW}vw`,
-          minWidth: 0,
+          width: `${BOX_W_PX}px`,
+          minWidth: `${BOX_W_PX}px`,
           px: '0.3vw',
           display: 'flex',
           flexDirection: 'column',
@@ -98,7 +107,7 @@ function SlideSection({ section }) {
           {status.label} › {kind.label} ({kind.total})
         </Typography>
       )}
-      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SITE_SLIDE_COLUMNS}, 1fr)`, gap: `${GAP_VW}vw`, mb: `${GAP_VW}vw` }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SITE_SLIDE_COLUMNS}, ${BOX_W_PX}px)`, rowGap: `${GAP_VW}vw`, columnGap: `${COLUMN_GAP_PX}px`, mb: `${GAP_VW}vw` }}>
         {units.map((item, i) => (
           <SiteUnitBox key={item.item_id || item.equipment_id || `${getUnitLabel(item)}-${i}`} item={item} />
         ))}
@@ -180,7 +189,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   const { pitIndex, pitCount } = pitPosition(slides, index);
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
+    <Box sx={{ height: '100%', width: '100%', maxWidth: `${GRID_WIDTH_PX}px`, display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0 }}>
         <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.success }}>
           📍 {slide.pitName}
