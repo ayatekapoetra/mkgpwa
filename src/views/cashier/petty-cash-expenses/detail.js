@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Stack, TextField, Typography } from "@mui/material";
-import { DocumentUpload, Edit, Send2, Trash } from "iconsax-react";
+import { DocumentText, DocumentUpload, Edit, Send2, Trash } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import MainCard from "components/MainCard";
@@ -24,6 +24,40 @@ function Info({ label, value }) {
   );
 }
 
+const fileName = (f) => String(f?.url || "").split("?")[0].split("/").pop() || "Lampiran";
+const isImage = (f) => /^(jpe?g|png|webp|gif)$/i.test(String(f?.datatype || "")) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(String(f?.url || ""));
+
+/** Thumbnail lampiran: gambar → pratinjau (klik untuk perbesar), PDF/lainnya → ikon yang membuka tab baru. */
+function AttachmentThumb({ file, busy, onOpen, onRemove }) {
+  const [broken, setBroken] = useState(false);
+  const image = isImage(file) && !broken;
+  const tileSx = { position: "relative", aspectRatio: "1 / 1", border: "1px solid", borderColor: "divider", borderRadius: 1, overflow: "hidden", bgcolor: "action.hover" };
+  return (
+    <Stack spacing={0.5}>
+      <Box sx={tileSx}>
+        {image ? (
+          <Box component="button" type="button" onClick={onOpen} title="Perbesar" sx={{ p: 0, m: 0, border: 0, width: "100%", height: "100%", cursor: "zoom-in", bgcolor: "transparent" }}>
+            <Box component="img" src={file.url} alt={fileName(file)} loading="lazy" onError={() => setBroken(true)} sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          </Box>
+        ) : (
+          <Box component="a" href={file.url} target="_blank" rel="noreferrer" title="Buka lampiran"
+            sx={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 0.5, color: "text.secondary", textDecoration: "none" }}>
+            <DocumentText size={36} />
+            <Typography variant="caption" fontWeight={600}>{String(file.datatype || "file").toUpperCase()}</Typography>
+          </Box>
+        )}
+        {onRemove ? (
+          <IconButton size="small" color="error" disabled={busy} onClick={onRemove} aria-label="Hapus lampiran"
+            sx={{ position: "absolute", top: 4, right: 4, bgcolor: "background.paper", boxShadow: 1, "&:hover": { bgcolor: "background.paper" } }}>
+            <Trash size={16} />
+          </IconButton>
+        ) : null}
+      </Box>
+      <Typography variant="caption" color="text.secondary" noWrap title={fileName(file)}>{fileName(file)}</Typography>
+    </Stack>
+  );
+}
+
 /** PRD-KEU-ENT-001 §18 — detail Petty Cash Expenses: lampiran nota, Ajukan, Hapus draf, Batalkan. */
 export default function PettyCashDetail() {
   const router = useRouter();
@@ -32,6 +66,7 @@ export default function PettyCashDetail() {
   const [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [preview, setPreview] = useState(null);
   const fileRef = useRef(null);
 
   const run = async (fn, success) => {
@@ -124,12 +159,14 @@ export default function PettyCashDetail() {
               ) : null}
             </Stack>
             {!doc.files?.length ? <Typography variant="body2" color="text.secondary">Belum ada lampiran.</Typography> : null}
-            {(doc.files || []).map((f) => (
-              <Stack key={f.id} direction="row" spacing={1} alignItems="center">
-                <a href={f.url} target="_blank" rel="noreferrer">{String(f.url || "").split("/").pop()}</a>
-                {a.can_update ? <IconButton size="small" color="error" disabled={busy} onClick={() => run(() => removePettyCashAttachment(doc.id, f.id), "Lampiran dihapus")}><Trash size={16} /></IconButton> : null}
-              </Stack>
-            ))}
+            {doc.files?.length ? (
+              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1.5 }} data-testid="pcx-thumbs">
+                {doc.files.map((f) => (
+                  <AttachmentThumb key={f.id} file={f} busy={busy} onOpen={() => setPreview(f)}
+                    onRemove={a.can_update ? () => run(() => removePettyCashAttachment(doc.id, f.id), "Lampiran dihapus") : null} />
+                ))}
+              </Box>
+            ) : null}
           </Stack>
 
           {doc.accounting?.length ? (
@@ -153,7 +190,18 @@ export default function PettyCashDetail() {
         </Stack>
       </MainCard>
 
-      <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} maxWidth="lg">
+        <DialogTitle sx={{ pr: 6 }}>{fileName(preview)}</DialogTitle>
+        <DialogContent sx={{ display: "flex", justifyContent: "center" }}>
+          {preview ? <Box component="img" src={preview.url} alt={fileName(preview)} sx={{ maxWidth: "100%", maxHeight: "75vh", objectFit: "contain" }} /> : null}
+        </DialogContent>
+        <DialogActions>
+          {preview ? <Button component="a" href={preview.url} target="_blank" rel="noreferrer">Buka di tab baru</Button> : null}
+          <Button onClick={() => setPreview(null)}>Tutup</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={cancelOpen}onClose={() => setCancelOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Batalkan {doc.kode}?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" mb={2}>Saldo kas kecil dikembalikan dan jurnal di akuntansi ditolak (bila belum di-post) atau dibalik (bila sudah di-post).</Typography>
