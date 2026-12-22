@@ -72,21 +72,22 @@ function isVmDebugEnabled() {
   return readQueryParam('__vmdebug') === '1';
 }
 
-// SITEMON-001 FIX R21: data real TV Sharp Aquos TVX19B (TV Bro) menunjukkan
-// screen.width (960) TIDAK sama dengan resolusi fisik Full HD (1920) — TV
-// tsb melaporkan screen.width sudah dibagi devicePixelRatio (960 x DPR2 =
-// 1920). Basis R20 (screen.width SAJA) jadi masih separuh di device ini.
-// Basis TV sekarang: screen.width * devicePixelRatio (fallback ke
-// screen.width polos kalau devicePixelRatio tidak valid, lalu ke
-// innerWidth kalau screen.width tidak tersedia). ?tvWidth= override tetap
-// berlaku, TAPI sebagai override basisWidth HASIL AKHIR (setelah dikali
-// devicePixelRatio), bukan sebelum — jadi dicek PALING TERAKHIR.
+// SITEMON-001 FIX R22: REVERT R21. ViewModeScaleStage bekerja murni dalam
+// ruang CSS pixel (transform: scale() + overflow: hidden, parent width 100%
+// mengikuti viewport CSS px sebenarnya) — devicePixelRatio TIDAK relevan utk
+// perhitungan ini (itu rasio piksel FISIK per piksel CSS utk ketajaman
+// render, BUKAN ukuran visual/tata-letak). window.screen.width/innerWidth
+// SUDAH merepresentasikan lebar viewport CSS px yang benar; mengalikannya
+// dgn devicePixelRatio (R21) membuat basisWidth lebih besar dari viewport
+// CSS sebenarnya sehingga scale=1 membuat konten OVERFLOW dan terpotong
+// (bukti lapangan: foto TV Sharp Aquos, KPI "Jam Tertinggi" terpotong).
+// Basis TV kembali SAMA PERSIS seperti R20: screen.width SAJA (fallback ke
+// innerWidth kalau screen.width tidak tersedia/0). ?tvWidth= override tetap
+// berlaku sebagai override basisWidth HASIL AKHIR, dicek PALING TERAKHIR.
 function computeTvRawBasisWidth() {
   if (typeof window === 'undefined') return VIEW_MODE_WIDTH[DEFAULT_VIEW_MODE];
   const screenWidth = window.screen && window.screen.width;
-  const dpr = window.devicePixelRatio;
   if (screenWidth && screenWidth > 0) {
-    if (dpr && dpr > 0) return screenWidth * dpr;
     return screenWidth;
   }
   return window.innerWidth;
@@ -159,11 +160,10 @@ function ViewModeDebugOverlay({ viewMode, basisWidth, targetWidth, scale }) {
       <p style={row}>innerWidth x innerHeight = {metrics.innerWidth} x {metrics.innerHeight}</p>
       <p style={row}>outerWidth x outerHeight = {metrics.outerWidth} x {metrics.outerHeight}</p>
       <p style={row}>screen.width x screen.height = {metrics.screenWidth} x {metrics.screenHeight}</p>
-      <p style={row}>devicePixelRatio = {metrics.devicePixelRatio}</p>
+      <p style={row}>devicePixelRatio = {metrics.devicePixelRatio} (info saja, TIDAK dipakai di formula basisWidth)</p>
       {viewMode === 'tv' && (
         <p style={row}>
-          basisWidth = screen.width({metrics.screenWidth}) * devicePixelRatio({metrics.devicePixelRatio}) ={' '}
-          {metrics.screenWidth && metrics.devicePixelRatio ? metrics.screenWidth * metrics.devicePixelRatio : 'n/a'}
+          basisWidth = screen.width({metrics.screenWidth}) ATAU innerWidth({metrics.innerWidth}) jika screen.width tidak tersedia
         </p>
       )}
       <p style={row}>basisWidth(used) = {basisWidth} | targetWidth = {targetWidth}</p>
