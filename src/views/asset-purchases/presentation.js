@@ -13,6 +13,14 @@ export const SGU_ONLY_FINANCING_TYPES = ['FINANCE_LEASE'];
 export const isOwnershipDisabled = (financingType, scheme) => SGU_ONLY_FINANCING_TYPES.includes(financingType) && scheme !== 'SGU';
 export const ownershipFor = (financingType, scheme) => (SGU_ONLY_FINANCING_TYPES.includes(financingType) ? 'SGU' : scheme);
 export const ASSET_CONDITIONS = ['NEW', 'USED'];
+/** Instruksi pembayaran aset (PRD v1.1). */
+export const PAYEE_TYPES = ['FINANCING_PROVIDER', 'VENDOR', 'NOTARY', 'BROKER', 'TAX_AUTHORITY', 'APPRAISER', 'INSURANCE_PROVIDER', 'OTHER'];
+/** Penerima yang dipilih dari Master Pihak Pembiayaan; selain ini nama diketik manual. */
+export const MASTER_PAYEE_TYPES = ['FINANCING_PROVIDER', 'VENDOR', 'INSURANCE_PROVIDER'];
+export const CONTRACT_PURPOSES = ['INSTALLMENT', 'EARLY_SETTLEMENT', 'BUYOUT'];
+export const NON_CONTRACT_PURPOSES = ['DOWN_PAYMENT', 'BOOKING_FEE', 'TAX', 'LEGAL_FEE', 'BROKER_FEE', 'APPRAISAL_FEE', 'INSURANCE', 'OTHER'];
+export const PAYMENT_CHANNELS = ['TRANSFER', 'GIRO', 'CASH', 'VIRTUAL_ACCOUNT', 'AUTO_DEBIT', 'OTHER'];
+export const ALLOCATION_TYPES = ['PRINCIPAL', 'INTEREST', 'INSURANCE', 'ADMINISTRATION', 'PENALTY', 'OTHER'];
 export const CURRENCIES = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'CNY', 'AUD'];
 
 export const labels = {
@@ -20,7 +28,16 @@ export const labels = {
   CASH: 'Tunai', VENDOR_CREDIT: 'Kredit vendor', BANK_LOAN: 'Pinjaman bank', MULTIFINANCE: 'Multifinance',
   FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha',
   FLAT: 'Flat', EFFECTIVE: 'Efektif (menurun)', ANNUITY: 'Anuitas (angsuran tetap)', CUSTOM_SCHEDULE: 'Sesuai tabel leasing (upload)', BANK: 'Bank', LEASING: 'Leasing',
-  PROCUREMENT: 'Pengadaan', CONTRACTED: 'Terkontrak', IN_APPROVAL: 'Dalam approval', APPROVED: 'Disetujui'
+  PROCUREMENT: 'Pengadaan', CONTRACTED: 'Terkontrak', IN_APPROVAL: 'Dalam approval', APPROVED: 'Disetujui',
+  // Instruksi pembayaran aset
+  VENDOR: 'Vendor', FINANCING_PROVIDER: 'Leasing / pihak pembiayaan', NOTARY: 'Notaris', BROKER: 'Broker', TAX_AUTHORITY: 'Kantor pajak',
+  APPRAISER: 'Penilai (appraisal)', INSURANCE_PROVIDER: 'Perusahaan asuransi',
+  BOOKING_FEE: 'Tanda jadi (booking fee)', DOWN_PAYMENT: 'Uang muka (DP)', INSTALLMENT: 'Angsuran', EARLY_SETTLEMENT: 'Pelunasan dipercepat',
+  BUYOUT: 'Buyout (opsi beli)', TAX: 'Pajak', LEGAL_FEE: 'Biaya legal / notaris', BROKER_FEE: 'Fee broker', APPRAISAL_FEE: 'Biaya appraisal', INSURANCE: 'Asuransi',
+  TRANSFER: 'Transfer bank', GIRO: 'Giro', VIRTUAL_ACCOUNT: 'Virtual account', AUTO_DEBIT: 'Auto debit',
+  PRINCIPAL: 'Pokok', INTEREST: 'Bunga', ADMINISTRATION: 'Administrasi', PENALTY: 'Denda',
+  SCHEDULED: 'Terjadwal', DUE: 'Jatuh tempo', OVERDUE: 'Terlambat', PARTIALLY_PAID: 'Dibayar sebagian', PAID: 'Lunas', RESTRUCTURED: 'Direstrukturisasi',
+  SUBMITTED: 'Diajukan', EXECUTED: 'Dieksekusi', VOIDED: 'Dibatalkan', REVERSED: 'Direversal'
 };
 
 export const statusColor = (status = '') => {

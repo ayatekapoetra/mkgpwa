@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Box, Button, Divider, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, Grid, MenuItem, Stack, TextField } from '@mui/material';
 
 import { assetEndpoints, assetMutation, getAssetErrorMessage, isVersionConflict, saveAssetResource, useAssetDetail, useAssetList } from 'api/asset-purchases';
 import { usePurchaseOrderBisnis } from 'api/purchase-orders';
@@ -35,23 +35,7 @@ export const resourceFieldDefinitions = {
       ['quantity_rejected', 'Quantity ditolak', 'number'], ['notes', 'Catatan', 'text']
     ]
   },
-  payments: {
-    title: 'Instruksi Pembayaran',
-    parentBase: () => '/asset-payment-instructions',
-    createEndpoint: () => assetEndpoints.payments,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['asset_purchase_id', 'ID pengajuan', 'text'], ['contract_id', 'ID kontrak', 'text'],
-      ['company_wallet_id', 'ID wallet/rekening sumber', 'text'], ['debit_account_source_id', 'ID akun debit (tanpa kontrak)', 'text'],
-      ['payee_type', 'Jenis penerima', 'select', ['VENDOR', 'FINANCING_PROVIDER', 'NOTARY', 'BROKER', 'TAX_AUTHORITY', 'APPRAISER', 'INSURANCE_PROVIDER', 'OTHER']],
-      ['payee_source_id', 'ID penerima', 'text'], ['payee_name_snapshot', 'Nama penerima', 'text'],
-      ['payment_purpose', 'Tujuan pembayaran', 'select', ['BOOKING_FEE', 'DOWN_PAYMENT', 'INSTALLMENT', 'EARLY_SETTLEMENT', 'BUYOUT', 'TAX', 'LEGAL_FEE', 'BROKER_FEE', 'APPRAISAL_FEE', 'INSURANCE', 'OTHER']],
-      ['payment_channel', 'Kanal', 'select', ['TRANSFER', 'GIRO', 'CASH', 'VIRTUAL_ACCOUNT', 'AUTO_DEBIT', 'OTHER']],
-      ['paying_business_id', 'ID perusahaan pembayar', 'text'], ['currency_code', 'Mata uang', 'select', CURRENCIES],
-      ['amount', 'Nilai', 'number'], ['due_date', 'Jatuh tempo', 'date'], ['notes', 'Catatan', 'text']
-    ]
-  },
+  // Instruksi pembayaran: form khusus views/asset-purchases/payment-form.js (pilihan & alokasi otomatis).
   giros: {
     title: 'Giro Aset',
     parentBase: () => '/asset-giros',
@@ -131,20 +115,6 @@ function FormField({ name, label, type, options, value, onChange, isOptionDisabl
   );
 }
 
-function PaymentAllocationSection({ form, setForm }) {
-  const needsAllocation = Boolean(form.contract_id);
-  if (!needsAllocation) return null;
-  const updateAllocation = (name, value) => setForm((current) => ({ ...current, allocations: [{ ...current.allocations[0], [name]: value }] }));
-  return (
-    <>
-      <Grid item xs={12}><Typography variant="subtitle1" fontWeight={700}>Alokasi angsuran</Typography></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required label="ID installment" value={form.allocations[0].installment_id} onChange={(event) => updateAllocation('installment_id', event.target.value)} /></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required select label="Jenis alokasi" value={form.allocations[0].allocation_type} onChange={(event) => updateAllocation('allocation_type', event.target.value)}>{['PRINCIPAL', 'INTEREST', 'INSURANCE', 'ADMINISTRATION', 'PENALTY', 'OTHER'].map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}</TextField></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required type="number" label="Nilai alokasi" value={form.allocations[0].planned_amount} onChange={(event) => updateAllocation('planned_amount', event.target.value)} /></Grid>
-    </>
-  );
-}
-
 export default function AssetResourceForm({ definitionKey, purchaseId = null, resourceId = null, mode = 'create' }) {
   const router = useRouter();
   const definition = resourceFieldDefinitions[definitionKey] || settingsFieldDefinitions[definitionKey];
@@ -157,7 +127,6 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
   const { row: existing, loading: detailLoading, error: detailError, mutate: mutateDetail } = useAssetDetail(detailEndpoint, Boolean(detailEndpoint));
 
   const [form, setForm] = useState(() => {
-    if (definitionKey === 'payments') return { currency_code: 'IDR', allocations: [{ installment_id: '', allocation_type: 'PRINCIPAL', planned_amount: '' }] };
     if (definitionKey === 'giros') return { currency_code: 'IDR' };
     if (definitionKey === 'providers') return { provider_type: 'LEASING', is_active: '1' };
     return {};
@@ -185,8 +154,7 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
       } else if (isEdit) {
         await saveAssetResource(purchaseId ? definition.updateEndpoint(purchaseId, resourceId) : definition.updateEndpoint(resourceId), form, resourceId, existing?.version);
       } else {
-        const payload = definitionKey === 'payments' ? { ...form, allocations: form.contract_id ? form.allocations : undefined } : form;
-        await assetMutation('post', purchaseId ? definition.createEndpoint(purchaseId) : definition.createEndpoint(), payload);
+        await assetMutation('post', purchaseId ? definition.createEndpoint(purchaseId) : definition.createEndpoint(), form);
       }
       openNotification({ open: true, title: 'success', message: `${definition.title} berhasil ${isEdit ? 'diperbarui' : 'dibuat'}`, alert: { color: 'success' } });
       router.push(parentPath);
@@ -229,7 +197,6 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
               {definition.fields.map(([name, label, type, options]) => (
                 <FormField key={name} name={name} label={label} type={type} options={options} value={form[name]} onChange={(value) => update(name, value)} isOptionDisabled={name === 'ownership_scheme' ? (option) => isOwnershipDisabled(form.financing_type, option) : undefined} />
               ))}
-              {definitionKey === 'payments' && <PaymentAllocationSection form={form} setForm={setForm} />}
             </Grid>
             <Divider />
             <Stack direction={{ xs: 'column-reverse', sm: 'row' }} justifyContent="flex-end" spacing={1}>

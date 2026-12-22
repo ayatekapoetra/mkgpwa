@@ -15,6 +15,7 @@ export const assetEndpoints = {
   contract: (id) => `/asset-financing-contracts/${id}`,
   payments: '/asset-payment-instructions',
   payment: (id) => `/asset-payment-instructions/${id}`,
+  paymentOptions: '/asset-payment-instructions/options',
   giros: '/asset-giros',
   giro: (id) => `/asset-giros/${id}`,
   providers: '/financing-providers',
@@ -132,6 +133,8 @@ export const useAssetContracts = (params, active = true) => useAssetList(assetEn
 export const useAssetPurchase = (id, active = true) => useAssetDetail(id ? assetEndpoints.purchase(id) : null, active);
 export const useAssetPayments = (params, active = true) => useAssetList(assetEndpoints.payments, params, active);
 export const useAssetPayment = (id, active = true) => useAssetDetail(id ? assetEndpoints.payment(id) : null, active);
+/** Pilihan form instruksi pembayaran: pengajuan, rekening, kontrak + angsuran, penerima, akun debit. */
+export const useAssetPaymentOptions = (purchaseId) => useAssetDetail(`${assetEndpoints.paymentOptions}${purchaseId ? `?asset_purchase_id=${purchaseId}` : ''}`);
 export const useAssetGiros = (params, active = true) => useAssetList(assetEndpoints.giros, params, active);
 export const useAssetGiro = (id, active = true) => useAssetDetail(id ? assetEndpoints.giro(id) : null, active);
 

@@ -157,9 +157,9 @@ function ContractSection({ purchase, permissions }) {
   </Stack>;
 }
 
-function PurchasePayments({ purchase }) {
+function PurchasePayments({ purchase, permissions }) {
   const result = useAssetList(assetEndpoints.payments, { asset_purchase_id: purchase.id });
-  return <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind="Instruksi Pembayaran" editPath={(rowId) => `/asset-payment-instructions/${rowId}`} /></StateContent>;
+  return <Stack spacing={2}>{permissions.can_create_payment_instruction && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={`/asset-payment-instructions/create?purchase=${purchase.id}`}>Buat instruksi pembayaran</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind="Instruksi Pembayaran" editPath={(rowId) => `/asset-payment-instructions/${rowId}`} /></StateContent></Stack>;
 }
 
 export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
@@ -244,7 +244,7 @@ export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
         {tab === 'offers' && <VendorSection purchase={purchase} permissions={result.permissions} />}
         {['receipts', 'units'].includes(tab) && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
         {tab === 'financing' && <ContractSection purchase={purchase} permissions={result.permissions} />}
-        {tab === 'payments' && <PurchasePayments purchase={purchase} />}
+        {tab === 'payments' && <PurchasePayments purchase={purchase} permissions={result.permissions} />}
         {['items', 'documents', 'integration', 'audit'].includes(tab) && <RowCards rows={embedded[tab] || []} kind={tabs.find(([value]) => value === tab)?.[1]} />}
       </Box>
     </MainCard>

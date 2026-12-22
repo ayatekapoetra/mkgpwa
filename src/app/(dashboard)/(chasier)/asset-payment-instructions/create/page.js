@@ -1,3 +1,6 @@
-import AssetResourceForm from 'views/asset-purchases/resource-form';
+import AssetPaymentForm from 'views/asset-purchases/payment-form';
 
-export default function Page() { return <AssetResourceForm definitionKey="payments" mode="create" />; }
+// ?purchase=&contract=&installment= — diisi tombol "Bayar angsuran" (halaman kontrak) / "Buat instruksi" (pengajuan).
+export default function Page({ searchParams }) {
+  return <AssetPaymentForm initialPurchaseId={searchParams?.purchase || ''} initialContractId={searchParams?.contract || ''} initialInstallmentId={searchParams?.installment || ''} />;
+}
