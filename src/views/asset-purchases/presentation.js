@@ -1,8 +1,13 @@
 import moment from 'moment';
 
 export const ASSET_TYPES = ['VEHICLE', 'HEAVY_EQUIPMENT', 'PROPERTY', 'OTHER'];
-export const FINANCING_TYPES = ['CASH', 'VENDOR_CREDIT', 'BANK_LOAN', 'MULTIFINANCE', 'FINANCE_LEASE', 'OPERATING_LEASE', 'OTHER'];
+// MULTIFINANCE bukan lagi skema pembiayaan (label tetap ada untuk data lama).
+export const FINANCING_TYPES = ['CASH', 'VENDOR_CREDIT', 'BANK_LOAN', 'FINANCE_LEASE', 'OPERATING_LEASE', 'OTHER'];
 export const OWNERSHIP_SCHEMES = ['COMPANY_OWNED', 'SGU'];
+/** Skema yang hanya boleh dengan kepemilikan SGU (Milik perusahaan dinonaktifkan). */
+export const SGU_ONLY_FINANCING_TYPES = ['FINANCE_LEASE'];
+export const isOwnershipDisabled = (financingType, scheme) => SGU_ONLY_FINANCING_TYPES.includes(financingType) && scheme !== 'SGU';
+export const ownershipFor = (financingType, scheme) => (SGU_ONLY_FINANCING_TYPES.includes(financingType) ? 'SGU' : scheme);
 export const ASSET_CONDITIONS = ['NEW', 'USED'];
 export const CURRENCIES = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'CNY', 'AUD'];
 

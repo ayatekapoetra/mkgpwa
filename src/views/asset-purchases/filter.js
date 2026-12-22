@@ -5,7 +5,8 @@ import { Box, Button, Divider, MenuItem, Stack, SwipeableDrawer, TextField, Typo
 
 import { ASSET_TYPES, FINANCING_TYPES, humanize } from './presentation';
 
-export const PURCHASE_STATUSES = ['DRAFT', 'IN_APPROVAL', 'APPROVED', 'PROCUREMENT', 'CONTRACTED', 'ACCEPTED', 'ACTIVE', 'COMPLETED'];
+// PRD Pembelian Aset v1.1 §21.1 — status yang benar-benar dipakai.
+export const PURCHASE_STATUSES = ['DRAFT', 'IN_APPROVAL', 'RETURNED', 'APPROVED', 'PROCUREMENT', 'FINANCING_REVIEW', 'CONTRACTED', 'ACCEPTED', 'CAPITALIZATION_PENDING', 'COMPLETED', 'REJECTED', 'CANCELLED'];
 export const EMPTY_FILTERS = { search: '', status: '', asset_type: '', financing_type: '' };
 
 /** Drawer filter daftar Pembelian Aset (pola Orders Payments). */

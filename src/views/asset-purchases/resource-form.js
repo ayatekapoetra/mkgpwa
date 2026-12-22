@@ -12,7 +12,7 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, humanize } from './presentation';
+import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, humanize, isOwnershipDisabled, ownershipFor } from './presentation';
 
 const OPTIONAL_FIELDS = ['max_amount', 'effective_to', 'fee_expense_account_source_id', 'current_liability_account_source_id', 'debit_account_source_id', 'contract_id', 'payment_instruction_id', 'notes', 'brand', 'model', 'manufacture_year', 'requesting_branch_id', 'operational_site_id', 'budget_reference'];
 
@@ -170,7 +170,7 @@ export const settingsFieldDefinitions = {
   }
 };
 
-function FormField({ name, label, type, options, value, onChange }) {
+function FormField({ name, label, type, options, value, onChange, isOptionDisabled }) {
   const selectType = type === 'select';
   const inputType = selectType ? 'text' : type;
   return (
@@ -186,7 +186,7 @@ function FormField({ name, label, type, options, value, onChange }) {
         onChange={(event) => onChange(event.target.value)}
       >
         {options?.map((option) => (
-          <MenuItem value={option} key={option}>
+          <MenuItem value={option} key={option} disabled={Boolean(isOptionDisabled?.(option))}>
             {name === 'is_active' ? (option === '1' ? 'Aktif' : 'Nonaktif') : (name === 'currency_code' ? option : humanize(option))}
           </MenuItem>
         ))}
@@ -233,7 +233,10 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
     if (isEdit && existing) setForm({ ...existing, currency_code: existing.currency_code || 'IDR' });
   }, [isEdit, existing]);
 
-  const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+  // Finance lease hanya dengan kepemilikan SGU (PRD Pembelian Aset v1.1).
+  const update = (name, value) => setForm((current) => (name === 'financing_type' && 'ownership_scheme' in current
+    ? { ...current, financing_type: value, ownership_scheme: ownershipFor(value, current.ownership_scheme) }
+    : { ...current, [name]: value }));
 
   const parentPath = purchaseId ? definition.parentBase(purchaseId) : definition.parentBase();
 
@@ -289,7 +292,7 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
             )}
             <Grid container spacing={2}>
               {definition.fields.map(([name, label, type, options]) => (
-                <FormField key={name} name={name} label={label} type={type} options={options} value={form[name]} onChange={(value) => update(name, value)} />
+                <FormField key={name} name={name} label={label} type={type} options={options} value={form[name]} onChange={(value) => update(name, value)} isOptionDisabled={name === 'ownership_scheme' ? (option) => isOwnershipDisabled(form.financing_type, option) : undefined} />
               ))}
               {definitionKey === 'payments' && <PaymentAllocationSection form={form} setForm={setForm} />}
             </Grid>
