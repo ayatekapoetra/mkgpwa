@@ -223,8 +223,9 @@ export default function SiteMonitoringPanel() {
 
       {/* ROW 1 (flex 1 1 60% tinggi grid, sesuai mockup): Daily (58%) + Equipment/Solar side-col (42%) */}
       <Box sx={{ flex: '1 1 60%', minHeight: 0, mb: 1, display: 'grid', gridTemplateColumns: '58% 1fr', gap: 1 }}>
-        {/* Daily Chart */}
-        <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', ...cardBorderSx }}>
+        {/* Daily Chart — SITEMON-001 FIX R12: border+shadow kartu ini dihapus atas instruksi owner
+            (opsi final: hilangkan border, bukan tambah spasi). Background+radius tetap. */}
+        <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', border: 'none', boxShadow: 'none' }}>
           <DailyProductionCard filters={filters} ui={dailyUi} surfaceColor={surfaceColor} />
         </Box>
 

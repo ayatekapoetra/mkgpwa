@@ -98,8 +98,8 @@ function Legend({ items, ui, fontSizeVw = '0.82vw' }) {
   );
 }
 
-const Foot = ({ children }) => (
-  <Typography sx={{ color: 'text.secondary', fontSize: '0.78vw', fontWeight: 600, mt: '0.3vw', lineHeight: 1.35 }}>{children}</Typography>
+const Foot = ({ children, fontSizeVw = '0.78vw' }) => (
+  <Typography sx={{ color: 'text.secondary', fontSize: fontSizeVw, fontWeight: 600, mt: '0.3vw', lineHeight: 1.35 }}>{children}</Typography>
 );
 
 const chartH = (fit, fixed) => (fit ? '100%' : `${fixed}vw`);
@@ -383,7 +383,7 @@ export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
               ]}
             />
           </Box>
-          <Foot>
+          <Foot fontSizeVw={compactKpi ? '0.535vw' : undefined}>
             {isOre ? 'Akumulasi semua pit yang aktif hauling (ada ritase tercatat)' : 'Akumulasi OB semua pit dengan ritase tercatat'} · jam = jam muat ritase · ritase 00:00–06:00 ikut tanggal shift
             {data.hourly.elapsed < 24 ? ` · sorotan = jam berjalan (${data.hourly.elapsed} dari 24 slot)` : ''}
           </Foot>
