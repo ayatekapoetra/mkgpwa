@@ -3,17 +3,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alert, Box, Button, Divider, Grid, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, Grid, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 
-import { assetEndpoints, assetMutation, getAssetErrorMessage, useAssetPurchase } from 'api/asset-purchases';
+import { assetEndpoints, assetMutation, getAssetErrorMessage, useAssetList, useAssetPurchase } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
-import OptionPemasok from 'components/OptionPemasok';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { money } from './presentation';
+import { humanize, money } from './presentation';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const num = (value) => { const n = Number(String(value ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -29,6 +28,8 @@ const emptyForm = { vendor_id: '', offer_number: '', offer_date: today(), valid_
 export default function VendorForm({ purchaseId }) {
   const router = useRouter();
   const detail = useAssetPurchase(purchaseId);
+  // PRD v1.1 #14: vendor dipilih dari Master Pihak Pembiayaan (Leasing).
+  const providers = useAssetList(assetEndpoints.providers, { page: 1, per_page: 100 });
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const purchase = detail.row;
@@ -46,11 +47,11 @@ export default function VendorForm({ purchaseId }) {
   }, [current]);
 
   const set = (name) => (event) => setForm((prev) => ({ ...prev, [name]: event.target.value }));
-  const setFieldValue = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
   if (detail.loading) return <LoadingScreen fullScreen={false} message="Memuat pengajuan" />;
   if (detail.error || !purchase) return <ErrorScreen error={detail.error || { message: 'Pengajuan tidak ditemukan' }} variant="data" showDetails={false} />;
 
+  const activeProviders = (providers.rows || []).filter((row) => row.aktif !== 'N' && row.is_active !== false);
   const net = Math.max(0, num(form.gross_amount) - num(form.discount_amount) + num(form.other_cost_amount));
   const total = net + num(form.tax_amount);
   const blockers = [];
@@ -93,7 +94,12 @@ export default function VendorForm({ purchaseId }) {
         <Typography variant="body2" color="text.secondary">Vendor ditentukan perusahaan. Isi harga final sesuai penawaran/quotation vendor; data ini dipakai untuk PO, kontrak pembiayaan, dan harga perolehan aset. Nilai disetujui: <b>{money(estimate)}</b>.</Typography>
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}><OptionPemasok value={form.vendor_id} name="vendor_id" label="Vendor *" setFieldValue={setFieldValue} disabled={saving} /></Grid>
+          <Grid item xs={12} md={6}>
+            <TextField select fullWidth required label="Vendor (Master Pihak Pembiayaan)" value={form.vendor_id} onChange={set('vendor_id')} disabled={saving}
+              helperText={!providers.loading && !activeProviders.length ? 'Belum ada data — tambahkan di Master › Pihak Pembiayaan (Leasing)' : ' '}>
+              {activeProviders.map((row) => <MenuItem key={row.id} value={String(row.id)}>{row.name || row.nama_legal} ({humanize(row.provider_type)}{row.code ? ` · ${row.code}` : ''})</MenuItem>)}
+            </TextField>
+          </Grid>
           <Grid item xs={12} md={6}><TextField fullWidth label="No. penawaran / quotation" value={form.offer_number} onChange={set('offer_number')} /></Grid>
           <Grid item xs={6} md={3}><TextField fullWidth required type="date" label="Tanggal penawaran" InputLabelProps={{ shrink: true }} value={form.offer_date} onChange={set('offer_date')} /></Grid>
           <Grid item xs={6} md={3}><TextField fullWidth type="date" label="Berlaku s.d." InputLabelProps={{ shrink: true }} value={form.valid_until} onChange={set('valid_until')} /></Grid>
