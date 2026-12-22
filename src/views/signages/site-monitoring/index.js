@@ -145,7 +145,7 @@ export default function SiteMonitoringPanel() {
   // merefleksikan tinggi desain, bukan terpotong vh viewport fisik.
   // Fallback '100vh' dipakai HANYA saat window belum tersedia (SSR) / scale
   // belum terukur (render pertama) supaya tidak ada flash of unstyled height.
-  const { scale } = useViewMode();
+  const { scale, viewMode } = useViewMode();
   const [pageHeight, setPageHeight] = useState(null);
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -310,8 +310,32 @@ export default function SiteMonitoringPanel() {
           supaya ada margin aman utk angka besar (diuji sampai 7 digit ~178px) tanpa terlihat sempit/terpotong,
           sesuai instruksi owner "mungkin cukup ~250-350px, SILAKAN UKUR dari konten real". Sisa lebar row2
           (1904px dikurangi gap 8px dikurangi 280px) = 1616px untuk Fleet Status Board — match persis dgn
-          GRID_WIDTH_PX di FleetStatusBoardCard.js (TETAP 11 kolom muat, lihat komentar di sana). */}
-      <Box sx={{ flex: '1 1 40%', minHeight: 0, display: 'grid', gridTemplateColumns: '1616px 280px', gap: 1 }}>
+          GRID_WIDTH_PX di FleetStatusBoardCard.js (TETAP 11 kolom muat, lihat komentar di sana).
+
+          SITEMON-001 FIX R25 — REGRESI R24: lebar 1616px+280px (=1896px+gap 8px=1904px) HANYA muat
+          persis di virtual width mode TV (targetWidth 1920px, lihat ViewModeContext.VIEW_MODE_WIDTH).
+          Mode Desktop pakai targetWidth 1440px (JAUH lebih sempit) -> grid overflow horizontal -> Live
+          Alert (Solar/Stock) terdorong keluar area pandang & di-crop oleh overflow:hidden ViewModeScaleStage
+          -> HILANG TOTAL di mode Desktop. Owner (koreksi 22 Des 2026): "jangan ganggu view TV ... fokus
+          perbaiki view desktop" — JADI PERBAIKAN INI PAKAI KONSTANTA TERPISAH HARDCODE PER MODE (bukan
+          formula/rasio bersama yang bisa ikut mengubah angka TV), sesuai viewMode aktif dari useViewMode():
+          - tv: '1616px 280px' — PERSIS SAMA seperti R24, TIDAK DIUBAH SATU ANGKA PUN.
+          - desktop: '1136px 280px' — dihitung dari targetWidth Desktop 1440px: lebar kontainer row2
+            tersedia = 1440 (targetWidth) - 16 (padding p:1 kiri+kanan container induk, 8px/sisi) = 1424px;
+            dikurangi gap grid 8px = 1416px; Live Alert TETAP 280px (masih cukup lega, sama seperti TV) ->
+            sisa utk Fleet Status Board = 1416 - 280 = 1136px (match GRID_WIDTH_PX desktop di
+            FleetStatusBoardCard.js, total row2 1136+8+280=1424px = PAS dgn kontainer, tidak overflow).
+          - mobile: '1616px 280px' — TIDAK DIUBAH (di luar scope fokus Desktop, lihat catatan FleetStatusBoardCard.js
+            soal status mobile pre-existing). */}
+      <Box
+        sx={{
+          flex: '1 1 40%',
+          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: viewMode === 'desktop' ? '1136px 280px' : '1616px 280px',
+          gap: 1
+        }}
+      >
         {/* Fleet Status Board */}
         <Box sx={{ minWidth: 0, borderRadius: 1.5, bgcolor: surfaceColor, overflow: 'hidden', minHeight: 0, ...cardBorderSx }}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>

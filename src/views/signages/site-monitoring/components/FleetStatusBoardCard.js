@@ -12,6 +12,7 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import { useViewMode } from 'contexts/ViewModeContext';
 
 import { getUnitFullCode, getUnitLabel, groupFleetBoard, STATUS_LABELS } from '../../fleet-monitoring/groupFleetBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../../fleet-monitoring/unitCardStyle';
@@ -38,10 +39,27 @@ const COLORS = {
 // n kolom muat jika n*125 + (n-1)*11 <= 1616. n=11 -> 11*125+10*11 = 1375+110 = 1485 (muat, sisa ~131px
 // di kanan, grid rata kiri — WAJAR, pola sama seperti FIX R18). n=12 -> 12*125+11*11 = 1500+121 = 1621
 // (OVERFLOW 5px dari 1616, box ke-12 akan terpotong) -> TIDAK dipakai. Jadi 11 kolom per baris, dari 8.
-const GRID_WIDTH_PX = 1616; // FIX R24: 1102 -> 1616 (lihat perhitungan di atas)
-const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16/R24.
-const SITE_SLIDE_COLUMNS = 11; // FIX R24: 8 -> 11 kolom (match GRID_WIDTH_PX 1616px baru, lihat perhitungan di atas)
-const COLUMN_GAP_PX = 11; // FIX R18: gap antar box FIXED 11px. TETAP di FIX R24 (tidak boleh diubah).
+//
+// SITEMON-001 FIX R25 — REGRESI R24: GRID_WIDTH_PX=1616 HANYA pas untuk virtual width mode TV
+// (targetWidth 1920px). Mode Desktop (targetWidth 1440px, JAUH lebih sempit) overflow -> Live Alert
+// (Solar/Stock) terdorong keluar & di-crop total. Owner (koreksi 22 Des 2026): "jangan ganggu view TV,
+// fokus perbaiki desktop" -> dipakai KONSTANTA TERPISAH HARDCODE per viewMode (bukan formula/rasio
+// bersama), BOX_W_PX/COLUMN_GAP_PX TETAP SAMA (125px/11px) utk SEMUA mode:
+//   tv      : GRID_WIDTH_PX=1616, SITE_SLIDE_COLUMNS=11 — PERSIS SAMA seperti R24, TIDAK DIUBAH.
+//   desktop : GRID_WIDTH_PX=1136 (match index.js Row2 '1136px 280px' utk targetWidth Desktop 1440px,
+//             lihat perhitungan lengkap di index.js). SITE_SLIDE_COLUMNS dihitung ulang utk lebar baru:
+//             n*125+(n-1)*11 <= 1136. n=8 -> 8*125+7*11 = 1000+77 = 1077 (muat, sisa ~59px). n=9 ->
+//             9*125+8*11 = 1125+88 = 1213 (OVERFLOW 77px dari 1136) -> TIDAK dipakai. Jadi 8 kolom Desktop.
+//   mobile  : TIDAK DIUBAH di fix ini (di luar fokus owner "perbaiki desktop" — tetap pakai angka TV
+//             1616/11 sama seperti sebelum R25, status overflow mobile PRE-EXISTING sejak R10/R24,
+//             dilaporkan ke PM sbg temuan terpisah, bukan diperbaiki diam-diam di kartu ini).
+const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16/R24/R25, SEMUA mode.
+const COLUMN_GAP_PX = 11; // FIX R18: gap antar box FIXED 11px. TETAP di FIX R24/R25, SEMUA mode.
+const FSB_LAYOUT_BY_MODE = {
+  tv: { gridWidthPx: 1616, columns: 11 },
+  desktop: { gridWidthPx: 1136, columns: 8 },
+  mobile: { gridWidthPx: 1616, columns: 11 } // TIDAK DIUBAH di R25, lihat catatan di atas.
+};
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
@@ -101,7 +119,7 @@ function SiteUnitBox({ item }) {
   );
 }
 
-function SlideSection({ section }) {
+function SlideSection({ section, columns }) {
   const { category, status, kind, units, showCategory, showStatus, showKind } = section;
   const color = COLORS[status.key] || COLORS.nostatus;
   return (
@@ -122,7 +140,7 @@ function SlideSection({ section }) {
           {status.label} › {kind.label} ({kind.total})
         </Typography>
       )}
-      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SITE_SLIDE_COLUMNS}, ${BOX_W_PX}px)`, rowGap: `${GAP_VW}vw`, columnGap: `${COLUMN_GAP_PX}px`, mb: `${GAP_VW}vw` }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, ${BOX_W_PX}px)`, rowGap: `${GAP_VW}vw`, columnGap: `${COLUMN_GAP_PX}px`, mb: `${GAP_VW}vw` }}>
         {units.map((item, i) => (
           <SiteUnitBox key={item.item_id || item.equipment_id || `${getUnitLabel(item)}-${i}`} item={item} />
         ))}
@@ -141,6 +159,8 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   const [capacityRows, setCapacityRows] = useState(4);
   const [active, setActive] = useState(null);
   const lastIndexRef = useRef(0);
+  const { viewMode } = useViewMode();
+  const { gridWidthPx: GRID_WIDTH_PX, columns: SITE_SLIDE_COLUMNS } = FSB_LAYOUT_BY_MODE[viewMode] || FSB_LAYOUT_BY_MODE.tv;
 
   const groups = useMemo(() => groupFleetBoard(rows), [rows]);
 
@@ -220,7 +240,11 @@ export default function FleetStatusBoardCard({ rows, ui }) {
 
       <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {slide.sections.map((section, i) => (
-          <SlideSection key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`} section={section} />
+          <SlideSection
+            key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`}
+            section={section}
+            columns={SITE_SLIDE_COLUMNS}
+          />
         ))}
       </Box>
 
