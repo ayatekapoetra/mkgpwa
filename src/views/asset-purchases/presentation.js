@@ -19,7 +19,7 @@ export const labels = {
   VEHICLE: 'Kendaraan', HEAVY_EQUIPMENT: 'Alat berat', PROPERTY: 'Properti', OTHER: 'Lainnya', NEW: 'Baru', USED: 'Bekas',
   CASH: 'Tunai', VENDOR_CREDIT: 'Kredit vendor', BANK_LOAN: 'Pinjaman bank', MULTIFINANCE: 'Multifinance',
   FINANCE_LEASE: 'Finance lease', OPERATING_LEASE: 'Operating lease', COMPANY_OWNED: 'Milik perusahaan', SGU: 'Sewa guna usaha',
-  FLAT: 'Flat', EFFECTIVE: 'Efektif (menurun)', ANNUITY: 'Anuitas (angsuran tetap)', BANK: 'Bank', LEASING: 'Leasing',
+  FLAT: 'Flat', EFFECTIVE: 'Efektif (menurun)', ANNUITY: 'Anuitas (angsuran tetap)', CUSTOM_SCHEDULE: 'Sesuai tabel leasing (upload)', BANK: 'Bank', LEASING: 'Leasing',
   PROCUREMENT: 'Pengadaan', CONTRACTED: 'Terkontrak', IN_APPROVAL: 'Dalam approval', APPROVED: 'Disetujui'
 };
 
