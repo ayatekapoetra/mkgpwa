@@ -118,7 +118,7 @@ export default function PettyCashDetail() {
               <Typography variant="subtitle1">Foto nota</Typography>
               {a.can_update ? (
                 <>
-                  <input ref={fileRef} type="file" hidden multiple accept=".jpg,.jpeg,.png,.pdf" onChange={(e) => { const files = e.target.files; e.target.value = ""; if (files?.length) run(() => uploadPettyCashAttachments(doc.id, files), "Lampiran diunggah"); }} />
+                  <input ref={fileRef} type="file" hidden multiple accept=".jpg,.jpeg,.png,.pdf" onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; if (files.length) run(() => uploadPettyCashAttachments(doc.id, files), "Lampiran diunggah"); }} />
                   <Button size="small" startIcon={<DocumentUpload />} disabled={busy} onClick={() => fileRef.current?.click()}>Unggah nota</Button>
                 </>
               ) : null}
