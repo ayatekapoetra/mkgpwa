@@ -106,18 +106,18 @@ export default function SiteMonitoringPanel() {
   // Helper: format tanggal filter untuk tampilan
   const dateLabel = filters.date_ops ? moment(filters.date_ops, 'YYYY-MM-DD').format('dddd, D MMM') : 'Today';
 
-  // SITEMON-001 FIX R7 (FIX 2): border 'divider' MUI nyaris tak terlihat di kedua mode — dark mode
-  // ≈rgba(255,255,255,0.12) di atas bg hitam, LIGHT MODE (default render app di staging/TV, bg
-  // ~rgb(248,249,250)) 'divider' ≈rgba(0,0,0,0.12) jadi hampir identik dgn bg nyaris putih, jadi tetap
-  // nyaris tak terlihat. Review round 2 (live, computed style) mengonfirmasi hal ini: FIX sebelumnya
-  // cuma menaikkan kontras untuk dark, light tidak disentuh sama sekali (fallback ke 'divider' lama).
-  // Fix: pakai warna solid eksplisit (BUKAN alpha tipis) utk KEDUA mode — dark pakai alpha(white,0.18)+
-  // inset shadow (pola Panel production-monitoring/Slides.js), light pakai abu-abu gelap solid
-  // (grey[400], jauh lebih kontras vs divider yg grey[300]@12%) + boxShadow outline tipis supaya kartu
-  // putih di atas bg abu terang tetap kelihatan jelas bertepi.
+  // SITEMON-001 FIX R14: owner — "border kartu ... terlalu gelap, tiru border chart area" (EquipSubCard,
+  // `Paper variant="outlined"` di EquipmentCard.js — computed live rgba(219,224,229,0.65), persis
+  // `theme.palette.divider` light mode). R7 sebelumnya sengaja menaikkan kontras border jadi grey[500]
+  // solid krn 'divider' dianggap nyaris tak terlihat SENDIRIAN — tapi diverifikasi ulang (R14, live
+  // screenshot): 'divider' + boxShadow outline tipis yg SUDAH ada (dipertahankan, TIDAK dihapus) tetap
+  // memberi batas kartu yg jelas di atas bg abu-abu, sekaligus jauh lebih halus/selaras dgn EquipSubCard.
+  // Dark mode: EquipSubCard sama2 pakai 'divider' (tidak conditional) — samakan juga ke 'divider' utk
+  // konsistensi formula; boxShadow dark TETAP inset tipis lama (sudah cukup halus, tidak mengulang
+  // masalah R7).
   const cardBorderSx = {
     border: '1px solid',
-    borderColor: dark ? alpha(theme.palette.common.white, 0.18) : theme.palette.grey[500],
+    borderColor: theme.palette.divider,
     boxShadow: dark
       ? `inset 0 1px 0 ${alpha(theme.palette.common.white, 0.08)}`
       : `0 0 0 1px ${alpha(theme.palette.common.black, 0.1)}`

@@ -66,7 +66,14 @@ function SiteUnitBox({ item }) {
           height: `${BOX_H_VW}vw`,
           width: `${BOX_W_PX}px`,
           minWidth: `${BOX_W_PX}px`,
-          px: '0.3vw',
+          // SITEMON-001 FIX R14 (tambahan): diperkecil dari 0.3vw → 0.2vw (lebih kecil setengah),
+          // memberi ruang teks lebih lega di box 125px fixed (TIDAK diubah) tanpa mengubah
+          // GRID_WIDTH_PX/BOX_W_PX/COLUMN_GAP_PX/SITE_SLIDE_COLUMNS (grid 8 kolom sudah pas sejak R10).
+          // Diuji dgn kode unit terpanjang dari data real staging (fetch /fleet-status 85 baris):
+          // 0.2vw mengurangi overflow utk "MY TF 85 17"/"TR-42 Hino" dibanding 0.3vw; 0.15vw tidak
+          // memberi perbaikan tambahan pada sampel yg sama jadi dipertahankan di 0.2vw. Label ekstrem
+          // (mis. "Engine FN 62 Routable") tetap ellipsis via Typography noWrap — sudah expected/by design.
+          px: '0.2vw',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
