@@ -76,11 +76,95 @@ const COLORS = {
 // sebelumnya (by design, sudah dicatat di FIX R14).
 const BOX_W_PX = 100; // FIX R29: 125->100 (dari instruksi owner "perkecil lebar box ID unit").
 const COLUMN_GAP_PX = 8; // FIX R29: 11->8, masih ada jarak visual yang nyaman antar box.
+// SITEMON-001 FIX R30: angka `mobile` DIHITUNG BARU mengikuti pola formula R25/R29 (TV & Desktop
+// TETAP TIDAK DIUBAH SATU ANGKA PUN) — sebelumnya mobile memakai angka warisan TV (1616px/11 kolom)
+// yang pasti overflow parah di virtual width 390px asli (pre-existing issue R25/R29, BARU
+// diperbaiki sekarang krn Page 8 mobile (lihat MobileSiteMonitoringView.js) kini 1 halaman PENUH
+// khusus utk kartu ini). BOX_W_PX=100/COLUMN_GAP_PX=8 TIDAK diubah (konstanta module-level dipakai
+// bersama TV/Desktop/Mobile) — jadi lebar box ID unit di mobile SAMA PERSIS seperti TV/Desktop.
+// Area tersedia @390px: page container p:1.5 (24px) + card wrapper p:1 (16px) -> ~350px, dibulatkan
+// turun ke 340px utk margin aman. n kolom muat jika n*100+(n-1)*8<=340: n=3 -> 300+16=316 (muat,
+// sisa 24px). n=4 -> 400+24=424 (OVERFLOW 84px) -> TIDAK dipakai. Jadi 3 kolom — SANGAT drastis vs
+// TV (15 kolom) & Desktop (10 kolom), TAPI tidak ada cara lain tanpa mengubah BOX_W_PX (yang akan
+// ikut mengubah TV/Desktop, DILARANG) — LAPORKAN ke owner sebagai keterbatasan (lihat laporan R30).
 const FSB_LAYOUT_BY_MODE = {
   tv: { gridWidthPx: 1616, columns: 15 },
   desktop: { gridWidthPx: 1136, columns: 10 },
-  mobile: { gridWidthPx: 1616, columns: 11 } // TIDAK DIUBAH (di luar scope R29, sama seperti R25).
+  // FIX R34: `columns` mobile di sini HANYA fallback (dipakai sebelum groups/label terukur di
+  // render pertama) — nilai final dihitung dinamis di komponen (lihat MOBILE_* & computeMobileFsbSizing
+  // di bawah) dari ID unit TERPANJANG yang benar2 ada di data hari itu, BUKAN hardcode 3 seperti R30.
+  // gridWidthPx (340, luas area kartu yang tersedia di layar mobile 390px) TETAP TIDAK DIUBAH.
+  mobile: { gridWidthPx: 340, columns: 3 }
 };
+
+// SITEMON-001 FIX R34 (owner, 23 Des 2026): "perbesar box ID unit Fleet Status Board MOBILE, lebar
+// ambil dari tulisan ID unit terpanjang" — TV & Desktop (BOX_W_PX/BOX_H_VW/GAP_VW/CODE_FONT_VW di
+// atas) SAMA SEKALI TIDAK DISENTUH (final sejak R29). Mobile sebelumnya (R30) ikut memakai
+// BOX_W_PX/BOX_H_VW/CODE_FONT_VW yang sama (satuan vw) — vw pada mode mobile dihitung dari
+// window.innerWidth ASLI lalu di-scale lagi oleh ViewModeScaleStage (lihat ViewModeContext.js:
+// transform scale(basisWidth/390) pada container virtual 390px), sehingga ukuran visual akhir
+// teks/box menjadi (CODE_FONT_VW * innerWidth^2 / 39000)px — pada iPhone ~390-430px lebar, ini
+// hanya ~3-4px, jauh lebih kecil dari yang terlihat wajar — akar masalah "box kecil, teks nyaris
+// tidak terbaca" yang dilaporkan owner. FIX: mode mobile SAJA kini pakai satuan PX LITERAL (bukan
+// vw) untuk box ID unit — konsisten dengan cara BOX_W_PX literal px sudah dipakai sebelumnya, dan
+// tidak lagi bergantung ke window.innerWidth asli (hasil visual akhir jadi stabil ~1:1 px virtual
+// 390 terlepas dari lebar device fisik, sesuai cara kerja ViewModeScaleStage).
+const MOBILE_FONT_PX = 12; // acuan owner: font minimal ~11-12px pada skala mobile ini.
+const MOBILE_BOX_HEIGHT_PX = 36; // >= 2x perkiraan tinggi box lama (quadratic-vw bug di atas: ~6px di layar 390px) -> dipilih jauh lebih besar supaya benar2 terbaca, bukan cuma pas 2x.
+const MOBILE_COLUMN_GAP_PX = 10;
+const MOBILE_ROW_GAP_PX = 10;
+const MOBILE_PADDING_X_PX = 7; // padding kiri-kanan box, ditambahkan ke lebar box di atas lebar teks terukur.
+const MOBILE_BOX_MIN_WIDTH_PX = 72; // lantai lebar box supaya ID pendek (mis. "M 1") tidak jadi kotak kecil sekali dibanding box lain di baris yang sama.
+
+// Kumpulkan SEMUA label ID unit yang benar2 dirender hari ini (lintas kategori/penyewa/lokasi/HE-DT)
+// — dipakai HANYA di mode mobile untuk menghitung lebar box dari ID TERPANJANG di data real (owner:
+// "ukuran lebar ambil dari tulisan ID unit terpanjang"), bukan hardcode.
+function collectUnitLabels(groups) {
+  const labels = [];
+  (groups || []).forEach((pit) =>
+    (pit.categories || []).forEach((tenant) =>
+      (tenant.statuses || []).forEach((location) =>
+        (location.kinds || []).forEach((kind) =>
+          (kind.units || []).forEach((item) => {
+            const label = getUnitLabel(item);
+            if (label) labels.push(String(label));
+          })
+        )
+      )
+    )
+  );
+  return labels;
+}
+
+// Ukur lebar teks label (px) dgn Canvas 2D measureText — presisi device-independent (tidak
+// terpengaruh window.innerWidth seperti pendekatan vw lama). Fallback estimasi char-width kalau
+// Canvas tidak tersedia (SSR / environment tanpa DOM, mis. unit test). Font family generik
+// (Arial/Helvetica) dipakai sebagai proxy metric karena lebar sebenarnya tidak kritis — ada
+// MOBILE_PADDING_X_PX sebagai margin aman tambahan di pemanggil.
+let _fsbMeasureCanvas = null;
+function measureLabelWidthPx(text, fontPx, fontWeight = 900) {
+  const str = String(text || '');
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return str.length * fontPx * 0.62; // estimasi kasar: rata-rata karakter huruf besar/angka tebal ~0.62em.
+  }
+  if (!_fsbMeasureCanvas) _fsbMeasureCanvas = document.createElement('canvas');
+  const ctx = _fsbMeasureCanvas.getContext('2d');
+  if (!ctx) return str.length * fontPx * 0.62;
+  ctx.font = `${fontWeight} ${fontPx}px Arial, Helvetica, sans-serif`;
+  return ctx.measureText(str).width;
+}
+
+// Hitung sizing box ID unit mode mobile: lebar = teks ID TERPANJANG (real data) + padding, dibulatkan
+// ke atas, dengan lantai MOBILE_BOX_MIN_WIDTH_PX. columns dihitung ulang supaya SELALU muat persis di
+// gridWidthPx mobile (340px, TIDAK diubah) — bisa lebih sedikit dari 3 kolom lama kalau ID terpanjang
+// lebih lebar dari sebelumnya (prioritas keterbacaan, sesuai instruksi owner).
+function computeMobileFsbSizing(groups, gridWidthPx) {
+  const labels = collectUnitLabels(groups);
+  const maxTextWidthPx = labels.reduce((max, label) => Math.max(max, measureLabelWidthPx(label, MOBILE_FONT_PX)), 0);
+  const boxWidthPx = Math.max(MOBILE_BOX_MIN_WIDTH_PX, Math.ceil(maxTextWidthPx) + MOBILE_PADDING_X_PX * 2);
+  const columns = Math.max(1, Math.floor((gridWidthPx + MOBILE_COLUMN_GAP_PX) / (boxWidthPx + MOBILE_COLUMN_GAP_PX)));
+  return { boxWidthPx, columns };
+}
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
 // tooltip `tip` (lihat SiteUnitBox di bawah).
@@ -96,7 +180,12 @@ const ROW_VW = BOX_H_VW + GAP_VW;
 // lagi utk SEMUA kode terpanjang real yang ditemukan: "MY TF 85 17/03", "TR-42 Hino", "WS Pattene").
 const CODE_FONT_VW = 0.8; // FIX R29: 1.08->0.8, diuji pas di box 100px dgn kode unit terpanjang real (tanpa overflow).
 
-function SiteUnitBox({ item }) {
+// SITEMON-001 FIX R34: `sizing` dilewatkan dari FleetStatusBoardCard (berbeda per viewMode) supaya
+// SiteUnitBox tidak lagi langsung memakai konstanta module-level BOX_W_PX/BOX_H_VW/CODE_FONT_VW/px
+// secara hardcode — TV & Desktop tetap menerima nilai PERSIS sama seperti sebelum R34 (lihat
+// `getFsbSizing()` di FleetStatusBoardCard), mobile menerima nilai px literal baru (lihat
+// computeMobileFsbSizing/MOBILE_* di atas).
+function SiteUnitBox({ item, sizing }) {
   const theme = useTheme();
   const darkMode = theme.palette.mode === 'dark';
   const status = String(item.status || '').toLowerCase();
@@ -115,31 +204,26 @@ function SiteUnitBox({ item }) {
     <Tooltip title={tip} arrow>
       <Box
         sx={{
-          height: `${BOX_H_VW}vw`,
-          width: `${BOX_W_PX}px`,
-          minWidth: `${BOX_W_PX}px`,
-          // SITEMON-001 FIX R14 (tambahan): diperkecil dari 0.3vw → 0.2vw (lebih kecil setengah),
-          // memberi ruang teks lebih lega di box fixed tanpa mengubah GRID_WIDTH_PX/SITE_SLIDE_COLUMNS.
-          // Diuji dgn kode unit terpanjang dari data real staging (fetch /fleet-status 85 baris):
-          // 0.2vw mengurangi overflow utk "MY TF 85 17"/"TR-42 Hino" dibanding 0.3vw; 0.15vw tidak
-          // memberi perbaikan tambahan pada sampel yg sama jadi dipertahankan di 0.2vw. Label ekstrem
-          // (mis. "Engine FN 62 Routable") tetap ellipsis via Typography noWrap — sudah expected/by design.
-          // FIX R29: 0.2vw -> 0.16vw (skala 0.8x mengikuti BOX_W_PX 125->100) supaya rasio padding:box
-          // tetap sama persis seperti sebelumnya. Diuji ulang dgn sample real terbaru (23 Des 2026):
-          // "MY TF 85 17"/"TR-42 Hino" masih tidak terpotong di box 100px baru.
-          px: '0.16vw',
+          height: sizing.boxHeight,
+          width: sizing.boxWidth,
+          minWidth: sizing.boxWidth,
+          // SITEMON-001 FIX R14/R29: riwayat lengkap padding box (TV/Desktop, satuan vw, TIDAK
+          // diubah) ada di komentar CODE_FONT_VW/BOX_W_PX di atas. FIX R34: nilai padding kini
+          // datang dari `sizing.boxPadX` (per viewMode) — TV/Desktop tetap '0.16vw' (identik R29),
+          // mobile pakai px literal baru (lihat computeMobileFsbSizing/MOBILE_PADDING_X_PX).
+          px: sizing.boxPadX,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: '0.45vw',
+          borderRadius: sizing.borderRadius,
           ...getUnitCardSx(status, darkMode)
         }}
       >
         {RIVET_KEYS.map((key) => (
-          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: '0.22vw', size: '0.22vw' })} />
+          <Box key={key} aria-hidden="true" sx={getRivetSx(status, darkMode, key, { offset: sizing.rivetOffset, size: sizing.rivetSize })} />
         ))}
-        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: `${CODE_FONT_VW}vw`, fontWeight: 900, lineHeight: 1.05 }}>
+        <Typography noWrap sx={{ width: '100%', textAlign: 'center', color: visual.codeColor, textShadow: visual.codeShadow, fontSize: sizing.fontSize, fontWeight: 900, lineHeight: 1.05 }}>
           {label}
         </Typography>
       </Box>
@@ -151,7 +235,7 @@ function SiteUnitBox({ item }) {
 // label teks status operasional (beroperasi/standby/breakdown) lagi — warna box per unit di bawahnya
 // tetap mengikuti status individual (SiteUnitBox, tidak disentuh). `category`=Penyewa, `status`=Lokasi,
 // `kind`=HE/DT (selalu ada, tidak lagi opsional seperti grouping standby di fleet-monitoring asli).
-function SlideSection({ section, columns }) {
+function SlideSection({ section, columns, sizing }) {
   const { category, status, kind, units, showCategory, showStatus, showKind } = section;
   return (
     <Box>
@@ -166,9 +250,9 @@ function SlideSection({ section, columns }) {
           {kind.label} ({kind.total})
         </Typography>
       )}
-      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, ${BOX_W_PX}px)`, rowGap: `${GAP_VW}vw`, columnGap: `${COLUMN_GAP_PX}px`, mb: `${GAP_VW}vw` }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, ${sizing.boxWidth})`, rowGap: sizing.rowGap, columnGap: sizing.columnGap, mb: sizing.rowGap }}>
         {units.map((item, i) => (
-          <SiteUnitBox key={item.item_id || item.equipment_id || `${getUnitLabel(item)}-${i}`} item={item} />
+          <SiteUnitBox key={item.item_id || item.equipment_id || `${getUnitLabel(item)}-${i}`} item={item} sizing={sizing} />
         ))}
       </Box>
     </Box>
@@ -186,15 +270,51 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   const [active, setActive] = useState(null);
   const lastIndexRef = useRef(0);
   const { viewMode } = useViewMode();
-  const { gridWidthPx: GRID_WIDTH_PX, columns: SITE_SLIDE_COLUMNS } = FSB_LAYOUT_BY_MODE[viewMode] || FSB_LAYOUT_BY_MODE.tv;
+  const { gridWidthPx: GRID_WIDTH_PX, columns: FALLBACK_COLUMNS } = FSB_LAYOUT_BY_MODE[viewMode] || FSB_LAYOUT_BY_MODE.tv;
+  const isMobile = viewMode === 'mobile';
 
   const groups = useMemo(() => groupFleetBoardByCategory(rows), [rows]);
+
+  // SITEMON-001 FIX R34: mode mobile menghitung columns SENDIRI dari ID unit terpanjang di `groups`
+  // (lihat computeMobileFsbSizing di atas) — TV/Desktop TETAP memakai FALLBACK_COLUMNS statis dari
+  // FSB_LAYOUT_BY_MODE (R29, tidak berubah).
+  const mobileSizing = useMemo(() => (isMobile ? computeMobileFsbSizing(groups, GRID_WIDTH_PX) : null), [isMobile, groups, GRID_WIDTH_PX]);
+  const SITE_SLIDE_COLUMNS = isMobile ? mobileSizing.columns : FALLBACK_COLUMNS;
+
+  // sx final box ID unit per viewMode — TV/Desktop nilainya PERSIS sama seperti sebelum R34 (vw,
+  // tidak berubah sedikit pun); mobile pakai px literal baru dari mobileSizing.
+  const sizing = isMobile
+    ? {
+        boxWidth: `${mobileSizing.boxWidthPx}px`,
+        boxHeight: `${MOBILE_BOX_HEIGHT_PX}px`,
+        fontSize: `${MOBILE_FONT_PX}px`,
+        boxPadX: `${MOBILE_PADDING_X_PX}px`,
+        borderRadius: '6px',
+        rivetOffset: '3px',
+        rivetSize: '3px',
+        columnGap: `${MOBILE_COLUMN_GAP_PX}px`,
+        rowGap: `${MOBILE_ROW_GAP_PX}px`
+      }
+    : {
+        boxWidth: `${BOX_W_PX}px`,
+        boxHeight: `${BOX_H_VW}vw`,
+        fontSize: `${CODE_FONT_VW}vw`,
+        boxPadX: '0.16vw',
+        borderRadius: '0.45vw',
+        rivetOffset: '0.22vw',
+        rivetSize: '0.22vw',
+        columnGap: `${COLUMN_GAP_PX}px`,
+        rowGap: `${GAP_VW}vw`
+      };
 
   useEffect(() => {
     const measure = () => {
       const el = bodyRef.current;
       if (!el) return;
-      const rowPx = (ROW_VW / 100) * window.innerWidth;
+      // FIX R34: mode mobile pakai tinggi baris LITERAL px (MOBILE_BOX_HEIGHT_PX+gap, konsisten dgn
+      // sizing.boxHeight/sizing.rowGap literal di atas, TIDAK bergantung window.innerWidth) — TV/Desktop
+      // TETAP memakai formula ROW_VW*innerWidth lama (R29, tidak diubah).
+      const rowPx = isMobile ? MOBILE_BOX_HEIGHT_PX + MOBILE_ROW_GAP_PX : (ROW_VW / 100) * window.innerWidth;
       setCapacityRows(Math.max(1, Math.floor(((el.clientHeight + 1) / rowPx) * 100) / 100));
     };
     measure();
@@ -205,7 +325,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
       window.removeEventListener('resize', measure);
       if (ro) ro.disconnect();
     };
-  }, []);
+  }, [isMobile]);
 
   const slides = useMemo(() => buildSlides(groups, { cols: SITE_SLIDE_COLUMNS, capacityRows }), [groups, capacityRows]);
   const index = resolveActiveIndex(slides, active, lastIndexRef.current);
@@ -270,6 +390,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
             key={`${section.category.key}-${section.status.key}-${section.kind ? section.kind.key : ''}-${i}`}
             section={section}
             columns={SITE_SLIDE_COLUMNS}
+            sizing={sizing}
           />
         ))}
       </Box>

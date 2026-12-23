@@ -12,16 +12,17 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { humanize, money } from './presentation';
+import { ceilRupiah, humanize, money } from './presentation';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const num = (value) => { const n = Number(String(value ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-const toMoney = (value) => Math.max(0, num(value)).toFixed(2);
+/** Rupiah dibulatkan ke atas ke rupiah penuh (sama dengan server). */
+const toMoney = (value) => Math.max(0, ceilRupiah(num(value))).toFixed(2);
 const PPN_RATE = 0.11;
 const PRICE_FIELDS = ['gross_amount', 'discount_amount', 'other_cost_amount'];
-/** Harga bersih (bruto − diskon + biaya lain) dan PPN standar 11%-nya, dibulatkan ke sen. */
-const netOf = (values) => Math.max(0, num(values.gross_amount) - num(values.discount_amount) + num(values.other_cost_amount));
-const standardPpn = (values) => (Math.round(netOf(values) * PPN_RATE * 100) / 100).toFixed(2);
+/** Harga bersih (bruto − diskon + biaya lain) dan PPN standar 11%-nya, dibulatkan ke atas ke rupiah penuh. */
+const netOf = (values) => Math.max(0, ceilRupiah(num(values.gross_amount)) - ceilRupiah(num(values.discount_amount)) + ceilRupiah(num(values.other_cost_amount)));
+const standardPpn = (values) => ceilRupiah(netOf(values) * PPN_RATE).toFixed(2);
 
 const emptyForm = { vendor_id: '', offer_number: '', offer_date: today(), valid_until: '', gross_amount: '', discount_amount: '', tax_amount: '', other_cost_amount: '', payment_terms: '', delivery_terms: '', warranty_terms: '' };
 
