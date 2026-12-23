@@ -424,7 +424,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                 icon={<NoteText size={20} />}
               >
                 <Grid container spacing={2}>
-                  <Grid item xs={12} md={4}>
+                  <Grid item xs={12} md={8}>
                     <OptionBisnisUnit
                       value={values.bisnis_id}
                       name="bisnis_id"
@@ -446,7 +446,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                       disabled={isSubmitting}
                     />
                   </Grid>
-                  <Grid item xs={12} md={4}>
+                  <Grid item xs={12} md={8}>
                     <OptionCabang
                       value={values.cabang_id}
                       bisnisId={values.bisnis_id}
