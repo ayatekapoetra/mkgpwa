@@ -1,10 +1,17 @@
 'use client';
 
 // SITEMON-001 (3.5/3.6): Fleet Status Board untuk site-monitoring.
-// REUSE PENUH fungsi murni dari fleet-monitoring (unitCardStyle.js, groupFleetBoard.js,
-// slides.js, breakdownInfo.js) — TIDAK ada logic baru di sini, hanya render JSX yang
-// disesuaikan untuk ukuran kartu site-monitoring (bukan panel penuh layar) + tambahan
-// label lokasi mini per unit (AC-08) yang tidak ada di SlideUnitBox fleet-monitoring asli.
+// REUSE PENUH fungsi murni dari fleet-monitoring (unitCardStyle.js, slides.js, breakdownInfo.js)
+// — TIDAK ada logic baru di sini, hanya render JSX yang disesuaikan untuk ukuran kartu
+// site-monitoring (bukan panel penuh layar) + tambahan label lokasi mini per unit (AC-08) yang
+// tidak ada di SlideUnitBox fleet-monitoring asli.
+//
+// SITEMON-001 FIX R28: grouping box diubah 4 level berjenjang Kategori Pekerjaan -> Penyewa ->
+// Lokasi -> HE/DT (owner, 23 Des 2026), via groupFleetBoardByCategory() BARU (duplikat/khusus
+// Site Monitoring — lihat catatan di file tsb kenapa TIDAK memodifikasi groupFleetBoard.js asli
+// yang masih dipakai panel fleet-monitoring). Label teks status (Ready/Standby/Breakdown) DIHAPUS
+// dari render grouping (SlideSection) — warna box per unit TETAP mengikuti status individual
+// (unitCardStyle.js tidak disentuh).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
@@ -14,10 +21,11 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { useViewMode } from 'contexts/ViewModeContext';
 
-import { getUnitFullCode, getUnitLabel, groupFleetBoard, STATUS_LABELS } from '../../fleet-monitoring/groupFleetBoard';
+import { getUnitFullCode, getUnitLabel } from '../../fleet-monitoring/groupFleetBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../../fleet-monitoring/unitCardStyle';
 import { buildBreakdownTooltip, getBreakdownInfo } from '../../fleet-monitoring/breakdownInfo';
-import { SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex, summarizePit } from '../../fleet-monitoring/slides';
+import { SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex } from '../../fleet-monitoring/slides';
+import { groupFleetBoardByCategory, summarizeCategoryPekerjaan } from '../groupFleetBoardByCategory';
 
 const COLORS = {
   beroperasi: { main: '#27e879', rgb: '39,232,121' },
@@ -75,8 +83,7 @@ function SiteUnitBox({ item }) {
   const status = String(item.status || '').toLowerCase();
   const visual = getUnitCardVisual(status, darkMode);
   const label = getUnitLabel(item) || '-';
-  // sub/location TIDAK dirender lagi secara visual (FIX R7 FIX 4) — tetap dihitung untuk `tip` tooltip.
-  const sub = String(item.kegiatan_name || '').trim() || (STATUS_LABELS[status] || '').toUpperCase();
+  // location TIDAK dirender lagi secara visual (FIX R7 FIX 4) — tetap dihitung untuk `tip` tooltip.
   const location = String(item.lokasi_pit_nama || '').trim();
   const bd = getBreakdownInfo(item);
   const tip = bd
@@ -119,25 +126,23 @@ function SiteUnitBox({ item }) {
   );
 }
 
+// SITEMON-001 FIX R28: tiap bagian merender header grouping (Penyewa -> Lokasi -> HE/DT) TANPA
+// label teks status operasional (beroperasi/standby/breakdown) lagi — warna box per unit di bawahnya
+// tetap mengikuti status individual (SiteUnitBox, tidak disentuh). `category`=Penyewa, `status`=Lokasi,
+// `kind`=HE/DT (selalu ada, tidak lagi opsional seperti grouping standby di fleet-monitoring asli).
 function SlideSection({ section, columns }) {
   const { category, status, kind, units, showCategory, showStatus, showKind } = section;
-  const color = COLORS[status.key] || COLORS.nostatus;
   return (
     <Box>
       {showCategory && (
         <Typography sx={{ fontSize: '0.85vw', fontWeight: 900, letterSpacing: '0.04em', mb: '0.2vw' }}>{category.label}</Typography>
       )}
-      {showStatus && !kind && (
-        <Stack direction="row" alignItems="center" spacing="0.4vw" sx={{ mb: '0.15vw' }}>
-          <Box sx={{ width: '0.4vw', height: '0.8vw', borderRadius: '0.15vw', bgcolor: color.main }} />
-          <Typography sx={{ fontSize: '0.7vw', fontWeight: 800, textTransform: 'uppercase' }}>
-            {status.label} ({status.total})
-          </Typography>
-        </Stack>
+      {showStatus && (
+        <Typography sx={{ pl: '0.4vw', fontSize: '0.7vw', fontWeight: 800, mb: '0.15vw' }}>{status.label}</Typography>
       )}
       {showKind && (
         <Typography sx={{ pl: '0.8vw', fontSize: '0.62vw', fontWeight: 700, textTransform: 'uppercase', mb: '0.15vw' }}>
-          {status.label} › {kind.label} ({kind.total})
+          {kind.label} ({kind.total})
         </Typography>
       )}
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, ${BOX_W_PX}px)`, rowGap: `${GAP_VW}vw`, columnGap: `${COLUMN_GAP_PX}px`, mb: `${GAP_VW}vw` }}>
@@ -162,7 +167,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   const { viewMode } = useViewMode();
   const { gridWidthPx: GRID_WIDTH_PX, columns: SITE_SLIDE_COLUMNS } = FSB_LAYOUT_BY_MODE[viewMode] || FSB_LAYOUT_BY_MODE.tv;
 
-  const groups = useMemo(() => groupFleetBoard(rows), [rows]);
+  const groups = useMemo(() => groupFleetBoardByCategory(rows), [rows]);
 
   useEffect(() => {
     const measure = () => {
@@ -220,14 +225,14 @@ export default function FleetStatusBoardCard({ rows, ui }) {
     );
   }
 
-  const summary = summarizePit(groups.find((g) => g.key === slide.pitKey)) || slide.summary;
+  const summary = summarizeCategoryPekerjaan(groups.find((g) => g.key === slide.pitKey)) || slide.summary;
   const { pitIndex, pitCount } = pitPosition(slides, index);
 
   return (
     <Box sx={{ height: '100%', width: '100%', maxWidth: `${GRID_WIDTH_PX}px`, display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0 }}>
         <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.success }}>
-          📍 {slide.pitName}
+          🗂️ {slide.pitName}
           {slide.pageCount > 1 ? ` (${slide.page}/${slide.pageCount})` : ''}
         </Typography>
         <Stack direction="row" spacing="0.35vw" flexWrap="wrap">
@@ -263,7 +268,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
         ))}
       </Stack>
       <Typography sx={{ fontSize: '0.6vw', color: 'text.secondary', textAlign: 'center', flexShrink: 0 }}>
-        Pit {pitIndex} / {pitCount} · auto-rotate {SLIDE_INTERVAL_SECONDS}s
+        Kategori {pitIndex} / {pitCount} · auto-rotate {SLIDE_INTERVAL_SECONDS}s
       </Typography>
     </Box>
   );
