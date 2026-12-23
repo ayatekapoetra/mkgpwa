@@ -125,6 +125,17 @@ const MOBILE_LABEL_MB_PX = 4; // pengganti mb vw kecil (0.15-0.2vw) lama supaya 
 const MOBILE_LEGEND_PAD_X_PX = 6; // pengganti px:'0.45vw' badge legenda (SumBadge) supaya tidak mepet sekarang fontnya 12px.
 const MOBILE_LEGEND_PAD_Y_PX = 3; // pengganti py:'0.1vw' badge legenda.
 const MOBILE_LEGEND_GAP_PX = 6; // pengganti Stack spacing '0.35vw' badge legenda & dot indikator slide.
+// SITEMON-001 FIX R37 (owner, 24 Des 2026): "Tulisan kategori pekerjaan juga harus dibesarkan" —
+// judul kategori pekerjaan PALING ATAS slide (mis. "MINING (2/3)", "RENTAL", "Tanpa Kategori (2/4)",
+// render slide.pitName di bawah) SEBELUMNYA memakai fontSize literal '1vw' SAJA (tanpa cabang mobile),
+// kena bug vw-kuadratik yang sama seperti box ID unit/label grouping (lihat catatan R34/R35 di atas:
+// vw pada ViewModeScaleStage mode mobile menyusut ~1/10 dari yang terlihat wajar, jadi '1vw' di virtual
+// width 390px hasilnya hanya ~3-4px — jauh LEBIH KECIL dari label grouping 12px yang sudah dibereskan
+// R35, padahal ini judul tertinggi di hierarki). FIX: mode mobile SAJA kini pakai px literal
+// MOBILE_TITLE_FONT_PX, sengaja SEDIKIT lebih besar dari MOBILE_FONT_PX (12px) karena ini judul
+// tertinggi hierarki (kategori pekerjaan), bukan label grouping biasa — TV/Desktop TETAP '1vw' literal
+// lama, TIDAK disentuh.
+const MOBILE_TITLE_FONT_PX = 14;
 
 // Kumpulkan SEMUA label ID unit yang benar2 dirender hari ini (lintas kategori/penyewa/lokasi/HE-DT)
 // — dipakai HANYA di mode mobile untuk menghitung lebar box dari ID TERPANJANG di data real (owner:
@@ -426,7 +437,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   return (
     <Box sx={{ height: '100%', width: '100%', maxWidth: `${GRID_WIDTH_PX}px`, display: 'flex', flexDirection: 'column', minHeight: 0, gap: '0.5vw' }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexShrink: 0 }}>
-        <Typography noWrap sx={{ fontSize: '1vw', fontWeight: 900, color: ui.success }}>
+        <Typography noWrap sx={{ fontSize: isMobile ? `${MOBILE_TITLE_FONT_PX}px` : '1vw', fontWeight: 900, color: ui.success }}>
           🗂️ {slide.pitName}
           {slide.pageCount > 1 ? ` (${slide.page}/${slide.pageCount})` : ''}
         </Typography>
