@@ -36,6 +36,7 @@ import EquipmentCard from './components/EquipmentCard';
 import FleetStatusBoardCard from './components/FleetStatusBoardCard';
 import LiveAlertCard from './components/LiveAlertCard';
 import LiveAlertTicker from './components/LiveAlertTicker';
+import MobileSiteMonitoringView from './components/MobileSiteMonitoringView';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
@@ -157,6 +158,35 @@ export default function SiteMonitoringPanel() {
     window.addEventListener('resize', computeHeight);
     return () => window.removeEventListener('resize', computeHeight);
   }, [scale]);
+
+  // SITEMON-001 FIX R30: mode Mobile HANYA (viewMode==='mobile') -> render struktur 9-halaman
+  // scroll berurutan KHUSUS mobile (instruksi owner 23 Des 2026), lihat
+  // components/MobileSiteMonitoringView.js. Early return ini terjadi SETELAH semua hooks data
+  // di atas sudah dipanggil (Rules of Hooks tetap terjaga) dan SEBELUM JSX TV/Desktop di bawah —
+  // jadi mode TV & Desktop (struktur/style/kalkulasi apapun di bawah ini) TIDAK TERSENTUH SAMA
+  // SEKALI, baik kode maupun hasil render-nya.
+  if (viewMode === 'mobile') {
+    return (
+      <MobileSiteMonitoringView
+        dark={dark}
+        surfaceColor={surfaceColor}
+        dailyUi={dailyUi}
+        tones={tones}
+        cardBorderSx={cardBorderSx}
+        pageHeight={pageHeight}
+        filters={filters}
+        setFilters={setFilters}
+        filterOptions={filterOptions}
+        heStatus={heStatus}
+        dtStatus={dtStatus}
+        standbyHeDetail={standbyHeDetail}
+        standbyDtDetail={standbyDtDetail}
+        fuelSummary={fuelSummary}
+        fleetStatus={fleetStatus}
+        updatedLabel={updatedLabel}
+      />
+    );
+  }
 
   return (
     <Box

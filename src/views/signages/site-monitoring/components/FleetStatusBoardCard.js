@@ -76,10 +76,21 @@ const COLORS = {
 // sebelumnya (by design, sudah dicatat di FIX R14).
 const BOX_W_PX = 100; // FIX R29: 125->100 (dari instruksi owner "perkecil lebar box ID unit").
 const COLUMN_GAP_PX = 8; // FIX R29: 11->8, masih ada jarak visual yang nyaman antar box.
+// SITEMON-001 FIX R30: angka `mobile` DIHITUNG BARU mengikuti pola formula R25/R29 (TV & Desktop
+// TETAP TIDAK DIUBAH SATU ANGKA PUN) — sebelumnya mobile memakai angka warisan TV (1616px/11 kolom)
+// yang pasti overflow parah di virtual width 390px asli (pre-existing issue R25/R29, BARU
+// diperbaiki sekarang krn Page 8 mobile (lihat MobileSiteMonitoringView.js) kini 1 halaman PENUH
+// khusus utk kartu ini). BOX_W_PX=100/COLUMN_GAP_PX=8 TIDAK diubah (konstanta module-level dipakai
+// bersama TV/Desktop/Mobile) — jadi lebar box ID unit di mobile SAMA PERSIS seperti TV/Desktop.
+// Area tersedia @390px: page container p:1.5 (24px) + card wrapper p:1 (16px) -> ~350px, dibulatkan
+// turun ke 340px utk margin aman. n kolom muat jika n*100+(n-1)*8<=340: n=3 -> 300+16=316 (muat,
+// sisa 24px). n=4 -> 400+24=424 (OVERFLOW 84px) -> TIDAK dipakai. Jadi 3 kolom — SANGAT drastis vs
+// TV (15 kolom) & Desktop (10 kolom), TAPI tidak ada cara lain tanpa mengubah BOX_W_PX (yang akan
+// ikut mengubah TV/Desktop, DILARANG) — LAPORKAN ke owner sebagai keterbatasan (lihat laporan R30).
 const FSB_LAYOUT_BY_MODE = {
   tv: { gridWidthPx: 1616, columns: 15 },
   desktop: { gridWidthPx: 1136, columns: 10 },
-  mobile: { gridWidthPx: 1616, columns: 11 } // TIDAK DIUBAH (di luar scope R29, sama seperti R25).
+  mobile: { gridWidthPx: 340, columns: 3 } // FIX R30: dihitung baru dari lebar asli 390px (lihat komentar di atas).
 };
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
