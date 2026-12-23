@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Box, Button, Divider, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, Grid, MenuItem, Stack, TextField } from '@mui/material';
 
 import { assetEndpoints, assetMutation, getAssetErrorMessage, isVersionConflict, saveAssetResource, useAssetDetail, useAssetList } from 'api/asset-purchases';
 import { usePurchaseOrderBisnis } from 'api/purchase-orders';
@@ -12,46 +12,15 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, humanize } from './presentation';
+import { ASSET_TYPES, CURRENCIES, FINANCING_TYPES, PROVIDER_TYPES, humanize, isOwnershipDisabled, ownershipFor } from './presentation';
 
-const OPTIONAL_FIELDS = ['max_amount', 'effective_to', 'fee_expense_account_source_id', 'current_liability_account_source_id', 'debit_account_source_id', 'contract_id', 'payment_instruction_id', 'notes', 'brand', 'model', 'manufacture_year', 'requesting_branch_id', 'operational_site_id', 'budget_reference'];
+const OPTIONAL_FIELDS = ['max_amount', 'effective_to', 'fee_expense_account_source_id', 'current_liability_account_source_id', 'debit_account_source_id', 'contract_id', 'payment_instruction_id', 'notes', 'brand', 'model', 'manufacture_year', 'requesting_branch_id', 'operational_site_id', 'budget_reference', 'code', 'tax_number', 'address', 'contact_phone', 'contact_email', 'contact_name', 'pic_phone', 'bank_name', 'account_number', 'account_name'];
 
 function isRequired(name) {
   return !OPTIONAL_FIELDS.includes(name);
 }
 
 export const resourceFieldDefinitions = {
-  offers: {
-    title: 'Penawaran Vendor',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers`,
-    updateEndpoint: (purchaseId, rowId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers/${rowId}`,
-    detailEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/vendor-offers`,
-    fields: [
-      ['vendor_id', 'ID vendor', 'text'], ['offer_number', 'Nomor penawaran', 'text'], ['offer_date', 'Tanggal penawaran', 'date'],
-      ['valid_until', 'Berlaku sampai', 'date'], ['currency_code', 'Mata uang', 'select', CURRENCIES], ['gross_amount', 'Nilai bruto', 'number'],
-      ['discount_amount', 'Diskon', 'number'], ['tax_amount', 'Pajak', 'number'], ['other_cost_amount', 'Biaya lain', 'number'],
-      ['payment_terms', 'Termin pembayaran', 'text'], ['delivery_terms', 'Termin pengiriman', 'text'], ['warranty_terms', 'Garansi', 'text']
-    ]
-  },
-  financing: {
-    title: 'Proposal Pembiayaan',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals`,
-    updateEndpoint: (purchaseId, rowId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals/${rowId}`,
-    detailEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/financing-proposals`,
-    fields: [
-      ['financing_provider_id', 'ID provider', 'text'], ['financing_product_id', 'ID produk', 'text'],
-      ['proposal_number', 'Nomor proposal', 'text'], ['proposal_date', 'Tanggal proposal', 'date'],
-      ['valid_until', 'Berlaku sampai', 'date'], ['asset_price', 'Harga aset', 'number'],
-      ['down_payment_amount', 'Down payment', 'number'], ['financed_principal', 'Pokok pembiayaan', 'number'],
-      ['tenor_months', 'Tenor (bulan)', 'number'], ['interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['interest_rate', 'Bunga (%)', 'number'], ['installment_amount', 'Nilai angsuran', 'number'],
-      ['balloon_payment_amount', 'Balloon payment', 'number'], ['administration_fee', 'Fee administrasi', 'number'],
-      ['provision_fee', 'Provision fee', 'number'], ['insurance_amount', 'Asuransi', 'number'],
-      ['fiduciary_notary_fee', 'Fee fiduciari/notaris', 'number'], ['other_fee', 'Biaya lain', 'number']
-    ]
-  },
   receipts: {
     title: 'Penerimaan Aset',
     parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
@@ -66,90 +35,26 @@ export const resourceFieldDefinitions = {
       ['quantity_rejected', 'Quantity ditolak', 'number'], ['notes', 'Catatan', 'text']
     ]
   },
-  contracts: {
-    title: 'Kontrak Pembiayaan',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/contracts`,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['contract_number', 'Nomor kontrak', 'text'], ['financing_provider_id', 'ID provider', 'text'],
-      ['financing_type', 'Skema pembiayaan', 'select', FINANCING_TYPES], ['ownership_scheme', 'Kepemilikan', 'select', ['COMPANY_OWNED', 'SGU']],
-      ['legal_owner_type', 'Tipe legal owner', 'select', ['COMPANY', 'FINANCING_PROVIDER']],
-      ['legal_owner_business_id', 'ID bisnis legal owner', 'text'], ['paying_business_id', 'ID perusahaan pembayar', 'text'],
-      ['operational_user_business_id', 'ID pengguna operasional', 'text'], ['currency_code', 'Mata uang', 'select', CURRENCIES],
-      ['asset_price', 'Harga aset', 'number'], ['down_payment_amount', 'Down payment', 'number'],
-      ['principal_amount', 'Pokok pembiayaan', 'number'], ['interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['interest_rate', 'Bunga (%)', 'number'], ['tenor_months', 'Tenor (bulan)', 'number'],
-      ['start_date', 'Tanggal mulai', 'date'], ['maturity_date', 'Jatuh tempo', 'date'],
-      ['buyout_amount', 'Nilai buyout', 'number'], ['finance_pic_user_id', 'ID PIC finance', 'text'],
-      ['liability_account_source_id', 'ID akun liabilitas', 'text'],
-      ['interest_expense_account_source_id', 'ID akun beban bunga', 'text'],
-      ['fee_expense_account_source_id', 'ID akun beban biaya (opsional)', 'text'],
-      ['current_liability_account_source_id', 'ID akun liabilitas lancar (opsional)', 'text']
-    ]
-  },
-  payments: {
-    title: 'Instruksi Pembayaran',
-    parentBase: () => '/asset-payment-instructions',
-    createEndpoint: () => assetEndpoints.payments,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['asset_purchase_id', 'ID pengajuan', 'text'], ['contract_id', 'ID kontrak', 'text'],
-      ['company_wallet_id', 'ID wallet/rekening sumber', 'text'], ['debit_account_source_id', 'ID akun debit (tanpa kontrak)', 'text'],
-      ['payee_type', 'Jenis penerima', 'select', ['VENDOR', 'FINANCING_PROVIDER', 'NOTARY', 'BROKER', 'TAX_AUTHORITY', 'APPRAISER', 'INSURANCE_PROVIDER', 'OTHER']],
-      ['payee_source_id', 'ID penerima', 'text'], ['payee_name_snapshot', 'Nama penerima', 'text'],
-      ['payment_purpose', 'Tujuan pembayaran', 'select', ['BOOKING_FEE', 'DOWN_PAYMENT', 'INSTALLMENT', 'EARLY_SETTLEMENT', 'BUYOUT', 'TAX', 'LEGAL_FEE', 'BROKER_FEE', 'APPRAISAL_FEE', 'INSURANCE', 'OTHER']],
-      ['payment_channel', 'Kanal', 'select', ['TRANSFER', 'GIRO', 'CASH', 'VIRTUAL_ACCOUNT', 'AUTO_DEBIT', 'OTHER']],
-      ['paying_business_id', 'ID perusahaan pembayar', 'text'], ['currency_code', 'Mata uang', 'select', CURRENCIES],
-      ['amount', 'Nilai', 'number'], ['due_date', 'Jatuh tempo', 'date'], ['notes', 'Catatan', 'text']
-    ]
-  },
-  giros: {
-    title: 'Giro Aset',
-    parentBase: () => '/asset-giros',
-    createEndpoint: () => assetEndpoints.giros,
-    updateEndpoint: null,
-    detailEndpoint: null,
-    fields: [
-      ['payment_instruction_id', 'ID instruksi pembayaran', 'text'], ['asset_purchase_id', 'ID pengajuan', 'text'],
-      ['contract_id', 'ID kontrak', 'text'], ['paying_business_id', 'ID perusahaan pembayar', 'text'],
-      ['purpose', 'Tujuan giro', 'select', ['PAYMENT', 'COLLATERAL']], ['company_bank_id', 'ID rekening bank sumber', 'text'],
-      ['giro_number', 'Nomor giro', 'text'], ['payee_type', 'Jenis penerima', 'select', ['VENDOR', 'FINANCING_PROVIDER', 'NOTARY', 'BROKER', 'TAX_AUTHORITY', 'APPRAISER', 'INSURANCE_PROVIDER', 'OTHER']],
-      ['payee_source_id', 'ID penerima', 'text'], ['payee_name_snapshot', 'Nama penerima', 'text'],
-      ['currency_code', 'Mata uang', 'select', CURRENCIES], ['amount', 'Nominal', 'number'],
-      ['issue_date', 'Tanggal terbit', 'date'], ['effective_date', 'Tanggal efektif', 'date']
-    ]
-  }
+  // Instruksi pembayaran: form khusus views/asset-purchases/payment-form.js (pilihan & alokasi otomatis).
+  // Giro: form khusus views/asset-purchases/giro-form.js (giro pembayaran dari instruksi, giro jaminan dari kontrak).
 };
 
 export const settingsFieldDefinitions = {
   providers: {
-    title: 'Pihak Pembiayaan',
+    title: 'Pihak Pembiayaan (Leasing)',
     parentBase: () => '/financing-providers',
     createEndpoint: () => assetEndpoints.providers,
     updateEndpoint: (id) => assetEndpoints.provider(id),
     listEndpoint: assetEndpoints.providers,
+    // PRD v1.1 #12: jenis disederhanakan; kode otomatis (FP-0001) bila kosong; satu rekening utama.
     fields: [
-      ['code', 'Kode provider', 'text'], ['name', 'Nama legal', 'text'],
-      ['provider_type', 'Jenis provider', 'select', ['BANK', 'LEASING', 'MULTIFINANCE', 'COOPERATIVE', 'INTERNAL', 'OTHER']],
-      ['tax_number', 'NPWP', 'text'], ['contact_name', 'Nama kontak', 'text'],
-      ['contact_email', 'Email', 'email'], ['contact_phone', 'Telepon', 'text'],
-      ['address', 'Alamat', 'text'], ['is_active', 'Status', 'select', ['1', '0']]
-    ]
-  },
-  products: {
-    title: 'Produk Pembiayaan',
-    parentBase: () => '/financing-providers',
-    createEndpoint: () => assetEndpoints.products,
-    updateEndpoint: (id) => assetEndpoints.product(id),
-    listEndpoint: assetEndpoints.products,
-    fields: [
-      ['financing_provider_id', 'ID provider', 'text'], ['code', 'Kode produk', 'text'],
-      ['name', 'Nama produk', 'text'], ['financing_type', 'Skema', 'select', FINANCING_TYPES],
-      ['default_tenor_months', 'Tenor default', 'number'], ['default_interest_method', 'Metode bunga', 'select', ['FLAT', 'EFFECTIVE', 'ANNUITY', 'CUSTOM_SCHEDULE']],
-      ['default_interest_rate', 'Bunga default (%)', 'number'], ['is_active', 'Status', 'select', ['1', '0']]
+      ['name', 'Nama legal', 'text'], ['provider_type', 'Jenis', 'select', PROVIDER_TYPES],
+      ['code', 'Kode (kosongkan = otomatis)', 'text'], ['tax_number', 'NPWP', 'text'],
+      ['address', 'Alamat', 'text'], ['contact_phone', 'Telepon kantor', 'text'],
+      ['contact_email', 'Email', 'email'], ['contact_name', 'Nama PIC', 'text'],
+      ['pic_phone', 'Telepon PIC', 'text'], ['bank_name', 'Bank (rekening pembayaran angsuran)', 'text'],
+      ['account_number', 'Nomor rekening', 'text'], ['account_name', 'Atas nama rekening', 'text'],
+      ['is_active', 'Status', 'select', ['1', '0']]
     ]
   },
   rules: {
@@ -170,7 +75,7 @@ export const settingsFieldDefinitions = {
   }
 };
 
-function FormField({ name, label, type, options, value, onChange }) {
+function FormField({ name, label, type, options, value, onChange, isOptionDisabled }) {
   const selectType = type === 'select';
   const inputType = selectType ? 'text' : type;
   return (
@@ -186,26 +91,12 @@ function FormField({ name, label, type, options, value, onChange }) {
         onChange={(event) => onChange(event.target.value)}
       >
         {options?.map((option) => (
-          <MenuItem value={option} key={option}>
+          <MenuItem value={option} key={option} disabled={Boolean(isOptionDisabled?.(option))}>
             {name === 'is_active' ? (option === '1' ? 'Aktif' : 'Nonaktif') : (name === 'currency_code' ? option : humanize(option))}
           </MenuItem>
         ))}
       </TextField>
     </Grid>
-  );
-}
-
-function PaymentAllocationSection({ form, setForm }) {
-  const needsAllocation = Boolean(form.contract_id);
-  if (!needsAllocation) return null;
-  const updateAllocation = (name, value) => setForm((current) => ({ ...current, allocations: [{ ...current.allocations[0], [name]: value }] }));
-  return (
-    <>
-      <Grid item xs={12}><Typography variant="subtitle1" fontWeight={700}>Alokasi angsuran</Typography></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required label="ID installment" value={form.allocations[0].installment_id} onChange={(event) => updateAllocation('installment_id', event.target.value)} /></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required select label="Jenis alokasi" value={form.allocations[0].allocation_type} onChange={(event) => updateAllocation('allocation_type', event.target.value)}>{['PRINCIPAL', 'INTEREST', 'INSURANCE', 'ADMINISTRATION', 'PENALTY', 'OTHER'].map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}</TextField></Grid>
-      <Grid item xs={12} md={4}><TextField fullWidth required type="number" label="Nilai alokasi" value={form.allocations[0].planned_amount} onChange={(event) => updateAllocation('planned_amount', event.target.value)} /></Grid>
-    </>
   );
 }
 
@@ -221,19 +112,19 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
   const { row: existing, loading: detailLoading, error: detailError, mutate: mutateDetail } = useAssetDetail(detailEndpoint, Boolean(detailEndpoint));
 
   const [form, setForm] = useState(() => {
-    if (definitionKey === 'offers') return { currency_code: 'IDR' };
-    if (definitionKey === 'payments') return { currency_code: 'IDR', allocations: [{ installment_id: '', allocation_type: 'PRINCIPAL', planned_amount: '' }] };
-    if (definitionKey === 'giros') return { currency_code: 'IDR' };
-    if (definitionKey === 'contracts') return { currency_code: 'IDR', financing_type: 'BANK_LOAN', ownership_scheme: 'COMPANY_OWNED', interest_method: 'FLAT' };
+    if (definitionKey === 'providers') return { provider_type: 'LEASING', is_active: '1' };
     return {};
   });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (isEdit && existing) setForm({ ...existing, currency_code: existing.currency_code || 'IDR' });
+    if (isEdit && existing) setForm({ ...existing, currency_code: existing.currency_code || 'IDR', ...(typeof existing.is_active === 'boolean' ? { is_active: existing.is_active ? '1' : '0' } : {}) });
   }, [isEdit, existing]);
 
-  const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+  // Finance lease hanya dengan kepemilikan SGU (PRD Pembelian Aset v1.1).
+  const update = (name, value) => setForm((current) => (name === 'financing_type' && 'ownership_scheme' in current
+    ? { ...current, financing_type: value, ownership_scheme: ownershipFor(value, current.ownership_scheme) }
+    : { ...current, [name]: value }));
 
   const parentPath = purchaseId ? definition.parentBase(purchaseId) : definition.parentBase();
 
@@ -247,8 +138,7 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
       } else if (isEdit) {
         await saveAssetResource(purchaseId ? definition.updateEndpoint(purchaseId, resourceId) : definition.updateEndpoint(resourceId), form, resourceId, existing?.version);
       } else {
-        const payload = definitionKey === 'payments' ? { ...form, allocations: form.contract_id ? form.allocations : undefined } : form;
-        await assetMutation('post', purchaseId ? definition.createEndpoint(purchaseId) : definition.createEndpoint(), payload);
+        await assetMutation('post', purchaseId ? definition.createEndpoint(purchaseId) : definition.createEndpoint(), form);
       }
       openNotification({ open: true, title: 'success', message: `${definition.title} berhasil ${isEdit ? 'diperbarui' : 'dibuat'}`, alert: { color: 'success' } });
       router.push(parentPath);
@@ -289,9 +179,8 @@ export default function AssetResourceForm({ definitionKey, purchaseId = null, re
             )}
             <Grid container spacing={2}>
               {definition.fields.map(([name, label, type, options]) => (
-                <FormField key={name} name={name} label={label} type={type} options={options} value={form[name]} onChange={(value) => update(name, value)} />
+                <FormField key={name} name={name} label={label} type={type} options={options} value={form[name]} onChange={(value) => update(name, value)} isOptionDisabled={name === 'ownership_scheme' ? (option) => isOwnershipDisabled(form.financing_type, option) : undefined} />
               ))}
-              {definitionKey === 'payments' && <PaymentAllocationSection form={form} setForm={setForm} />}
             </Grid>
             <Divider />
             <Stack direction={{ xs: 'column-reverse', sm: 'row' }} justifyContent="flex-end" spacing={1}>

@@ -9,19 +9,17 @@ export const assetEndpoints = {
   purchase: (id) => `/asset-purchases/${id}`,
   approvalSteps: (id) => `/asset-purchases/${id}/approval-steps`,
   offers: (id) => `/asset-purchases/${id}/vendor-offers`,
-  proposals: (id) => `/asset-purchases/${id}/financing-proposals`,
   receipts: (id) => `/asset-purchases/${id}/receipts`,
   units: (id) => `/asset-purchases/${id}/units`,
   contracts: '/asset-financing-contracts',
   contract: (id) => `/asset-financing-contracts/${id}`,
   payments: '/asset-payment-instructions',
   payment: (id) => `/asset-payment-instructions/${id}`,
+  paymentOptions: '/asset-payment-instructions/options',
   giros: '/asset-giros',
   giro: (id) => `/asset-giros/${id}`,
   providers: '/financing-providers',
   provider: (id) => `/financing-providers/${id}`,
-  products: '/financing-products',
-  product: (id) => `/financing-products/${id}`,
   approvalRules: '/asset-approval-rules',
   approvalRule: (id) => `/asset-approval-rules/${id}`,
   purchasePoPdf: (id) => `/asset-purchases/${id}/po-pdf`,
@@ -29,7 +27,7 @@ export const assetEndpoints = {
 };
 
 const permissionNames = [
-  'read', 'insert', 'update', 'remove', 'submit', 'approve', 'reject', 'return', 'procure', 'verify_budget',
+  'read', 'insert', 'update', 'remove', 'submit', 'approve', 'reject', 'return', 'procure',
   'verify_financing', 'verify_legal', 'receive', 'inspect', 'create_payment_instruction', 'approve_payment_instruction',
   'execute_payment', 'reverse_payment', 'manage_giro', 'clear_giro', 'manage_contract', 'capitalize_request', 'configure_approval_matrix',
   'configure_financing_master', 'import', 'view_audit'
@@ -135,6 +133,8 @@ export const useAssetContracts = (params, active = true) => useAssetList(assetEn
 export const useAssetPurchase = (id, active = true) => useAssetDetail(id ? assetEndpoints.purchase(id) : null, active);
 export const useAssetPayments = (params, active = true) => useAssetList(assetEndpoints.payments, params, active);
 export const useAssetPayment = (id, active = true) => useAssetDetail(id ? assetEndpoints.payment(id) : null, active);
+/** Pilihan form instruksi pembayaran: pengajuan, rekening, kontrak + angsuran, penerima, akun debit. */
+export const useAssetPaymentOptions = (purchaseId) => useAssetDetail(`${assetEndpoints.paymentOptions}${purchaseId ? `?asset_purchase_id=${purchaseId}` : ''}`);
 export const useAssetGiros = (params, active = true) => useAssetList(assetEndpoints.giros, params, active);
 export const useAssetGiro = (id, active = true) => useAssetDetail(id ? assetEndpoints.giro(id) : null, active);
 

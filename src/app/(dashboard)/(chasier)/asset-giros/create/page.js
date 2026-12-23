@@ -1,3 +1,6 @@
-import AssetResourceForm from 'views/asset-purchases/resource-form';
+import AssetGiroForm from 'views/asset-purchases/giro-form';
 
-export default function Page() { return <AssetResourceForm definitionKey="giros" mode="create" />; }
+// ?instruction= (tombol "Terbitkan giro" di instruksi) / ?contract= (tombol "Giro jaminan" di kontrak).
+export default function Page({ searchParams }) {
+  return <AssetGiroForm initialInstructionId={searchParams?.instruction || ''} initialContractId={searchParams?.contract || ''} />;
+}
