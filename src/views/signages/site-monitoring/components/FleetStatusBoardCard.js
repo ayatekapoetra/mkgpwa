@@ -115,6 +115,16 @@ const MOBILE_COLUMN_GAP_PX = 10;
 const MOBILE_ROW_GAP_PX = 10;
 const MOBILE_PADDING_X_PX = 7; // padding kiri-kanan box, ditambahkan ke lebar box di atas lebar teks terukur.
 const MOBILE_BOX_MIN_WIDTH_PX = 72; // lantai lebar box supaya ID pendek (mis. "M 1") tidak jadi kotak kecil sekali dibanding box lain di baris yang sama.
+// SITEMON-001 FIX R35 (owner, 24 Des 2026): "lebar box ID unit perlu diperkecil agar bisa
+// menampilkan 3 box secara horizontal" (R34 hasilnya cuma 2 kolom, box 145px, lihat screenshot
+// owner "PIT C1 ITAMATRA"). Label grouping (kategori/penyewa/lokasi/HE-DT) & legenda status
+// (Beroperasi/Standby/Breakdown) DISAMAKAN fontnya dengan font ID unit (MOBILE_FONT_PX).
+const MOBILE_LABEL_INDENT_STATUS_PX = 10; // pengganti pl:'0.4vw' lama (vw di mode mobile hampir 0px karena ViewModeScaleStage, lihat komentar R34 di atas soal bug vw-kuadratik yang sama).
+const MOBILE_LABEL_INDENT_KIND_PX = 18; // pengganti pl:'0.8vw' lama, alasan sama.
+const MOBILE_LABEL_MB_PX = 4; // pengganti mb vw kecil (0.15-0.2vw) lama supaya jarak antar label tetap terlihat di skala mobile.
+const MOBILE_LEGEND_PAD_X_PX = 6; // pengganti px:'0.45vw' badge legenda (SumBadge) supaya tidak mepet sekarang fontnya 12px.
+const MOBILE_LEGEND_PAD_Y_PX = 3; // pengganti py:'0.1vw' badge legenda.
+const MOBILE_LEGEND_GAP_PX = 6; // pengganti Stack spacing '0.35vw' badge legenda & dot indikator slide.
 
 // Kumpulkan SEMUA label ID unit yang benar2 dirender hari ini (lintas kategori/penyewa/lokasi/HE-DT)
 // — dipakai HANYA di mode mobile untuk menghitung lebar box dari ID TERPANJANG di data real (owner:
@@ -161,7 +171,17 @@ function measureLabelWidthPx(text, fontPx, fontWeight = 900) {
 function computeMobileFsbSizing(groups, gridWidthPx) {
   const labels = collectUnitLabels(groups);
   const maxTextWidthPx = labels.reduce((max, label) => Math.max(max, measureLabelWidthPx(label, MOBILE_FONT_PX)), 0);
-  const boxWidthPx = Math.max(MOBILE_BOX_MIN_WIDTH_PX, Math.ceil(maxTextWidthPx) + MOBILE_PADDING_X_PX * 2);
+  const naturalWidthPx = Math.max(MOBILE_BOX_MIN_WIDTH_PX, Math.ceil(maxTextWidthPx) + MOBILE_PADDING_X_PX * 2);
+  // FIX R35: lebar box dibatasi `maxWidthForColumnsPx` — nilai maksimum yang MASIH menghasilkan
+  // (setidaknya) 3 kolom di gridWidthPx (340px, TIDAK diubah) via formula `columns` di bawah (bukan
+  // hardcode angka 3 ke `columns` — `columns` tetap hasil pembagian, hanya input `boxWidthPx`-nya
+  // yang dibatasi). Data real hari ini: SEMUA ID unit muat utuh pada lebar ini KECUALI satu outlier
+  // ("Engine FN 62 Routable", unit DT breakdown, 21 karakter, ~131px @ font ini) yang SUDAH di-ellipsis
+  // via Typography noWrap di SiteUnitBox sejak R14 — persis kebijakan yang sama dipakai TV/Desktop
+  // untuk unit yang sama (BOX_W_PX 100px di sana juga tidak cukup utk outlier ini, lihat komentar
+  // CODE_FONT_VW di atas), jadi BUKAN regresi baru, hanya menyamakan perlakuan.
+  const maxWidthForColumnsPx = Math.floor((gridWidthPx - MOBILE_COLUMN_GAP_PX * 2) / 3);
+  const boxWidthPx = Math.min(naturalWidthPx, Math.max(MOBILE_BOX_MIN_WIDTH_PX, maxWidthForColumnsPx));
   const columns = Math.max(1, Math.floor((gridWidthPx + MOBILE_COLUMN_GAP_PX) / (boxWidthPx + MOBILE_COLUMN_GAP_PX)));
   return { boxWidthPx, columns };
 }
@@ -237,16 +257,47 @@ function SiteUnitBox({ item, sizing }) {
 // `kind`=HE/DT (selalu ada, tidak lagi opsional seperti grouping standby di fleet-monitoring asli).
 function SlideSection({ section, columns, sizing }) {
   const { category, status, kind, units, showCategory, showStatus, showKind } = section;
+  const mobile = Boolean(sizing && sizing.isMobile);
+  // FIX R35: owner — samakan font label grouping (kategori/penyewa/lokasi/HE-DT) Mobile dengan font
+  // ID unit (sizing.labelFontSize, 12px) — TV/Desktop TETAP memakai literal vw lama (0.85/0.7/0.62vw,
+  // TIDAK disentuh). Indent (pl) & margin (mb) Mobile juga dialihkan ke px literal (MOBILE_LABEL_*_PX)
+  // karena satuan vw di mode mobile nyaris 0px (bug yang sama dengan box ID unit, lihat catatan R34).
   return (
     <Box>
       {showCategory && (
-        <Typography sx={{ fontSize: '0.85vw', fontWeight: 900, letterSpacing: '0.04em', mb: '0.2vw' }}>{category.label}</Typography>
+        <Typography
+          sx={{
+            fontSize: mobile ? sizing.labelFontSize : '0.85vw',
+            fontWeight: 900,
+            letterSpacing: '0.04em',
+            mb: mobile ? `${MOBILE_LABEL_MB_PX}px` : '0.2vw'
+          }}
+        >
+          {category.label}
+        </Typography>
       )}
       {showStatus && (
-        <Typography sx={{ pl: '0.4vw', fontSize: '0.7vw', fontWeight: 800, mb: '0.15vw' }}>{status.label}</Typography>
+        <Typography
+          sx={{
+            pl: mobile ? `${MOBILE_LABEL_INDENT_STATUS_PX}px` : '0.4vw',
+            fontSize: mobile ? sizing.labelFontSize : '0.7vw',
+            fontWeight: 800,
+            mb: mobile ? `${MOBILE_LABEL_MB_PX}px` : '0.15vw'
+          }}
+        >
+          {status.label}
+        </Typography>
       )}
       {showKind && (
-        <Typography sx={{ pl: '0.8vw', fontSize: '0.62vw', fontWeight: 700, textTransform: 'uppercase', mb: '0.15vw' }}>
+        <Typography
+          sx={{
+            pl: mobile ? `${MOBILE_LABEL_INDENT_KIND_PX}px` : '0.8vw',
+            fontSize: mobile ? sizing.labelFontSize : '0.62vw',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            mb: mobile ? `${MOBILE_LABEL_MB_PX}px` : '0.15vw'
+          }}
+        >
           {kind.label} ({kind.total})
         </Typography>
       )}
@@ -285,9 +336,11 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   // tidak berubah sedikit pun); mobile pakai px literal baru dari mobileSizing.
   const sizing = isMobile
     ? {
+        isMobile: true,
         boxWidth: `${mobileSizing.boxWidthPx}px`,
         boxHeight: `${MOBILE_BOX_HEIGHT_PX}px`,
         fontSize: `${MOBILE_FONT_PX}px`,
+        labelFontSize: `${MOBILE_FONT_PX}px`,
         boxPadX: `${MOBILE_PADDING_X_PX}px`,
         borderRadius: '6px',
         rivetOffset: '3px',
@@ -296,6 +349,7 @@ export default function FleetStatusBoardCard({ rows, ui }) {
         rowGap: `${MOBILE_ROW_GAP_PX}px`
       }
     : {
+        isMobile: false,
         boxWidth: `${BOX_W_PX}px`,
         boxHeight: `${BOX_H_VW}vw`,
         fontSize: `${CODE_FONT_VW}vw`,
@@ -376,11 +430,11 @@ export default function FleetStatusBoardCard({ rows, ui }) {
           🗂️ {slide.pitName}
           {slide.pageCount > 1 ? ` (${slide.page}/${slide.pageCount})` : ''}
         </Typography>
-        <Stack direction="row" spacing="0.35vw" flexWrap="wrap">
-          {summary.beroperasi > 0 && <SumBadge label="Beroperasi" value={summary.beroperasi} color={COLORS.beroperasi.main} />}
-          {summary.standby > 0 && <SumBadge label="Standby" value={summary.standby} color={COLORS.standby.main} />}
-          {summary.breakdown > 0 && <SumBadge label="Breakdown" value={summary.breakdown} color={COLORS.breakdown.main} />}
-          {summary.nostatus > 0 && <SumBadge label="Tanpa Status" value={summary.nostatus} color={COLORS.nostatus.main} />}
+        <Stack direction="row" spacing={isMobile ? `${MOBILE_LEGEND_GAP_PX}px` : '0.35vw'} flexWrap="wrap">
+          {summary.beroperasi > 0 && <SumBadge label="Beroperasi" value={summary.beroperasi} color={COLORS.beroperasi.main} isMobile={isMobile} />}
+          {summary.standby > 0 && <SumBadge label="Standby" value={summary.standby} color={COLORS.standby.main} isMobile={isMobile} />}
+          {summary.breakdown > 0 && <SumBadge label="Breakdown" value={summary.breakdown} color={COLORS.breakdown.main} isMobile={isMobile} />}
+          {summary.nostatus > 0 && <SumBadge label="Tanpa Status" value={summary.nostatus} color={COLORS.nostatus.main} isMobile={isMobile} />}
         </Stack>
       </Stack>
 
@@ -416,10 +470,23 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   );
 }
 
-function SumBadge({ label, value, color }) {
+function SumBadge({ label, value, color, isMobile }) {
+  // FIX R35: owner — samakan font legenda status (Beroperasi/Standby/Breakdown) Mobile dengan font
+  // ID unit (MOBILE_FONT_PX, 12px). Padding/border-radius badge Mobile juga dialihkan ke px literal
+  // (MOBILE_LEGEND_PAD_*_PX) karena satuan vw di mode mobile nyaris 0px (bug yang sama dgn box ID
+  // unit/label grouping, lihat catatan R34/R35 di atas) — TV/Desktop TETAP vw lama, TIDAK disentuh.
   return (
-    <Box sx={{ px: '0.45vw', py: '0.1vw', borderRadius: '0.3vw', border: '1px solid', borderColor: color, bgcolor: `${color}14` }}>
-      <Typography sx={{ fontSize: '0.6vw', fontWeight: 800, color }}>
+    <Box
+      sx={{
+        px: isMobile ? `${MOBILE_LEGEND_PAD_X_PX}px` : '0.45vw',
+        py: isMobile ? `${MOBILE_LEGEND_PAD_Y_PX}px` : '0.1vw',
+        borderRadius: isMobile ? '4px' : '0.3vw',
+        border: '1px solid',
+        borderColor: color,
+        bgcolor: `${color}14`
+      }}
+    >
+      <Typography sx={{ fontSize: isMobile ? `${MOBILE_FONT_PX}px` : '0.6vw', fontWeight: 800, color }}>
         {label} {value}
       </Typography>
     </Box>
