@@ -21,20 +21,7 @@ function isRequired(name) {
 }
 
 export const resourceFieldDefinitions = {
-  receipts: {
-    title: 'Penerimaan Aset',
-    parentBase: (purchaseId) => `/asset-purchases/${purchaseId}`,
-    createEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/receipts`,
-    updateEndpoint: (purchaseId, rowId) => `${assetEndpoints.purchase(purchaseId)}/receipts/${rowId}`,
-    detailEndpoint: (purchaseId) => `${assetEndpoints.purchase(purchaseId)}/receipts`,
-    fields: [
-      ['receipt_number', 'Nomor penerimaan', 'text'], ['receipt_date', 'Tanggal terima', 'date'],
-      ['handover_number', 'Nomor BAST', 'text'], ['handover_date', 'Tanggal BAST', 'date'],
-      ['location_business_id', 'ID bisnis lokasi', 'text'], ['location_branch_id', 'ID cabang lokasi', 'text'],
-      ['quantity_received', 'Quantity diterima', 'number'], ['quantity_accepted', 'Quantity diterima (accepted)', 'number'],
-      ['quantity_rejected', 'Quantity ditolak', 'number'], ['notes', 'Catatan', 'text']
-    ]
-  },
+  // Penerimaan aset: form khusus views/asset-purchases/receipt-form.js (sisa item, pemeriksaan, lokasi bawaan, pratinjau unit).
   // Instruksi pembayaran: form khusus views/asset-purchases/payment-form.js (pilihan & alokasi otomatis).
   // Giro: form khusus views/asset-purchases/giro-form.js (giro pembayaran dari instruksi, giro jaminan dari kontrak).
 };

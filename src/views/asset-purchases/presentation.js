@@ -41,6 +41,8 @@ export const labels = {
   // Giro aset
   PAYMENT: 'Giro pembayaran', COLLATERAL: 'Giro jaminan', ISSUED: 'Diterbitkan', HANDED_OVER: 'Diserahkan', HELD_AS_COLLATERAL: 'Ditahan sebagai jaminan',
   PRESENTED: 'Diajukan ke bank', CLEARED: 'Cair', BOUNCED: 'Ditolak bank', RETURN_REQUESTED: 'Minta pengembalian', RETURNED: 'Dikembalikan',
+  // Penerimaan aset
+  ACCEPTED: 'Diterima', PARTIALLY_ACCEPTED: 'Diterima sebagian', REJECTED: 'Ditolak', PASSED: 'Lulus', PASSED_WITH_CONDITIONS: 'Lulus dengan catatan', FAILED: 'Tidak lulus', NOT_APPLICABLE: 'Tidak diperiksa', CAPITALIZATION_PENDING: 'Menunggu kapitalisasi', COMPLETED: 'Selesai', CANCELLED: 'Dibatalkan',
   EXECUTION_NOTIFIED: 'Eksekusi diberitahukan', EXECUTION_APPROVED: 'Eksekusi disetujui', DESTROYED: 'Dimusnahkan', VERIFIED: 'Terverifikasi'
 };
 
