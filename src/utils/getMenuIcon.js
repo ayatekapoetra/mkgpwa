@@ -59,6 +59,7 @@ import {
   Messages2,
   Setting3,
   WalletMoney,
+  EmptyWallet,
   Danger,
   SearchStatus,
   UsdCoin,
@@ -99,6 +100,9 @@ const iconMap = {
   people: Profile2User,
   ship: Ship,
   receiptItem: ReceiptItem,
+  // PRD-KEU-ENT-001 §18: Cashier › Petty Cash Expenses (pengeluaran tunai kas kecil).
+  emptyWallet: EmptyWallet,
+  EmptyWallet: EmptyWallet,
   noteText: NoteText,
   clipboardText: ClipboardText,
   shield: Shield,

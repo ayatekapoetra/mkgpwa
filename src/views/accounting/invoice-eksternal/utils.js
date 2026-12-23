@@ -56,6 +56,7 @@ export function formFromInvoice(inv) {
   return {
     jenis: inv.jenis,
     bisnis_id: inv.bisnis?.id ? String(inv.bisnis.id) : "",
+    division_code: inv.division_code || "",
     cabang_id: inv.cabang?.id ? String(inv.cabang.id) : "",
     partner_id: inv.partner?.id ? String(inv.partner.id) : "",
     partner_rekening_id: inv.rekening?.id ? String(inv.rekening.id) : "",
@@ -98,6 +99,8 @@ export function payloadFromForm(v) {
   return {
     ...v,
     bisnis_id: n(v.bisnis_id),
+    // PRD-KEU-ENT-001: divisi header (MTK wajib; MKG otomatis Rental di server).
+    division_code: n(v.division_code),
     cabang_id: n(v.cabang_id),
     partner_id: n(v.partner_id),
     partner_rekening_id: n(v.partner_rekening_id),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FormikProvider, FieldArray, useFormik } from 'formik';
 import * as Yup from 'yup';
 import moment from 'moment';
@@ -44,6 +44,7 @@ import {
 import OptionBank from 'components/OptionBank';
 import OptionBarang from 'components/OptionBarang';
 import OptionBisnisUnit from 'components/OptionBisnisUnit';
+import PdDivisionField, { usePdDivisionState } from './division-field';
 import OptionCabang from 'components/OptionCabang';
 import OptionCoa from 'components/OptionCoa';
 import OptionGudang from 'components/OptionGudang';
@@ -146,6 +147,7 @@ const calculateItem = (item) => {
 
 const buildInitialValues = (initialData) => ({
   bisnis_id: initialData?.bisnis_id ? String(initialData.bisnis_id) : '',
+  division_code: initialData?.division_code || '',
   cabang_id: initialData?.cabang_id ? String(initialData.cabang_id) : '',
   trx_date: initialData?.trx_date
     ? moment(initialData.trx_date).utcOffset(8).format('YYYY-MM-DD')
@@ -279,14 +281,24 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
   const isEdit = mode === 'edit';
   const [expandedItems, setExpandedItems] = useState({ 0: true });
 
+  // PRD-KEU-ENT-001: aturan divisi unit terpilih (dibaca saat submit lewat ref; formik dibuat lebih dulu).
+  const divisionStateRef = useRef(null);
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: buildInitialValues(initialData),
     validationSchema,
-    onSubmit: async (values, { setSubmitting }) => {
+    onSubmit: async (values, { setSubmitting, setFieldError, setFieldTouched }) => {
       try {
+        if (divisionStateRef.current?.required && !values.division_code) {
+          setFieldTouched('division_code', true, false);
+          setFieldError('division_code', 'Divisi wajib dipilih');
+          setSubmitting(false);
+          return;
+        }
         const payload = {
           bisnis_id: Number(values.bisnis_id),
+          // PRD-KEU-ENT-001: divisi PD (MKG otomatis Rental di server).
+          division_code: values.division_code || null,
           cabang_id: Number(values.cabang_id),
           trx_date: values.trx_date,
           narasi: values.narasi,
@@ -329,6 +341,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
   });
 
   const { values, errors, touched, handleBlur, handleChange, setFieldValue, isSubmitting, handleSubmit, submitCount } = formik;
+  divisionStateRef.current = usePdDivisionState(values.bisnis_id);
 
   const itemCalcs = useMemo(() => values.items.map((item) => calculateItem(item)), [values.items]);
 
@@ -364,6 +377,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
 
       if (field === 'bisnis_id') {
         setFieldValue('cabang_id', '');
+        setFieldValue('division_code', '');
         values.items.forEach((_, index) => {
           setFieldValue(`items.${index}.coa_id`, '');
           setFieldValue(`items.${index}.barang_id`, '');
@@ -418,6 +432,17 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                       error={errors.bisnis_id}
                       touched={touched.bisnis_id}
                       setFieldValue={handleHeaderFieldValue}
+                      disabled={isSubmitting}
+                      forNewDocument={mode === 'create'}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <PdDivisionField
+                      bisnisId={values.bisnis_id}
+                      value={values.division_code}
+                      error={errors.division_code}
+                      touched={touched.division_code}
+                      setFieldValue={setFieldValue}
                       disabled={isSubmitting}
                     />
                   </Grid>

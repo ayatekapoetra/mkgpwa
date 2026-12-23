@@ -72,7 +72,7 @@ export default function InvoiceFilter({ open, params, onClose, onApply, onReset 
           <Stack direction="row" spacing={1.5}>
             <TextField select fullWidth size="small" label="Divisi" value={draft.division_code} onChange={setField("division_code")}>
               <MenuItem value="">Semua</MenuItem>
-              {options.divisions.map((d) => (
+              {options.divisions.filter((d) => d.selectable !== false).map((d) => (
                 <MenuItem key={d.code} value={d.code}>
                   {d.prefix} — {d.name}
                 </MenuItem>

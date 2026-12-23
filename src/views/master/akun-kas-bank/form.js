@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useMemo, useState } from 'react';
+import WalletSaldoCell from './wallet-saldo-cell';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { mutate as globalMutate } from 'swr';
@@ -30,7 +31,7 @@ import {
   useAkunKasBankAccess,
   useShowAkunKasBank
 } from 'api/akun-kas-bank';
-import { formatSaldo, mappingStatusOf } from './listtable';
+import { mappingStatusOf } from './listtable';
 
 const aktifOptions = [
   { key: 'Y', teks: 'Aktif' },
@@ -311,9 +312,11 @@ export default function AkunKasBankForm({ type = 'bank', id = null }) {
                           {syncing ? 'Menyinkronkan...' : 'Sinkronkan ke KEU'}
                         </Button>
                       ) : null}
-                      <Typography variant="caption" color="text.secondary">
-                        Saldo: {formatSaldo(akun?.saldo_rill)} (dikelola lewat transaksi; saldo awal diisi dari OLD-WEB)
-                      </Typography>
+                      {/* PRD-KEU-ENT-001 §18.6a: saldo dari buku besar mkgkeu, bukan saldo_rill lama. */}
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Typography variant="caption" color="text.secondary">Saldo buku (mkgkeu):</Typography>
+                        <WalletSaldoCell type={type} row={akun} />
+                      </Stack>
                     </Stack>
                   </Grid>
                 ) : null}

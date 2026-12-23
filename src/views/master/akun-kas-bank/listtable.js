@@ -8,6 +8,7 @@ import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableHead, TableR
 
 import { Edit } from 'iconsax-react';
 import { AKUN_TYPES, KEU_MAPPING_STATUS } from 'api/akun-kas-bank';
+import WalletSaldoCell from './wallet-saldo-cell';
 
 const ResizeHandle = styled('div')(({ theme, isresizing }) => ({
   position: 'absolute',
@@ -105,6 +106,14 @@ export default function ListTableAkunKasBank({ type = 'bank', data = [] }) {
             </Stack>
           );
         }
+      },
+      {
+        // PRD-KEU-ENT-001 §18.6a: saldo dari buku besar mkgkeu (bukan saldo_rill/saldo_net lama).
+        header: 'Saldo (mkgkeu)',
+        id: 'saldo_keu',
+        size: 160,
+        minSize: 130,
+        cell: ({ row }) => <WalletSaldoCell type={type} row={row.original} />
       },
       {
         header: 'Status Mapping',

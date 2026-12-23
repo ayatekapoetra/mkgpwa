@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { pdDivisionLabel } from "views/accounting/pengajuan-dana/division-field";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -133,6 +134,7 @@ export default function InvoiceEksternalDetail() {
 
           <Grid container spacing={2}>
             <Grid item xs={6} md={3}><Info label="PT" value={`${inv.bisnis?.kode || ""} ${inv.bisnis?.nama || ""}`} /></Grid>
+            <Grid item xs={6} md={3}><Info label="Divisi" value={pdDivisionLabel(inv.division_code)} /></Grid>
             <Grid item xs={6} md={3}><Info label="Mitra" value={`${inv.partner?.kode || ""} ${inv.partner?.nama || ""}`} /></Grid>
             <Grid item xs={6} md={3}><Info label="NPWP / NIK" value={inv.partner?.npwp || inv.partner?.nik || "Tanpa NPWP"} /></Grid>
             <Grid item xs={6} md={3}><Info label="Rekening tujuan" value={inv.rekening ? `${inv.rekening.nm_bank} ${inv.rekening.no_rekening} a.n ${inv.rekening.an}` : "—"} /></Grid>

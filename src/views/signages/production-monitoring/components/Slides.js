@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -37,45 +38,50 @@ export function Panel({ title, tone, right, children, ui, sx }) {
         ...sx
       }}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing="0.8vw" sx={{ mb: '0.5vw', flexShrink: 0 }}>
-        <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0 }}>
-          <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: accent, boxShadow: `0 0 7px ${alpha(accent, 0.7)}`, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>{title}</Typography>
+      {(title || right) && (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing="0.8vw" sx={{ mb: '0.5vw', flexShrink: 0 }}>
+          <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0 }}>
+            <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: accent, boxShadow: `0 0 7px ${alpha(accent, 0.7)}`, flexShrink: 0 }} />
+            <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>{title}</Typography>
+          </Stack>
+          {right}
         </Stack>
-        {right}
-      </Stack>
+      )}
       <Box sx={{ flex: 1, minHeight: 0 }}>{children}</Box>
     </Box>
   );
 }
 
-export function KpiCard({ label, value, unit, note, tone, ui, noteTone }) {
+// `compact` (opsional, default false — TIDAK mengubah perilaku lama di production-monitoring):
+// dipakai site-monitoring (SITEMON-001 R5) untuk kartu Daily agar tinggi 4 kotak KPI berkurang
+// signifikan sehingga area chart combo (Ore/OB per Jam & Akumulasi) bisa memenuhi sisa tinggi.
+export function KpiCard({ label, value, unit, note, tone, ui, noteTone, compact }) {
   const accent = ui.tones[tone] || ui.tones.info;
   const v = getNeonCardVisual(accent, ui.dark, isZeroValue(value));
   return (
     <Box
       sx={{
         minWidth: 0,
-        px: '1vw',
-        py: '0.7vw',
+        px: compact ? '0.7vw' : '1vw',
+        py: compact ? '0.35vw' : '0.7vw',
         borderRadius: '0.7vw',
         ...getNeonCardSx(accent, ui.dark, isZeroValue(value)),
         '& > *': { position: 'relative', zIndex: 1 }
       }}
     >
-      <Typography sx={{ color: accent, fontSize: '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.3, textShadow: v.labelShadow }}>{label}</Typography>
+      <Typography sx={{ color: accent, fontSize: compact ? '0.62vw' : '0.78vw', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.25, textShadow: v.labelShadow }}>{label}</Typography>
       <Stack direction="row" alignItems="baseline" spacing="0.5vw" flexWrap="wrap" useFlexGap>
-        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: '2.3vw', fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
-        {unit && <Typography sx={{ color: 'text.secondary', fontSize: '0.9vw', fontWeight: 700 }}>{unit}</Typography>}
+        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: compact ? '1.5vw' : '2.3vw', fontWeight: 900, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+        {unit && <Typography sx={{ color: 'text.secondary', fontSize: compact ? '0.68vw' : '0.9vw', fontWeight: 700 }}>{unit}</Typography>}
       </Stack>
       {note && (
-        <Typography sx={{ color: noteTone ? ui.tones[noteTone] : 'text.secondary', fontSize: '0.82vw', fontWeight: 700, lineHeight: 1.35 }}>{note}</Typography>
+        <Typography sx={{ color: noteTone ? ui.tones[noteTone] : 'text.secondary', fontSize: compact ? '0.64vw' : '0.82vw', fontWeight: 700, lineHeight: 1.3 }}>{note}</Typography>
       )}
     </Box>
   );
 }
 
-function Legend({ items, ui }) {
+function Legend({ items, ui, fontSizeVw = '0.82vw' }) {
   return (
     <Stack direction="row" spacing="1.2vw" flexWrap="wrap" useFlexGap alignItems="center" sx={{ minWidth: 0 }}>
       {items.map((it) => (
@@ -85,15 +91,15 @@ function Legend({ items, ui }) {
           ) : (
             <Box sx={{ width: '0.8vw', height: '0.8vw', borderRadius: '0.15vw', bgcolor: it.color }} />
           )}
-          <Typography sx={{ color: 'text.secondary', fontSize: '0.82vw', fontWeight: 700 }}>{it.label}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: fontSizeVw, fontWeight: 700 }}>{it.label}</Typography>
         </Stack>
       ))}
     </Stack>
   );
 }
 
-const Foot = ({ children }) => (
-  <Typography sx={{ color: 'text.secondary', fontSize: '0.78vw', fontWeight: 600, mt: '0.3vw', lineHeight: 1.35 }}>{children}</Typography>
+const Foot = ({ children, fontSizeVw = '0.78vw' }) => (
+  <Typography sx={{ color: 'text.secondary', fontSize: fontSizeVw, fontWeight: 600, mt: '0.3vw', lineHeight: 1.35 }}>{children}</Typography>
 );
 
 const chartH = (fit, fixed) => (fit ? '100%' : `${fixed}vw`);
@@ -258,7 +264,18 @@ export function Slide2({ data, ui, fit }) {
 }
 
 /* ---------------- Slide 3 & 4 ---------------- */
-export function HourlySlide({ data, ui, fit, kind }) {
+// `compactKpi` (opsional, default false — TIDAK mengubah perilaku lama di production-monitoring):
+// SITEMON-001 R5, dipakai HANYA oleh site-monitoring/DailyProductionCard supaya tinggi row KPI
+// berkurang signifikan dan chart combo bisa memenuhi sisa tinggi kartu.
+// SITEMON-001 FIX R7 (FIX 3): ComboChart viewBox desain 1000x440 (aspect ≈2.27:1) di-render dgn
+// preserveAspectRatio="xMidYMid meet". Saat compactKpi=true (site-monitoring), kartu Daily jauh lebih
+// pendek relatif ke lebarnya drpd slide production-monitoring penuh layar -> aspect ratio container
+// JAUH lebih lebar dari 2.27:1 -> SVG "meet" nge-letterbox (sisa kosong kiri-kanan) & plot area jadi
+// kecil relatif thd padding+font (unit viewBox tetap). Fix: ukur aspect ratio container ASLI via
+// ResizeObserver, kirim `height` viewBox yang proporsional (bukan 440 tetap) KHUSUS saat compactKpi
+// true, supaya SVG mengisi penuh tanpa letterbox — production-monitoring/mining-dashboard (compactKpi
+// selalu false/undefined di sana) TIDAK terdampak (height tetap 440 seperti semula).
+export function HourlySlide({ data, ui, fit, kind, compactKpi }) {
   const isOre = kind === 'ore';
   const h = data.hourly[kind];
   const target = data.constants.target;
@@ -278,41 +295,87 @@ export function HourlySlide({ data, ui, fit, kind }) {
   const ach = h.achievementPct;
   const achTone = ach >= 100 ? 'success' : ach >= 70 ? 'warning' : 'error';
   const label = isOre ? 'ore' : 'OB';
+
+  // Adaptif viewBox height: default 440 (sama persis perilaku lama) selama belum terukur / bukan
+  // compactKpi. Hanya aktif saat compactKpi=true (eksklusif site-monitoring).
+  const chartBoxRef = useRef(null);
+  const [chartHeight, setChartHeight] = useState(440);
+  useEffect(() => {
+    if (!compactKpi) return undefined;
+    const el = chartBoxRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const w = el.clientWidth;
+      const ht = el.clientHeight;
+      if (w > 0 && ht > 0) setChartHeight(Math.max(220, Math.round((ht / w) * 1000)));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [compactKpi]);
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '0.7vw', flex: 1, minHeight: 0 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.7vw', flexShrink: 0 }}>
-        <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} />
-        <KpiCard label="Target s/d jam ini" value={fmtNum(h.targetToNow)} unit="MT" note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`} tone="error" ui={ui} />
-        <KpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} />
-        <KpiCard label="Jam tertinggi" value={h.peak ? fmtNum(h.peak.tonnage) : '-'} unit={h.peak ? `MT · ${h.peak.label}:00` : ''} tone="info" ui={ui} />
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactKpi ? '0.4vw' : '0.7vw', flex: 1, minHeight: 0 }}>
+      {compactKpi && (
+        <Stack direction="row" spacing="0.5vw" alignItems="center" sx={{ minWidth: 0, flexShrink: 0 }}>
+          <Box sx={{ width: '0.45vw', height: '0.45vw', borderRadius: '50%', bgcolor: barColor, boxShadow: `0 0 7px ${alpha(barColor, 0.7)}`, flexShrink: 0 }} />
+          <Typography sx={{ fontSize: '1vw', fontWeight: 900, letterSpacing: 0.6, lineHeight: 1.25 }}>Daily — TMM Per Jam & Akumulasi</Typography>
+        </Stack>
+      )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: compactKpi ? '0.4vw' : '0.7vw', flexShrink: 0 }}>
+        <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} compact={compactKpi} />
+        <KpiCard label="Target s/d jam ini" value={fmtNum(h.targetToNow)} unit="MT" note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`} tone="error" ui={ui} compact={compactKpi} />
+        <KpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} compact={compactKpi} />
+        <KpiCard label="Jam tertinggi" value={h.peak ? fmtNum(h.peak.tonnage) : '-'} unit={h.peak ? `MT · ${h.peak.label}:00` : ''} tone="info" ui={ui} compact={compactKpi} />
       </Box>
       <Panel
-        title={`${isOre ? 'Ore' : 'OB'} per Jam & Akumulasi Harian: Aktual vs Target`}
+        title={compactKpi ? '' : `${isOre ? 'Ore' : 'OB'} per Jam & Akumulasi Harian: Aktual vs Target`}
         tone={barTone}
         ui={ui}
         sx={{ flex: 1 }}
         right={
-          <Legend
-            ui={ui}
-            items={[
-              { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
-              { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
-              { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
-              { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
-            ]}
-          />
+          compactKpi
+            ? undefined
+            : (
+              <Legend
+                ui={ui}
+                items={[
+                  { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
+                  { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
+                  { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
+                  { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
+                ]}
+              />
+            )
         }
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-          <Box sx={{ flex: 1, minHeight: fit ? 0 : '26vw' }}>
+          {compactKpi && (
+            <Legend
+              ui={ui}
+              fontSizeVw="0.535vw"
+              items={[
+                { label: `Aktual ${label}${isOre ? ' (Sap+Lim)' : ''}`, color: barColor },
+                { label: `Target ${fmtNum(target)} MT/jam`, color: ui.tones.error, line: true, dash: true },
+                { label: 'Aktual kumulatif (sumbu kanan)', color: ui.tones.success, line: true },
+                { label: 'Target kumulatif (sumbu kanan)', color: ui.tones.warning, line: true, dash: true }
+              ]}
+            />
+          )}
+          <Box ref={chartBoxRef} sx={{ flex: 1, minHeight: fit ? 0 : '26vw' }}>
             <ComboChart
               categories={cats}
               lines={lines}
               rightAxis
-              height={440}
+              height={compactKpi ? chartHeight : 440}
               colors={colors}
               barRatio={0.72}
-              fontScale={0.9}
+              fontScale={compactKpi ? 0.72 : 0.9}
               unit="MT/jam"
               groups={[
                 { from: 0, to: 11, label: 'SHIFT 1 · 07:00–18:00', color: ui.tones.warning },
@@ -320,7 +383,7 @@ export function HourlySlide({ data, ui, fit, kind }) {
               ]}
             />
           </Box>
-          <Foot>
+          <Foot fontSizeVw={compactKpi ? '0.535vw' : undefined}>
             {isOre ? 'Akumulasi semua pit yang aktif hauling (ada ritase tercatat)' : 'Akumulasi OB semua pit dengan ritase tercatat'} · jam = jam muat ritase · ritase 00:00–06:00 ikut tanggal shift
             {data.hourly.elapsed < 24 ? ` · sorotan = jam berjalan (${data.hourly.elapsed} dari 24 slot)` : ''}
           </Foot>

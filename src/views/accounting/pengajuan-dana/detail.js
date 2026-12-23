@@ -52,6 +52,7 @@ import {
   verifyPengajuanDana
 } from 'api/pengajuan-dana';
 import { describePengajuanDanaError, PD_ERROR_TOAST_MS } from './error-message';
+import { pdDivisionLabel } from './division-field';
 
 const ACTION_FAILED_TITLE = {
   approve: 'Gagal menyetujui pengajuan',
@@ -437,6 +438,7 @@ export default function PengajuanDanaDetailPage() {
                     <Grid item xs={6} md={4}><DetailValue label="Tanggal Transaksi" value={row.trx_date ? moment(row.trx_date).format('DD MMMM YYYY') : '-'} /></Grid>
                     <Grid item xs={12} md={4}><DetailValue label="Status" value={statusLabel} /></Grid>
                     <Grid item xs={12} md={4}><DetailValue label="Bisnis Unit" value={row.bisnis?.name || row.bisnis?.initial} /></Grid>
+                    <Grid item xs={12} md={4}><DetailValue label="Divisi" value={row.division_code ? pdDivisionLabel(row.division_code) : 'Belum dipilih (Umum)'} /></Grid>
                     <Grid item xs={12} md={4}><DetailValue label="Cabang" value={row.cabang?.nama || row.cabang?.initial} /></Grid>
                     <Grid item xs={12} md={4}><DetailValue label="Pembuat" value={row.creator?.nama_lengkap || row.creator?.username} /></Grid>
                     <Grid item xs={12}>

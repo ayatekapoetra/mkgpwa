@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useWalletBalances, walletSourceKey } from "api/wallet-balance";
 import { useRouter } from "next/navigation";
 import NextLink from "next/link";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
@@ -222,6 +223,9 @@ function ProofDropzone({ proof, onSelect, onRemove }) {
  * allocations[] each carrying supplier_source_id + legacy_invoice_id.
  * See OrderPaymentService.buildAccountingPaymentPayload in be.
  */
+const formatWalletSaldo = (v) =>
+  `Rp ${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(v) || 0)}`;
+
 export default function OrderPaymentCreatePage() {
   const router = useRouter();
   const { rows: bisnis = [], loading: loadingBisnis } = usePurchaseOrderBisnis({}, true);
@@ -410,6 +414,7 @@ export default function OrderPaymentCreatePage() {
     allocations.map((a) => a.pemasok_id).filter(Boolean),
   ).size;
 
+  const { walletBalanceOf } = useWalletBalances(bisnisId);
   const selectedWallet = wallets.find(
     (w) => String(w.id) === String(walletId),
   );
@@ -711,11 +716,16 @@ export default function OrderPaymentCreatePage() {
                     ? "Pilih rekening/kas"
                     : "Pilih bisnis dulu"}
               </MenuItem>
-              {wallets.map((wallet) => (
-                <MenuItem key={wallet.id} value={String(wallet.id)}>
-                  {wallet.label || wallet.name || `Wallet #${wallet.id}`}
-                </MenuItem>
-              ))}
+              {wallets.map((wallet) => {
+                // PRD-KEU-ENT-001 §18.6a: saldo buku dompet dari mkgkeu.
+                const saldo = walletBalanceOf(walletSourceKey(walletType, wallet.id));
+                return (
+                  <MenuItem key={wallet.id} value={String(wallet.id)}>
+                    {wallet.label || wallet.name || `Wallet #${wallet.id}`}
+                    {saldo ? ` — saldo ${formatWalletSaldo(saldo.balance)}` : ""}
+                  </MenuItem>
+                );
+              })}
             </TextField>
           </Grid>
           {selectedWallet?.keu_mapping?.warning ? (
