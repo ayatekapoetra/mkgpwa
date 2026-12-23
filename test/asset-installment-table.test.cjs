@@ -71,3 +71,20 @@ test('tabel tanpa header yang dikenali menghasilkan nol blok', async () => {
   const { parseInstallmentRows } = await load();
   assert.deepEqual(parseInstallmentRows([['a', 'b'], [1, 2]]), []);
 });
+
+test('rupiah penuh: pokok dibulatkan ke atas, bunga = tagihan − pokok (tagihan per baris tetap)', async () => {
+  const { parseInstallmentRows } = await load();
+  const [block] = parseInstallmentRows([
+    [null, 'PT Leasing', null, null, null, 'K-1'],
+    [null, ...HEADER],
+    [null, 0, null, null, null, 289875696.40],
+    [null, 1, 190134000, 45196151.80, 144937848.20, 144937848.20],
+    [null, 2, 190134000, 45196151.80, 144937848.20, 0]
+  ]);
+  assert.deepEqual(block.errors, []);
+  assert.deepEqual(block.installments.map((r) => [r.principal_amount, r.interest_amount, r.total_due]), [
+    ['144937849.00', '45196151.00', '190134000.00'],
+    ['144937849.00', '45196151.00', '190134000.00']
+  ]);
+  assert.equal(block.principal_amount, '289875698.00');
+});

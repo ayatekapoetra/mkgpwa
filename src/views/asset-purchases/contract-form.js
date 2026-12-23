@@ -13,7 +13,7 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { FINANCED_TYPES, INTEREST_METHODS, humanize, money } from './presentation';
+import { FINANCED_TYPES, INTEREST_METHODS, ceilRupiah, humanize, money } from './presentation';
 import { parseInstallmentWorkbook } from './installment-table';
 
 /** Nama leasing dianggap sama bila kata intinya (tanpa PT/CV/tanda baca) saling memuat. */
@@ -97,7 +97,8 @@ export default function ContractForm({ purchaseId }) {
       tenor_months: String(block.tenor_months),
       interest_rate: String(block.estimated_rate ?? ''),
       interest_method: 'CUSTOM_SCHEDULE',
-      down_payment_amount: price > tablePrincipal ? (price - tablePrincipal).toFixed(2) : '0'
+      // DP = harga − pokok tabel, dibulatkan ke atas ke rupiah penuh (407.576.999,14 → 407.577.000).
+      down_payment_amount: price > tablePrincipal ? String(ceilRupiah(price - tablePrincipal)) : '0'
     }));
     openNotification({ open: true, title: 'success', message: `Tabel angsuran ${block.contract_number || ''} diterapkan (${block.tenor_months} bulan).`, alert: { color: 'success' } });
   };

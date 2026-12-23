@@ -1,3 +1,4 @@
-import AssetResourceForm from 'views/asset-purchases/resource-form';
+import { redirect } from 'next/navigation';
 
-export default function Page({ params }) { return <AssetResourceForm definitionKey="receipts" purchaseId={params.id} resourceId={params.receiptId} mode="edit" />; }
+// Penerimaan aset tidak dapat diubah (unit aset sudah dibentuk saat disimpan) — kembali ke daftar penerimaan.
+export default function Page({ params }) { redirect(`/asset-purchases/${params.id}/receipts`); }

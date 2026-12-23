@@ -16,7 +16,7 @@ import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
 import {
-  CONTRACT_PURPOSES, MASTER_PAYEE_TYPES, NON_CONTRACT_PURPOSES, PAYEE_TYPES, PAYMENT_CHANNELS, date, humanize, money
+  CONTRACT_PURPOSES, NON_CONTRACT_PURPOSES, PAYMENT_CHANNELS, ceilRupiah, date, humanize, money
 } from './presentation';
 
 const NO_CONTRACT = 'NONE';
@@ -24,6 +24,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const cents = (value) => { const n = Number(String(value ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const fromCents = (value) => (value / 100).toFixed(2);
 const ymd = (value) => String(value || '').slice(0, 10);
+/** Pembayaran awal kontrak (di luar jadwal angsuran) — sama dengan AssetPurchasePolicy.UPFRONT_ALLOCATION_TYPES. */
+const UPFRONT_TYPES = { DOWN_PAYMENT: 'Uang muka (DP)', ADMINISTRATION: 'Biaya admin & asuransi', OTHER: 'Biaya lain' };
 let rowKey = 0;
 const nextKey = () => { rowKey += 1; return `r${rowKey}`; };
 
@@ -43,21 +45,21 @@ const GUIDE = {
       ['Angsuran', 'Pilih satu atau beberapa angsuran yang belum lunas. Angsuran pertama yang belum dibayar dipilih otomatis.'],
       ['Rincian alokasi', 'Terisi sendiri sesuai tabel angsuran: pokok dan bunga dipisah karena dijurnal ke akun berbeda. Pokok mengurangi hutang leasing, bunga dicatat sebagai biaya.'],
       ['Bayar sebagian', 'Ubah nilai "Dibayar" bila hanya membayar sebagian. Nilai tidak boleh melebihi sisa.'],
-      ['Denda', 'Gunakan "Tambah denda" bila leasing menagih denda keterlambatan. Denda tidak mengurangi sisa pokok/bunga; dicatat sebagai beban biaya pembiayaan.']
+      ['Denda', 'Gunakan "Tambah denda" bila leasing menagih denda keterlambatan. Denda tidak mengurangi sisa pokok/bunga; dicatat sebagai beban biaya pembiayaan.'],
+      ['Pembayaran awal', 'Bila leasing meminta DP, biaya admin/asuransi, dan angsuran pertama sekaligus: tambahkan baris Uang muka dan Biaya admin & asuransi di instruksi yang sama — satu transfer, satu jurnal. DP masuk Uang Muka Aset (dipindah ke aset saat kapitalisasi); admin & asuransi ke Beban Asuransi, Notaris & Administrasi (51121).']
     ]
   },
   nonContract: {
     title: '2. Akun pembayaran',
     items: [
-      ['Akun debit', 'Akun di buku mkgapp untuk pembayaran tanpa kontrak. Biarkan "Uang Muka Aset HGU": nilainya ditampung sampai aset dikapitalisasi.'],
+      ['Akun debit', 'Akun yang didebit di mkgapp & mkgkeu. DP: biarkan "Uang Muka Aset" (ditampung sampai kapitalisasi). Biaya admin, asuransi, notaris: pilih 51121 Beban Asuransi, Notaris & Administrasi.'],
       ['Nilai', 'Isi nominal yang dibayar, misalnya DP sesuai PO.']
     ]
   },
   payee: {
     title: '3. Penerima',
     items: [
-      ['Jenis penerima', 'Siapa yang menerima uang. Otomatis "Leasing" untuk angsuran dan "Vendor" untuk DP.'],
-      ['Penerima', 'Leasing, vendor, dan asuransi dipilih dari Master Pihak Pembiayaan. Notaris, kantor pajak, dan lainnya diketik manual.'],
+      ['Penerima', 'Pilih dari Master Pihak Pembiayaan (leasing, bank, vendor, asuransi). Untuk angsuran otomatis = leasing kontrak; untuk DP = vendor pengajuan. Penerima lain (notaris, kantor pajak) cukup ketik namanya.'],
       ['Rekening tujuan', 'Terisi dari rekening utama penerima di master. Periksa kembali sebelum transfer.']
     ]
   },
@@ -126,7 +128,7 @@ function GuidePanel({ active, withContract, summary }) {
  * Angsuran kontrak dipecah otomatis per komponen (pokok, bunga, ...) agar jurnal mkgkeu benar.
  * Deploy produksi (urutan mkgkeu → be → nextjs, DDL): be/docs/akunting/fitur-pembelian-aset.md §50.
  */
-export default function AssetPaymentForm({ initialPurchaseId = '', initialContractId = '', initialInstallmentId = '' }) {
+export default function AssetPaymentForm({ initialPurchaseId = '', initialContractId = '', initialInstallmentId = '', initialUpfront = false }) {
   const router = useRouter();
   const [purchaseId, setPurchaseId] = useState(initialPurchaseId ? String(initialPurchaseId) : '');
   const options = useAssetPaymentOptions(purchaseId);
@@ -150,11 +152,14 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
   const contract = contracts.find((row) => String(row.id) === String(form.contract_id)) || null;
   const withContract = Boolean(contract);
   const installments = useMemo(() => contract?.installments || [], [contract]);
+  const sgu = contract?.ownership_scheme === 'SGU';
+  /** Saran DP = DP kontrak − DP yang sudah dicatat instruksi lain, dibulatkan ke atas ke rupiah penuh. */
+  const suggestedDp = (row = contract) => (row ? Math.max(0, ceilRupiah(Number(row.down_payment_amount || 0)) - ceilRupiah(Number(row.down_payment_recorded || 0))) : 0);
   const payeeOf = (id) => payees.find((row) => String(row.id) === String(id)) || null;
 
   const set = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
-  /** Pilih penerima dari master → nama & rekening tujuan ikut terisi. */
+  /** Pilih penerima dari master → nama & rekening tujuan ikut terisi. Jenis penerima (dikirim ke server) diturunkan otomatis. */
   const payeeFields = (type, id) => {
     const payee = payeeOf(id);
     return {
@@ -162,6 +167,26 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
       destination_bank_name: payee?.bank_name || '', destination_account_number: payee?.account_number || '', destination_account_name: payee?.account_name || ''
     };
   };
+  /** Jenis penerima otomatis: angsuran → leasing; vendor terpilih pengajuan → vendor; master lain → pihak pembiayaan. */
+  const payeeTypeOf = (id, contractSelected = Boolean(contract)) => {
+    if (contractSelected) return 'FINANCING_PROVIDER';
+    if (purchase?.vendor && String(purchase.vendor.id) === String(id)) return 'VENDOR';
+    const payee = payeeOf(id);
+    return payee?.provider_type === 'INSURANCE' ? 'INSURANCE_PROVIDER' : 'FINANCING_PROVIDER';
+  };
+  const choosePayee = (value) => setForm((prev) => (value && typeof value === 'object'
+    ? { ...prev, ...payeeFields(payeeTypeOf(value.id), value.id) }
+    : prev));
+  /** Ketik nama di luar master → penerima manual (notaris, kantor pajak, ...); rekening diisi manual. */
+  const typePayeeName = (text) => setForm((prev) => {
+    const current = payeeOf(prev.payee_source_id);
+    if (current && text === `${current.name} (${current.code})`) return prev;
+    const wasMaster = Boolean(current);
+    return {
+      ...prev, payee_type: 'OTHER', payee_source_id: 'MANUAL', payee_name_snapshot: text,
+      ...(wasMaster ? { destination_bank_name: '', destination_account_number: '', destination_account_name: '' } : {})
+    };
+  });
 
   /** Alokasi dari angsuran terpilih: satu baris per komponen yang masih bersisa; jatuh tempo & catatan ikut. */
   const applyInstallments = (ids, contractRow = contract, base = form) => {
@@ -170,7 +195,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
     const allocations = ids.flatMap((id) => {
       const item = rows.find((row) => String(row.id) === id);
       return (item?.components || []).map((component) => ({ key: nextKey(), installment_id: id, allocation_type: component.allocation_type, planned_amount: component.amount, max: component.amount, fixedType: true }));
-    });
+    }).concat((base.allocations || []).filter((row) => row.upfront)); // baris pembayaran awal tetap
     const due = picked.map((row) => ymd(row.due_date)).sort()[0] || base.due_date;
     const numbers = picked.map((row) => row.installment_number).sort((a, b) => a - b);
     const next = { ...base, contract_id: contractRow ? String(contractRow.id) : base.contract_id, installment_ids: ids, allocations, due_date: due };
@@ -195,7 +220,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
     if (!row) { setForm({ ...base, contract_id: '', installment_ids: [], allocations: [] }); return; }
     const first = (row.installments || []).find((item) => Number(item.available_amount) > 0);
     notesAuto.current = true;
-    const withPayee = { ...base, ...payeeFields('FINANCING_PROVIDER', row.pihak_pembiayaan_id), payment_purpose: 'INSTALLMENT', debit_account_source_id: '' };
+    const withPayee = { ...base, ...payeeFields('FINANCING_PROVIDER', row.pihak_pembiayaan_id), payment_purpose: 'INSTALLMENT', debit_account_source_id: '', allocations: [] };
     setForm(applyInstallments(first ? [String(first.id)] : [], row, withPayee));
   };
 
@@ -207,7 +232,18 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
     const banks = wallets.filter((row) => row.type === 'bank');
     const base = { ...form, company_wallet_id: banks.length === 1 ? String(banks[0].id) : '' };
     const preset = initialContractId && contracts.find((row) => String(row.id) === String(initialContractId));
-    if (preset) {
+    if (preset && initialUpfront) {
+      // Tombol "Pembayaran awal" (halaman kontrak): angsuran pertama yang belum dibayar + DP + biaya admin & asuransi.
+      const first = (preset.installments || []).find((item) => Number(item.available_amount) > 0);
+      const dp = suggestedDp(preset);
+      const upfront = [
+        ...(dp > 0 ? [{ key: nextKey(), installment_id: '', allocation_type: 'DOWN_PAYMENT', planned_amount: String(dp), max: null, fixedType: false, upfront: true }] : []),
+        { key: nextKey(), installment_id: '', allocation_type: 'ADMINISTRATION', planned_amount: '', max: null, fixedType: false, upfront: true }
+      ];
+      notesAuto.current = false;
+      const next = applyInstallments(first ? [String(first.id)] : [], preset, { ...base, ...payeeFields('FINANCING_PROVIDER', preset.pihak_pembiayaan_id), payment_purpose: 'INITIAL_PAYMENT', debit_account_source_id: '', allocations: upfront });
+      setForm({ ...next, due_date: ymd(preset.contract_date) || next.due_date, notes: `Pembayaran awal kontrak ${preset.contract_number}: ${dp > 0 ? 'DP, ' : ''}biaya admin & asuransi${first ? `, angsuran ke-${first.installment_number}` : ''}` });
+    } else if (preset) {
       const ids = initialInstallmentId && (preset.installments || []).some((row) => String(row.id) === String(initialInstallmentId)) ? [String(initialInstallmentId)] : null;
       if (ids) {
         notesAuto.current = true;
@@ -228,6 +264,12 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
   const updateAllocation = (key, name, value) => setForm((prev) => ({ ...prev, allocations: prev.allocations.map((row) => (row.key === key ? { ...row, [name]: value } : row)) }));
   const removeAllocation = (key) => setForm((prev) => ({ ...prev, allocations: prev.allocations.filter((row) => row.key !== key) }));
   const addAllocation = () => setForm((prev) => ({ ...prev, allocations: [...prev.allocations, { key: nextKey(), installment_id: prev.installment_ids[0] || '', allocation_type: 'PENALTY', planned_amount: '', max: null, fixedType: false }] }));
+  /** Baris pembayaran awal (tanpa angsuran): DP / biaya admin & asuransi / biaya lain. */
+  const addUpfront = (type) => setForm((prev) => ({
+    ...prev,
+    payment_purpose: prev.payment_purpose === 'INSTALLMENT' ? 'INITIAL_PAYMENT' : prev.payment_purpose,
+    allocations: [...prev.allocations, { key: nextKey(), installment_id: '', allocation_type: type, planned_amount: type === 'DOWN_PAYMENT' && suggestedDp() > 0 ? String(suggestedDp()) : '', max: null, fixedType: false, upfront: true }]
+  }));
 
   const changeChannel = (value) => setForm((prev) => {
     const wantType = value === 'CASH' ? 'kas' : 'bank';
@@ -236,9 +278,6 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
     return { ...prev, payment_channel: value, company_wallet_id: wallet ? prev.company_wallet_id : (candidates.length === 1 ? String(candidates[0].id) : '') };
   });
 
-  const changePayeeType = (value) => setForm((prev) => (MASTER_PAYEE_TYPES.includes(value)
-    ? { ...prev, ...payeeFields(value, MASTER_PAYEE_TYPES.includes(prev.payee_type) ? prev.payee_source_id : '') }
-    : { ...prev, payee_type: value, payee_source_id: 'MANUAL', payee_name_snapshot: '', destination_bank_name: '', destination_account_number: '', destination_account_name: '' }));
 
   // ---- turunan & validasi ----
   const allocationTotal = form.allocations.reduce((sum, row) => sum + cents(row.planned_amount), 0);
@@ -247,26 +286,25 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
   const wallets = (data.wallets || []).filter((row) => row.type === walletType);
   const wallet = wallets.find((row) => String(row.id) === String(form.company_wallet_id)) || null;
   const debitAccount = (data.debit_accounts || []).find((row) => String(row.id) === String(form.debit_account_source_id)) || null;
-  const masterPayee = MASTER_PAYEE_TYPES.includes(form.payee_type);
+  const selectedPayee = payeeOf(form.payee_source_id);
+  const masterPayee = Boolean(selectedPayee);
 
   const issues = [];
   if (!purchase) issues.push('Pilih pengajuan.');
   else if (!form.contract_id) issues.push('Pilih kontrak, atau "Tanpa kontrak".');
   if (withContract) {
-    if (!form.allocations.length) issues.push('Pilih minimal satu angsuran.');
+    if (!form.allocations.length) issues.push('Pilih minimal satu angsuran, atau tambahkan pembayaran awal.');
     form.allocations.forEach((row) => {
       const item = installments.find((i) => String(i.id) === String(row.installment_id));
-      const label = `#${item?.installment_number ?? '?'} ${humanize(row.allocation_type)}`;
-      if (!row.installment_id) issues.push('Baris alokasi belum memilih angsuran.');
+      const label = row.upfront ? UPFRONT_TYPES[row.allocation_type] : `#${item?.installment_number ?? '?'} ${humanize(row.allocation_type)}`;
+      if (!row.upfront && !row.installment_id) issues.push('Baris alokasi belum memilih angsuran.');
       if (cents(row.planned_amount) <= 0) issues.push(`Nilai ${label} harus lebih dari nol.`);
       if (row.max !== null && cents(row.planned_amount) > cents(row.max)) issues.push(`Nilai ${label} melebihi sisa ${money(row.max)}.`);
     });
   } else if (form.contract_id === NO_CONTRACT && !form.debit_account_source_id) issues.push('Pilih akun debit.');
   if (purchase && form.contract_id) {
     if (amountCents <= 0) issues.push('Nilai pembayaran harus lebih dari nol.');
-    if (!form.payee_type) issues.push('Pilih jenis penerima.');
-    if (masterPayee && !form.payee_source_id) issues.push('Pilih penerima.');
-    if (!form.payee_name_snapshot.trim()) issues.push('Isi nama penerima.');
+    if (!form.payee_name_snapshot.trim()) issues.push('Pilih penerima, atau ketik nama penerima lain.');
     if (!form.payment_purpose) issues.push('Pilih tujuan pembayaran.');
     if (!form.company_wallet_id) issues.push(`Pilih rekening ${walletType === 'kas' ? 'kas' : 'bank'} sumber.`);
     if (!form.due_date) issues.push('Isi tanggal jatuh tempo.');
@@ -276,14 +314,20 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
   const summary = useMemo(() => {
     const amount = amountCents / 100;
     const credit = { side: 'K', label: wallet ? `${walletType === 'kas' ? 'Kas' : 'Bank'} — ${wallet.name || wallet.label}` : 'Kas / bank (rekening sumber)', amount };
-    if (!withContract) return { amount, lines: [{ side: 'D', label: 'Uang muka aset (penampung, sampai kapitalisasi)', amount }, credit] };
+    if (!withContract) {
+      const isDefault = !debitAccount || String(debitAccount.id) === String(data.default_debit_account_id);
+      return { amount, lines: [{ side: 'D', label: isDefault ? 'Uang muka aset (penampung, sampai kapitalisasi)' : `${debitAccount.kode} — ${debitAccount.coa_name}`, amount }, credit] };
+    }
     const byType = form.allocations.reduce((acc, row) => {
-      const label = row.allocation_type === 'PRINCIPAL' ? 'Hutang pembiayaan (pokok)' : row.allocation_type === 'INTEREST' ? 'Beban bunga pembiayaan' : 'Beban biaya pembiayaan (denda/asuransi/admin)';
+      const label = row.allocation_type === 'DOWN_PAYMENT' ? 'Uang muka aset (penampung, sampai kapitalisasi)'
+        : ['PRINCIPAL', 'INTEREST'].includes(row.allocation_type) && sgu ? 'Utang Aset SGU (pokok + bunga)'
+          : row.allocation_type === 'PRINCIPAL' ? 'Hutang pembiayaan (pokok)' : row.allocation_type === 'INTEREST' ? 'Beban bunga pembiayaan'
+            : 'Beban asuransi, notaris & administrasi (admin/asuransi/denda)';
       acc[label] = (acc[label] || 0) + cents(row.planned_amount) / 100;
       return acc;
     }, {});
     return { amount, lines: [...Object.entries(byType).map(([label, value]) => ({ side: 'D', label, amount: value })), credit] };
-  }, [amountCents, wallet, walletType, withContract, form.allocations]);
+  }, [amountCents, wallet, walletType, withContract, form.allocations, sgu, debitAccount, data.default_debit_account_id]);
 
   const submit = async () => {
     setSaving(true);
@@ -291,7 +335,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
       const payload = {
         purchase_id: Number(purchase.id),
         contract_id: withContract ? Number(contract.id) : null,
-        payee_type: form.payee_type,
+        payee_type: form.payee_type || (masterPayee ? payeeTypeOf(form.payee_source_id, withContract) : 'OTHER'),
         payee_source_id: String(form.payee_source_id || 'MANUAL'),
         payee_name_snapshot: form.payee_name_snapshot.trim(),
         destination_bank_name: form.destination_bank_name.trim() || null,
@@ -304,7 +348,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
         company_wallet_id: Number(form.company_wallet_id),
         debit_account_source_id: withContract ? null : String(form.debit_account_source_id),
         notes: form.notes.trim() || null,
-        allocations: withContract ? form.allocations.map((row) => ({ installment_id: Number(row.installment_id), allocation_type: row.allocation_type, planned_amount: fromCents(cents(row.planned_amount)) })) : []
+        allocations: withContract ? form.allocations.map((row) => ({ installment_id: row.upfront ? null : Number(row.installment_id), allocation_type: row.allocation_type, planned_amount: fromCents(cents(row.planned_amount)) })) : []
       };
       const result = await assetMutation('post', assetEndpoints.payments, payload);
       const id = result?.rows?.id ?? result?.data?.id;
@@ -363,7 +407,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
               </Grid>
             </Section>
 
-            {withContract && <Section id="installments" title="2. Angsuran yang dibayar" subtitle={`Kontrak ${contract.contract_number} · ${contract.provider_name || ''}`} active={active === 'installments'} onFocus={setActive}>
+            {withContract && <Section id="installments" title="2. Angsuran & pembayaran awal" subtitle={`Kontrak ${contract.contract_number} · ${contract.provider_name || ''}`} active={active === 'installments'} onFocus={setActive}>
               <Stack spacing={2}>
                 <Autocomplete
                   multiple
@@ -383,8 +427,8 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
                       {form.allocations.map((row) => {
                         const item = installments.find((i) => String(i.id) === String(row.installment_id));
                         return <TableRow key={row.key}>
-                          <TableCell>{row.fixedType ? `#${item?.installment_number ?? '-'}` : <TextField select size="small" value={row.installment_id} onChange={(e) => updateAllocation(row.key, 'installment_id', e.target.value)}>{installments.filter((i) => form.installment_ids.includes(String(i.id))).map((i) => <MenuItem key={i.id} value={String(i.id)}>#{i.installment_number}</MenuItem>)}</TextField>}</TableCell>
-                          <TableCell>{humanize(row.allocation_type)}{!row.fixedType && <Typography variant="caption" color="text.secondary" component="div">tagihan tambahan</Typography>}</TableCell>
+                          <TableCell>{row.upfront ? <Chip size="small" color="info" variant="outlined" label="Pembayaran awal" /> : row.fixedType ? `#${item?.installment_number ?? '-'}` : <TextField select size="small" value={row.installment_id} onChange={(e) => updateAllocation(row.key, 'installment_id', e.target.value)}>{installments.filter((i) => form.installment_ids.includes(String(i.id))).map((i) => <MenuItem key={i.id} value={String(i.id)}>#{i.installment_number}</MenuItem>)}</TextField>}</TableCell>
+                          <TableCell>{row.upfront ? UPFRONT_TYPES[row.allocation_type] : humanize(row.allocation_type)}{!row.fixedType && <Typography variant="caption" color="text.secondary" component="div">{row.upfront ? (row.allocation_type === 'DOWN_PAYMENT' ? 'di luar jadwal · ke Uang Muka Aset' : 'di luar jadwal · ke beban 51121') : 'tagihan tambahan'}</Typography>}</TableCell>
                           <TableCell align="right">{row.max !== null ? money(row.max) : '—'}</TableCell>
                           <TableCell align="right"><TextField size="small" type="number" inputProps={{ min: 0, step: '0.01', style: { textAlign: 'right' } }} value={row.planned_amount} onChange={(e) => updateAllocation(row.key, 'planned_amount', e.target.value)} error={row.max !== null && cents(row.planned_amount) > cents(row.max)} /></TableCell>
                           <TableCell><Tooltip title="Hapus baris"><IconButton size="small" color="error" onClick={() => removeAllocation(row.key)}><Trash size={16} /></IconButton></Tooltip></TableCell>
@@ -394,7 +438,13 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
                     </TableBody>
                   </Table>
                 </Box>}
-                {form.installment_ids.length > 0 && <Box><Button size="small" startIcon={<Add size={16} />} onClick={addAllocation}>Tambah denda</Button></Box>}
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  {form.installment_ids.length > 0 && <Button size="small" startIcon={<Add size={16} />} onClick={addAllocation}>Tambah denda</Button>}
+                  {!form.allocations.some((row) => row.allocation_type === 'DOWN_PAYMENT') && <Button size="small" startIcon={<Add size={16} />} onClick={() => addUpfront('DOWN_PAYMENT')}>Tambah uang muka (DP)</Button>}
+                  <Button size="small" startIcon={<Add size={16} />} onClick={() => addUpfront('ADMINISTRATION')}>Tambah biaya admin & asuransi</Button>
+                  <Button size="small" startIcon={<Add size={16} />} onClick={() => addUpfront('OTHER')}>Tambah biaya lain</Button>
+                </Stack>
+                {form.allocations.some((row) => row.upfront) && <Alert severity="info">Pembayaran awal digabung dengan angsuran dalam <b>satu transfer & satu jurnal</b>. DP {contract?.down_payment_amount ? `kontrak ${money(contract.down_payment_amount)}` : ''}{Number(contract?.down_payment_recorded || 0) > 0 ? ` (sudah dicatat ${money(contract.down_payment_recorded)})` : ''}.</Alert>}
               </Stack>
             </Section>}
 
@@ -416,23 +466,24 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
 
             {form.contract_id && <Section id="payee" title="3. Penerima" subtitle="Ke mana uang dikirim" active={active === 'payee'} onFocus={setActive}>
               <Grid container spacing={2}>
-                <Grid item xs={12} md={4}>
-                  <TextField select fullWidth required label="Jenis penerima" value={form.payee_type} onChange={(e) => changePayeeType(e.target.value)}>
-                    {PAYEE_TYPES.map((value) => <MenuItem key={value} value={value}>{humanize(value)}</MenuItem>)}
-                  </TextField>
-                </Grid>
-                <Grid item xs={12} md={8}>
-                  {masterPayee
-                    ? <TextField select fullWidth required label="Penerima (Master Pihak Pembiayaan)" value={form.payee_source_id} onChange={(e) => setForm((prev) => ({ ...prev, ...payeeFields(prev.payee_type, e.target.value) }))}
-                      helperText={!payees.length ? 'Belum ada data — tambahkan di Master › Pihak Pembiayaan (Leasing)' : ' '}>
-                      {payees.map((row) => <MenuItem key={row.id} value={String(row.id)}>{row.name} ({row.code})</MenuItem>)}
-                    </TextField>
-                    : <TextField fullWidth required label="Nama penerima" value={form.payee_name_snapshot} onChange={(e) => set('payee_name_snapshot', e.target.value)} helperText="Nama notaris / kantor pajak / penerima lain" />}
+                <Grid item xs={12}>
+                  <Autocomplete
+                    freeSolo
+                    options={payees}
+                    value={selectedPayee || (form.payee_name_snapshot || null)}
+                    onChange={(_, value) => (value && typeof value === 'object' ? choosePayee(value) : typePayeeName(value || ''))}
+                    onInputChange={(_, text, reason) => { if (reason === 'input') typePayeeName(text); }}
+                    getOptionLabel={(row) => (typeof row === 'string' ? row : `${row.name} (${row.code})`)}
+                    isOptionEqualToValue={(a, b) => typeof b === 'object' && String(a.id) === String(b.id)}
+                    renderOption={(props, row) => <li {...props} key={row.id}><Box sx={{ width: '100%' }}><Stack direction="row" justifyContent="space-between" gap={1}><Typography variant="body2" fontWeight={600}>{row.name}</Typography><Typography variant="caption" color="text.secondary">{row.code}{row.provider_type ? ` · ${humanize(row.provider_type)}` : ''}</Typography></Stack><Typography variant="caption" color="text.secondary">{row.account_number ? `${row.bank_name || ''} ${row.account_number} a.n. ${row.account_name || '-'}` : 'Rekening utama belum diisi'}</Typography></Box></li>}
+                    renderInput={(params) => <TextField {...params} required label="Penerima"
+                      helperText={withContract ? 'Angsuran & pembayaran awal dibayar ke leasing kontrak' : masterPayee ? `Dari Master Pihak Pembiayaan${form.payee_type === 'VENDOR' ? ' · vendor pengajuan' : ''}` : form.payee_name_snapshot ? 'Penerima di luar master — isi rekening tujuan manual' : 'Pilih dari Master Pihak Pembiayaan, atau ketik nama penerima lain (notaris, kantor pajak)'} />}
+                  />
                 </Grid>
                 <Grid item xs={12} md={4}><TextField fullWidth label="Bank tujuan" value={form.destination_bank_name} onChange={(e) => set('destination_bank_name', e.target.value)} /></Grid>
                 <Grid item xs={12} md={4}><TextField fullWidth label="No. rekening tujuan" value={form.destination_account_number} onChange={(e) => set('destination_account_number', e.target.value)} /></Grid>
                 <Grid item xs={12} md={4}><TextField fullWidth label="Atas nama" value={form.destination_account_name} onChange={(e) => set('destination_account_name', e.target.value)} /></Grid>
-                {masterPayee && form.payee_source_id && !form.destination_account_number && <Grid item xs={12}><Alert severity="info">Penerima belum punya rekening utama di master. Isi manual, atau lengkapi di Master › Pihak Pembiayaan.</Alert></Grid>}
+                {masterPayee && !form.destination_account_number && <Grid item xs={12}><Alert severity="info">Penerima belum punya rekening utama di master. Isi manual, atau lengkapi di Master › Pihak Pembiayaan.</Alert></Grid>}
               </Grid>
             </Section>}
 
@@ -455,7 +506,7 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
                     {wallets.map((row) => <MenuItem key={`${row.type}-${row.id}`} value={String(row.id)}>{row.label || row.name}</MenuItem>)}
                   </TextField>
                 </Grid>
-                <Grid item xs={12} md={4}><TextField fullWidth label="Nilai (Rp)" value={money(amountCents / 100)} InputProps={{ readOnly: true }} helperText={withContract ? 'Total alokasi angsuran' : 'Dari bagian 2'} /></Grid>
+                <Grid item xs={12} md={4}><TextField fullWidth label="Nilai (Rp)" value={money(amountCents / 100)} InputProps={{ readOnly: true }} helperText={withContract ? 'Total alokasi (angsuran + pembayaran awal)' : 'Dari bagian 2'} /></Grid>
                 <Grid item xs={12}><TextField fullWidth multiline minRows={2} label="Catatan" value={form.notes} onChange={(e) => { notesAuto.current = false; set('notes', e.target.value); }} /></Grid>
               </Grid>
             </Section>}

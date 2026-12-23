@@ -13,8 +13,10 @@ import MainCard from 'components/MainCard';
 import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
-import { FINANCED_TYPES, date, humanize, money, rowValue } from './presentation';
+import { FINANCED_TYPES, date, humanize, money, rowValue, assetGroupLabel, assetGroupOf } from './presentation';
 import { StateContent, StatusChip } from './shared';
+import UnitsSection from './units-section';
+import CapitalizationDialog from './capitalization-dialog';
 
 const tabs = [
   ['summary', 'Ringkasan'], ['items', 'Item'], ['approval', 'Approval'], ['offers', 'Vendor & Harga'], ['financing', 'Pembiayaan'],
@@ -27,7 +29,8 @@ const sectionEndpoints = {
 };
 
 const sectionConfig = {
-  receipts: { title: 'Penerimaan aset', permission: 'can_receive', createPath: (id) => `/asset-purchases/${id}/receipts/create`, editPath: (id, rowId) => `/asset-purchases/${id}/receipts/${rowId}/edit` }
+  // Penerimaan tidak dapat diubah (unit aset sudah dibentuk saat disimpan) → tanpa tombol Edit.
+  receipts: { title: 'Penerimaan aset', permission: 'can_receive', createPath: (id) => `/asset-purchases/${id}/receipts/create` }
 };
 
 function Info({ label, value }) { return <Box><Typography variant="caption" color="text.secondary">{label}</Typography><Typography fontWeight={650} sx={{ mt: .3, wordBreak: 'break-word' }}>{value ?? '-'}</Typography></Box>; }
@@ -76,6 +79,25 @@ function ApprovalSection({ purchase, permissions, onMutatePurchase }) {
   return <StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><Stack spacing={1.5}>{result.rows.map((step) => <Paper variant="outlined" sx={{ p: 2 }} key={step.id}><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{step.sequence}. {step.name || humanize(step.step_type)}</Typography><Typography variant="body2" color="text.secondary">{step.approver_name || step.approver_role || humanize(step.approver_type)} · quorum {step.approval_count || 0}/{step.required_approvals || 1}</Typography></Box><StatusChip status={step.status} /></Stack></Paper>)}{permissions.can_approve && active && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}><Button variant="contained" color="success" onClick={() => setAction('approve')}>Setujui step aktif</Button>{permissions.can_reject && <Button color="error" onClick={() => setAction('reject')}>Tolak</Button>}{permissions.can_return && <Button color="warning" onClick={() => setAction('return')}>Kembalikan</Button>}</Stack>}<ActionDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} /></Stack></StateContent>;
 }
 
+/** Kartu penerimaan aset: item, jumlah diterima/layak/ditolak, hasil pemeriksaan, BAST. */
+function ReceiptCards({ rows, purchase }) {
+  const itemName = (id) => (purchase.items || []).find((item) => Number(item.id) === Number(id))?.description || '-';
+  const fields = (row) => [
+    ['Item', itemName(row.purchase_item_id)],
+    ['Tanggal terima', date(row.receipt_date)],
+    ['Diterima / layak / ditolak', `${Number(row.quantity_received || 0)} / ${Number(row.quantity_accepted || 0)} / ${Number(row.quantity_rejected || 0)}`],
+    ['Hasil pemeriksaan', row.inspection_result ? humanize(row.inspection_result) : '-'],
+    ['BAST', row.handover_number ? `${row.handover_number}${row.handover_date ? ` · ${date(row.handover_date)}` : ''}` : '-'],
+    ['Catatan', row.notes || '-']
+  ];
+  return <Grid container spacing={1.5}>{rows.map((row, index) => <Grid item xs={12} md={6} key={row.id}><Card variant="outlined" sx={{ height: '100%' }}><CardContent><Stack spacing={1.25}>
+    <Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="caption" color="text.secondary">Penerimaan {index + 1}</Typography><Typography variant="h6">{row.receipt_number}</Typography></Box><StatusChip status={row.status} /></Stack>
+    <Divider />
+    {fields(row).map(([label, value]) => <Stack key={label} direction="row" justifyContent="space-between" gap={2}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="body2" textAlign="right" sx={{ wordBreak: 'break-word' }}>{value}</Typography></Stack>)}
+    <Box><Button component={Link} href={`/asset-purchases/${purchase.id}/receipts/${row.id}`} variant="outlined" size="small">Lihat detail</Button></Box>
+  </Stack></CardContent></Card></Grid>)}</Grid>;
+}
+
 function LazyResourceSection({ tab, purchase, permissions, onMutatePurchase }) {
   const endpoint = sectionEndpoints[tab]?.(purchase.id);
   const result = useAssetList(endpoint, {}, Boolean(endpoint));
@@ -101,7 +123,7 @@ function LazyResourceSection({ tab, purchase, permissions, onMutatePurchase }) {
       openNotification({ open: true, title: 'error', message: getAssetErrorMessage(error), alert: { color: 'error' } });
     }
   };
-  return <Stack spacing={2}>{config && permissions[config.permission] && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={config.createPath(purchase.id)}>Tambah {config.title}</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}><RowCards rows={result.rows} kind={config?.title || humanize(tab)} canSelect={['offers', 'financing'].includes(tab) && permissions[config?.permission]} onSelect={select} editPath={config?.editPath ? (rowId) => config.editPath(purchase.id, rowId) : null} /></StateContent></Stack>;
+  return <Stack spacing={2}>{config && permissions[config.permission] && <Box><Button variant="contained" startIcon={<Add />} component={Link} href={config.createPath(purchase.id)}>Tambah {config.title}</Button></Box>}<StateContent loading={result.loading} error={result.error} empty={!result.rows.length} onRetry={result.mutate}>{tab === 'receipts' ? <ReceiptCards rows={result.rows} purchase={purchase} /> : <RowCards rows={result.rows} kind={config?.title || humanize(tab)} canSelect={['offers', 'financing'].includes(tab) && permissions[config?.permission]} onSelect={select} editPath={config?.editPath ? (rowId) => config.editPath(purchase.id, rowId) : null} />}</StateContent></Stack>;
 }
 
 /** PRD v1.1 #13 — Vendor & Harga: satu vendor per pengajuan, ditentukan manual (tanpa banding penawaran). */
@@ -189,6 +211,7 @@ export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
   const [action, setAction] = useState(null);
   const [loadingAction, setLoadingAction] = useState(false);
   const [loadingPdf, setLoadingPdf] = useState(false);
+  const [capitalizationOpen, setCapitalizationOpen] = useState(false);
   const purchase = result.row;
   if (result.loading) return <LoadingScreen fullScreen={false} message="Memuat pembelian aset" />;
   if (result.error || !purchase) return <ErrorScreen error={result.error || { message: 'Pembelian aset tidak ditemukan' }} variant="data" showDetails={false} />;
@@ -257,18 +280,20 @@ export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
   return <>
     <Breadcrumbs custom heading="Detail Pembelian Aset" links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: 'Pembelian Aset', to: '/asset-purchases' }, { title: purchase.document_number || id }]} />
     <MainCard content={false}>
-      <Box sx={{ p: { xs: 2.5, md: 3 } }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline" color="primary.main">Pembelian Aset</Typography><Typography variant="h2">{rowValue(purchase, 'document_number', 'number')}</Typography><Typography color="text.secondary" sx={{ mt: .5 }}>{purchase.purpose || '-'}</Typography><Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.5 }}><StatusChip status={purchase.status} /><Chip variant="outlined" label={humanize(purchase.asset_type)} /><Chip variant="outlined" label={humanize(purchase.financing_type)} /><Chip variant="outlined" label={`Revisi ${purchase.revision_number || 0}`} /></Stack></Box><Box sx={{ textAlign: { md: 'right' } }}><Typography variant="caption" color="text.secondary">Nilai pengajuan</Typography><Typography variant="h3" color="primary.main">{money(purchase.approved_amount || purchase.estimated_amount, purchase.currency_code)}</Typography><Stack direction="row" spacing={1} justifyContent={{ md: 'flex-end' }} sx={{ mt: 1.5 }}>{purchase.status === 'APPROVED' && <Button variant="outlined" color="primary" startIcon={loadingPdf ? <CircularProgress size={16} color="inherit" /> : <DocumentDownload size={17} />} disabled={loadingPdf} onClick={handlePrintPoPdf}>Cetak PO (PDF)</Button>}{result.permissions.can_update && ['DRAFT', 'RETURNED'].includes(purchase.status) && <Button component={Link} href={`/asset-purchases/${id}/edit`} startIcon={<Edit size={17} />}>Edit</Button>}{result.permissions.can_submit && ['DRAFT', 'RETURNED'].includes(purchase.status) && <Button variant="contained" onClick={() => setAction('submit')}>Submit</Button>}{result.permissions.can_return && !['DRAFT', 'COMPLETED', 'CANCELLED'].includes(purchase.status) && <Button color="warning" onClick={() => setAction('return')}>Return</Button>}</Stack></Box></Stack></Box>
+      <Box sx={{ p: { xs: 2.5, md: 3 } }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline" color="primary.main">Pembelian Aset</Typography><Typography variant="h2">{rowValue(purchase, 'document_number', 'number')}</Typography><Typography color="text.secondary" sx={{ mt: .5 }}>{purchase.purpose || '-'}</Typography><Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.5 }}><StatusChip status={purchase.status} /><Chip variant="outlined" label={humanize(purchase.asset_type)} /><Chip variant="outlined" label={humanize(purchase.financing_type)} /><Chip variant="outlined" label={`Revisi ${purchase.revision_number || 0}`} /></Stack></Box><Box sx={{ textAlign: { md: 'right' } }}><Typography variant="caption" color="text.secondary">Nilai pengajuan</Typography><Typography variant="h3" color="primary.main">{money(purchase.approved_amount || purchase.estimated_amount, purchase.currency_code)}</Typography><Stack direction="row" spacing={1} justifyContent={{ md: 'flex-end' }} sx={{ mt: 1.5 }}>{purchase.status === 'APPROVED' && <Button variant="outlined" color="primary" startIcon={loadingPdf ? <CircularProgress size={16} color="inherit" /> : <DocumentDownload size={17} />} disabled={loadingPdf} onClick={handlePrintPoPdf}>Cetak PO (PDF)</Button>}{result.permissions.can_update && ['DRAFT', 'RETURNED'].includes(purchase.status) && <Button component={Link} href={`/asset-purchases/${id}/edit`} startIcon={<Edit size={17} />}>Edit</Button>}{result.permissions.can_submit && ['DRAFT', 'RETURNED'].includes(purchase.status) && <Button variant="contained" onClick={() => setAction('submit')}>Submit</Button>}{result.permissions.can_return && !['DRAFT', 'COMPLETED', 'CANCELLED', 'CAPITALIZATION_PENDING'].includes(purchase.status) && <Button color="warning" onClick={() => setAction('return')}>Return</Button>}{result.permissions.can_capitalize_request && purchase.status === 'ACCEPTED' && <Button variant="contained" color="success" onClick={() => setCapitalizationOpen(true)}>Siap Kapitalisasi</Button>}</Stack>{purchase.status === 'CAPITALIZATION_PENDING' && <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>Menunggu akuntansi membuat kartu aset tetap — status Selesai otomatis setelah diterima mkgkeu.</Typography>}</Box></Stack></Box>
       <Box sx={{ borderBottom: 1, borderColor: 'divider', overflowX: 'auto' }}><Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" scrollButtons="auto">{tabs.filter(([value]) => value !== 'audit' || result.permissions.can_view_audit).map(([value, label]) => <Tab key={value} value={value} label={label} />)}</Tabs></Box>
       <Box sx={{ p: { xs: 2, md: 3 } }}>
-        {tab === 'summary' && <Grid container spacing={2}><Grid item xs={12} md={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi transaksi</Typography><Grid container spacing={2}>{[['Tanggal dokumen', date(purchase.document_date)], ['Jenis aset', humanize(purchase.asset_type)], ['Kategori', purchase.category_code], ['Pembiayaan', humanize(purchase.financing_type)], ['Kepemilikan', humanize(purchase.ownership_scheme)], ['Versi', purchase.version]].map(([label, value]) => <Grid item xs={6} md={4} key={label}><Info label={label} value={value} /></Grid>)}</Grid></Paper></Grid><Grid item xs={12} md={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Organisasi</Typography><Stack spacing={2}><Info label="Bisnis pemohon" value={purchase.requesting_business_name || purchase.requesting_business_id} /><Info label="Cabang pemohon" value={purchase.requesting_branch_name || purchase.requesting_branch_id || '-'} /></Stack></Paper></Grid></Grid>}
+        {tab === 'summary' && <Grid container spacing={2}><Grid item xs={12} md={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi transaksi</Typography><Grid container spacing={2}>{[['Tanggal dokumen', date(purchase.document_date)], ['Jenis aset', humanize(purchase.asset_type)], ['Kelompok aset', assetGroupLabel(assetGroupOf(purchase.category_code)) || purchase.category_code], ['Pembiayaan', humanize(purchase.financing_type)], ['Kepemilikan', humanize(purchase.ownership_scheme)], ['Versi', purchase.version]].map(([label, value]) => <Grid item xs={6} md={4} key={label}><Info label={label} value={value} /></Grid>)}</Grid></Paper></Grid><Grid item xs={12} md={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Organisasi</Typography><Stack spacing={2}><Info label="Bisnis pemohon" value={purchase.requesting_business_name || purchase.requesting_business_id} /><Info label="Cabang pemohon" value={purchase.requesting_branch_name || purchase.requesting_branch_id || '-'} /></Stack></Paper></Grid></Grid>}
         {tab === 'approval' && <ApprovalSection purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
         {tab === 'offers' && <VendorSection purchase={purchase} permissions={result.permissions} />}
-        {['receipts', 'units'].includes(tab) && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
+        {tab === 'receipts' && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
+        {tab === 'units' && <UnitsSection purchase={purchase} permissions={result.permissions} onMutate={result.mutate} />}
         {tab === 'financing' && <ContractSection purchase={purchase} permissions={result.permissions} />}
         {tab === 'payments' && <PurchasePayments purchase={purchase} permissions={result.permissions} />}
         {['items', 'documents', 'integration', 'audit'].includes(tab) && <RowCards rows={embedded[tab] || []} kind={tabs.find(([value]) => value === tab)?.[1]} />}
       </Box>
     </MainCard>
     <ActionDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={processAction} loading={loadingAction} />
+    {capitalizationOpen && <CapitalizationDialog open={capitalizationOpen} onClose={() => setCapitalizationOpen(false)} purchase={purchase} onDone={result.mutate} />}
   </>;
 }

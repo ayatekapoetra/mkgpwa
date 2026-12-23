@@ -1,3 +1,3 @@
-import AssetResourceForm from 'views/asset-purchases/resource-form';
+import AssetReceiptForm from 'views/asset-purchases/receipt-form';
 
-export default function Page({ params }) { return <AssetResourceForm definitionKey="receipts" purchaseId={params.id} mode="create" />; }
+export default function Page({ params }) { return <AssetReceiptForm purchaseId={params.id} />; }
