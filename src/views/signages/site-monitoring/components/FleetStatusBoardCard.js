@@ -24,7 +24,7 @@ import { useViewMode } from 'contexts/ViewModeContext';
 import { getUnitFullCode, getUnitLabel } from '../../fleet-monitoring/groupFleetBoard';
 import { RIVET_KEYS, getRivetSx, getUnitCardSx, getUnitCardVisual } from '../../fleet-monitoring/unitCardStyle';
 import { buildBreakdownTooltip, getBreakdownInfo } from '../../fleet-monitoring/breakdownInfo';
-import { SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex } from '../../fleet-monitoring/slides';
+import { HEADER_COST, SLIDE_INTERVAL_SECONDS, buildSlides, pitPosition, resolveActiveIndex } from '../../fleet-monitoring/slides';
 import { groupFleetBoardByCategory, summarizeCategoryPekerjaan } from '../groupFleetBoardByCategory';
 
 const COLORS = {
@@ -329,6 +329,24 @@ function SlideSection({ section, columns, sizing }) {
 export default function FleetStatusBoardCard({ rows, ui }) {
   const bodyRef = useRef(null);
   const [capacityRows, setCapacityRows] = useState(4);
+  // SITEMON-001 FIX R36: root cause pasti (diverifikasi via DOM measurement nyata di browser) —
+  // HEADER_COST di slides.js (category 0.5 / status 0.38 / kind 0.38 "baris kotak") dikalibrasi utk
+  // header TV/Desktop (satuan vw, nyaris tak berubah oleh perubahan font). Mode MOBILE sejak R35
+  // header grouping (kategori/lokasi/HE-DT) dipindah ke font 12px LITERAL (MOBILE_FONT_PX, sama
+  // dgn label ID unit) + mb 4px literal — tinggi NYATA header ini (~22px/baris, diukur via DOM
+  // offsetHeight di bawah) JAUH lebih besar dari 0.38*46px=17.5px yang dibudget slides.js, padahal
+  // slides.js TIDAK tahu beda font mobile vs TV/Desktop (HEADER_COST sama dipakai semua mode).
+  // Akibatnya paginatePit() mengira section "LAINNYA (5)" MASIH muat di slide sekarang (budget
+  // header kurang dari kenyataan), baris terakhir unit lalu diam-diam overflow & TERPOTONG oleh
+  // `overflow:hidden` di bodyRef (bukan dipindah ke slide berikutnya). FIX: ukur tinggi header
+  // Mobile yang BENAR2 dirender (headerCategoryRef/headerStatusRef/headerKindRef, DOM nyata, bukan
+  // dugaan) lalu kirim sebagai `headerCost` (satuan baris) KHUSUS mode mobile ke buildSlides() —
+  // TV/Desktop tidak mengirim opsi ini sama sekali sehingga tetap memakai HEADER_COST default di
+  // slides.js, PERSIS seperti sebelumnya (tidak tersentuh).
+  const headerCategoryRef = useRef(null);
+  const headerStatusRef = useRef(null);
+  const headerKindRef = useRef(null);
+  const [mobileHeaderCost, setMobileHeaderCost] = useState(null);
   const [active, setActive] = useState(null);
   const lastIndexRef = useRef(0);
   const { viewMode } = useViewMode();
@@ -392,7 +410,43 @@ export default function FleetStatusBoardCard({ rows, ui }) {
     };
   }, [isMobile]);
 
-  const slides = useMemo(() => buildSlides(groups, { cols: SITE_SLIDE_COLUMNS, capacityRows }), [groups, capacityRows]);
+  // SITEMON-001 FIX R36: ukur tinggi NYATA header grouping mode mobile (lihat catatan root cause di
+  // atas) dari 3 elemen hidden (headerCategoryRef/headerStatusRef/headerKindRef, JSX sama persis
+  // dengan SlideSection asli) — offsetHeight mencakup margin-bottom karena wrapper-nya `overflow:
+  // hidden` (mencegah margin collapse keluar). Hasil dikonversi ke satuan "baris kotak" (dibagi rowPx)
+  // supaya kompatibel dgn paginatePit(). Re-measure saat resize (font mobile fixed px jadi harusnya
+  // stabil, tapi tetap dijaga konsisten dengan pola measure() capacityRows di atas).
+  useEffect(() => {
+    if (!isMobile) {
+      setMobileHeaderCost(null);
+      return undefined;
+    }
+    const rowPx = MOBILE_BOX_HEIGHT_PX + MOBILE_ROW_GAP_PX;
+    const measureHeaders = () => {
+      const catEl = headerCategoryRef.current;
+      const statusEl = headerStatusRef.current;
+      const kindEl = headerKindRef.current;
+      if (!catEl || !statusEl || !kindEl) return;
+      setMobileHeaderCost({
+        category: catEl.offsetHeight / rowPx,
+        status: statusEl.offsetHeight / rowPx,
+        kind: kindEl.offsetHeight / rowPx
+      });
+    };
+    measureHeaders();
+    window.addEventListener('resize', measureHeaders);
+    return () => window.removeEventListener('resize', measureHeaders);
+  }, [isMobile]);
+
+  // Mode mobile mengirim `headerCost` hasil pengukuran nyata (fallback ke HEADER_COST default milik
+  // slides.js selama belum ter-measure pada render pertama) — TV/Desktop TIDAK mengirim opsi ini sama
+  // sekali sehingga paginatePit() tetap memakai HEADER_COST module default, PERSIS seperti sebelum R36.
+  const effectiveHeaderCost = isMobile ? mobileHeaderCost || HEADER_COST : null;
+  const slides = useMemo(() => {
+    const opts = { cols: SITE_SLIDE_COLUMNS, capacityRows };
+    if (effectiveHeaderCost) opts.headerCost = effectiveHeaderCost;
+    return buildSlides(groups, opts);
+  }, [groups, capacityRows, SITE_SLIDE_COLUMNS, effectiveHeaderCost]);
   const index = resolveActiveIndex(slides, active, lastIndexRef.current);
   const slide = slides[index];
   lastIndexRef.current = index;
@@ -449,6 +503,23 @@ export default function FleetStatusBoardCard({ rows, ui }) {
         </Stack>
       </Stack>
 
+      {isMobile && (
+        // SITEMON-001 FIX R36: elemen pengukur header TERSEMBUNYI (visibility:hidden, di luar alur
+        // layout via position:absolute) — sx di sini HARUS identik persis dengan header asli di
+        // SlideSection (fontSize/fontWeight/letterSpacing/pl/mb) supaya offsetHeight yang terukur
+        // PERSIS mewakili tinggi header yang benar2 dirender, bukan estimasi/dugaan.
+        <Box aria-hidden="true" sx={{ position: 'absolute', visibility: 'hidden', pointerEvents: 'none', top: '-9999px', left: '-9999px' }}>
+          <Box ref={headerCategoryRef} sx={{ overflow: 'hidden' }}>
+            <Typography sx={{ fontSize: sizing.labelFontSize, fontWeight: 900, letterSpacing: '0.04em', mb: `${MOBILE_LABEL_MB_PX}px` }}>Ag</Typography>
+          </Box>
+          <Box ref={headerStatusRef} sx={{ overflow: 'hidden' }}>
+            <Typography sx={{ pl: `${MOBILE_LABEL_INDENT_STATUS_PX}px`, fontSize: sizing.labelFontSize, fontWeight: 800, mb: `${MOBILE_LABEL_MB_PX}px` }}>Ag</Typography>
+          </Box>
+          <Box ref={headerKindRef} sx={{ overflow: 'hidden' }}>
+            <Typography sx={{ pl: `${MOBILE_LABEL_INDENT_KIND_PX}px`, fontSize: sizing.labelFontSize, fontWeight: 700, textTransform: 'uppercase', mb: `${MOBILE_LABEL_MB_PX}px` }}>Ag</Typography>
+          </Box>
+        </Box>
+      )}
       <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {slide.sections.map((section, i) => (
           <SlideSection

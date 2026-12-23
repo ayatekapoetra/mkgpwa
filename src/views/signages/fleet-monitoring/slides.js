@@ -29,7 +29,13 @@ function flattenGroups(pit) {
  * capacityRows = tinggi tersedia / tinggi satu baris kotak (boleh pecahan).
  * Unit dalam satu grup yang tidak muat dilanjutkan di halaman berikutnya (header ditampilkan ulang).
  */
-export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6, isTall = null, tallExtra = 0 } = {}) {
+// SITEMON-001 FIX R36: `headerCost` kini bisa di-override per pemanggil (opsional, default TETAP
+// module HEADER_COST di atas — fleet-monitoring/SlideBoard.js & semua caller lama yang tidak
+// mengirim opsi ini TIDAK berubah perilakunya sedikit pun). Dibutuhkan karena FleetStatusBoardCard.js
+// mode MOBILE kini mengukur tinggi header grouping (kategori/lokasi/HE-DT) yang SEBENARNYA dirender
+// (font 12px literal px sejak R35, baris kode unit per-baris) lalu mengirim biaya header akurat dalam
+// satuan "baris kotak" — lihat root cause lengkap di komentar FleetStatusBoardCard.js.
+export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6, isTall = null, tallExtra = 0, headerCost = HEADER_COST } = {}) {
   const capacity = Math.max(1, Number(capacityRows) || 1);
   const pages = [];
   let cur = [];
@@ -48,7 +54,7 @@ export function paginatePit(pit, { cols = SLIDE_COLUMNS, capacityRows = 6, isTal
       const showCategory = last.cat !== g.cat.key;
       const showStatus = showCategory || last.status !== g.status.key;
       const showKind = Boolean(g.kind) && (showStatus || last.kind !== g.kind.key);
-      const hc = (showCategory ? HEADER_COST.category : 0) + (g.kind ? (showKind ? HEADER_COST.kind : 0) : (showStatus ? HEADER_COST.status : 0));
+      const hc = (showCategory ? headerCost.category : 0) + (g.kind ? (showKind ? headerCost.kind : 0) : (showStatus ? headerCost.status : 0));
       let rows = Math.floor(capacity - used - hc + 1e-9);
       if (rows < 1) {
         if (cur.length) { flush(); continue; }
