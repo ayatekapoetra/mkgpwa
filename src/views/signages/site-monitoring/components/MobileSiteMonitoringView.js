@@ -26,6 +26,8 @@
 // Indikator "Page N/9" (dot/badge) ditambahkan atas judgment desain tim (TIDAK diinstruksikan
 // eksplisit oleh owner) untuk membantu UX scroll — dilaporkan ke PM/owner sebagai tambahan.
 
+import Image from 'next/image';
+
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -158,6 +160,20 @@ export default function MobileSiteMonitoringView({
               </Typography>
             </Box>
           </Stack>
+
+          {/* SITEMON-001 R31: logo baru (dikirim owner) disisipkan antara judul SITE MONITORING
+              dan running text/ticker, sesuai instruksi owner 23 Des 2026. Ukuran dijaga kecil
+              (56px) + margin minim supaya Page 1 tetap muat 1 viewport (tidak mengubah pageHeight). */}
+          <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+            <Image
+              src="/assets/images/signages/logo-mg.jpg"
+              alt="Logo MG"
+              width={56}
+              height={56}
+              style={{ objectFit: 'contain', borderRadius: 10 }}
+              priority
+            />
+          </Box>
 
           <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
             <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
