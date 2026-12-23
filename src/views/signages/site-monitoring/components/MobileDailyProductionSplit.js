@@ -19,7 +19,8 @@ import { alpha } from '@mui/material/styles';
 
 import { useGetSiteMonitoringProductionSummary } from 'api/site-monitoring';
 import { SLIDE_INTERVAL_SECONDS, normalizeSummary, fmtNum } from '../../production-monitoring/prodmonTransform';
-import { KpiCard, Panel } from '../../production-monitoring/components/Slides';
+import { Panel } from '../../production-monitoring/components/Slides';
+import { getNeonCardSx, getNeonCardVisual, isZeroValue } from '../../production-monitoring/neonStyle';
 import ComboChart from '../../production-monitoring/components/ComboChart';
 
 // Duplikat PERSIS dari DailyProductionCard.js (params + fetch + normalize + auto-toggle kind
@@ -66,6 +67,63 @@ function EmptyState({ error }) {
 
 // Page 2 — KPI Daily SAJA (Aktual hari ini, Target s/d jam ini, Pencapaian, Jam tertinggi),
 // TANPA chart (instruksi owner).
+//
+// SITEMON-001 FIX R32 (23 Des 2026, instruksi owner persis: "Page 2 supaya tidak terlalu
+// banyak ruang kosong keempat kotak info tersebut kamu susun saja dari atas ke bawah supaya
+// tampak full page"): grid 2x2 (R30) diganti TUMPUKAN VERTIKAL 1 kolom x 4 baris, urutan KPI
+// TETAP SAMA (Aktual -> Target -> Pencapaian -> Jam tertinggi).
+//
+// `KpiCard` (Slides.js, dipakai bersama TV/Desktop) SENGAJA TIDAK dipakai lagi di sini —
+// ukurannya pakai satuan `vw` (relatif LEBAR viewport FISIK, bukan tinggi container), jadi
+// walau Box dibuat flex:1 utk mengisi tinggi, konten internal KpiCard TETAP sekecil semula
+// (vw tidak berubah krn lebar device sama), hasilnya cuma gap antar-kartu yang membesar —
+// TERBUKTI saat diverifikasi visual (screenshot): 4 kartu tetap kecil & tipis dgn jarak
+// kosong besar di celah2, BUKAN "mengisi penuh layar" seperti diminta owner. Solusi: kartu
+// BigKpiCard lokal baru (HANYA dipakai Page 2 mobile) yang reuse style helper visual murni
+// `getNeonCardSx`/`getNeonCardVisual`/`isZeroValue` (neonStyle.js, SUDAH jadi pola reuse lintas
+// komponen kartu independen — lihat driver-productivity/Slide.js & OperatorSlide.js yang juga
+// bikin kartu sendiri2 pakai helper yang sama), TAPI dengan `flex:1` (bukan vw) supaya kartu
+// SUNGGUH bertambah tinggi mengisi sisa ruang vertikal merata, dan font/padding dalam satuan
+// px tetap (bukan vw) proporsional thd lebar virtual 390px mobile — konsisten dgn pola ukuran
+// Typography di MobileEquipmentDonutCard.js (komponen mobile split lain, SAMA sekali tidak
+// menyentuh Slides.js/KpiCard/neonStyle.js itu sendiri, jadi TV/Desktop & signage lain NOL
+// dampak). Judul dinaikkan sedikit (13px->16px) sesuai judgment desain krn kartu kini
+// full-width & lebih besar drpd grid 2x2 sebelumnya.
+function BigKpiCard({ label, value, unit, note, tone, ui, noteTone }) {
+  const accent = ui.tones[tone] || ui.tones.info;
+  const v = getNeonCardVisual(accent, ui.dark, isZeroValue(value));
+  return (
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        gap: 0.5,
+        px: 2.5,
+        py: 1.5,
+        borderRadius: 2,
+        ...getNeonCardSx(accent, ui.dark, isZeroValue(value)),
+        '& > *': { position: 'relative', zIndex: 1 }
+      }}
+    >
+      <Typography sx={{ color: accent, fontSize: 13, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.25, textShadow: v.labelShadow }}>
+        {label}
+      </Typography>
+      <Stack direction="row" alignItems="baseline" spacing={1} flexWrap="wrap" useFlexGap>
+        <Typography sx={{ color: v.valueColor, textShadow: v.valueShadow, fontSize: 34, fontWeight: 900, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
+          {value}
+        </Typography>
+        {unit && <Typography sx={{ color: 'text.secondary', fontSize: 14, fontWeight: 700 }}>{unit}</Typography>}
+      </Stack>
+      {note && (
+        <Typography sx={{ color: noteTone ? ui.tones[noteTone] : 'text.secondary', fontSize: 12, fontWeight: 700, lineHeight: 1.3 }}>{note}</Typography>
+      )}
+    </Box>
+  );
+}
+
 export function DailyKpiOnlyPage({ data, kind, ui }) {
   if (!data) return <EmptyState />;
   const isOre = kind === 'ore';
@@ -76,29 +134,27 @@ export function DailyKpiOnlyPage({ data, kind, ui }) {
   const achTone = ach >= 100 ? 'success' : ach >= 70 ? 'warning' : 'error';
 
   return (
-    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minHeight: 0 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 900, textAlign: 'center', letterSpacing: 0.6 }}>
+    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.25, minHeight: 0, py: 1 }}>
+      <Typography sx={{ fontSize: 16, fontWeight: 900, textAlign: 'center', letterSpacing: 0.6, flexShrink: 0 }}>
         DAILY — {isOre ? 'ORE' : 'OB'} HARI INI
       </Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
-        <KpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} />
-        <KpiCard
-          label="Target s/d jam ini"
-          value={fmtNum(h.targetToNow)}
-          unit="MT"
-          note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`}
-          tone="error"
-          ui={ui}
-        />
-        <KpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} />
-        <KpiCard
-          label="Jam tertinggi"
-          value={h.peak ? fmtNum(h.peak.tonnage) : '-'}
-          unit={h.peak ? `MT · ${h.peak.label}:00` : ''}
-          tone="info"
-          ui={ui}
-        />
-      </Box>
+      <BigKpiCard label="Aktual hari ini" value={fmtNum(h.actual)} unit="MT" tone={barTone} ui={ui} />
+      <BigKpiCard
+        label="Target s/d jam ini"
+        value={fmtNum(h.targetToNow)}
+        unit="MT"
+        note={`${data.hourly.elapsed} jam × ${fmtNum(target)}`}
+        tone="error"
+        ui={ui}
+      />
+      <BigKpiCard label="Pencapaian" value={`${fmtNum(ach)}%`} note="dari target s/d jam ini" noteTone={achTone} tone={achTone} ui={ui} />
+      <BigKpiCard
+        label="Jam tertinggi"
+        value={h.peak ? fmtNum(h.peak.tonnage) : '-'}
+        unit={h.peak ? `MT · ${h.peak.label}:00` : ''}
+        tone="info"
+        ui={ui}
+      />
     </Box>
   );
 }
