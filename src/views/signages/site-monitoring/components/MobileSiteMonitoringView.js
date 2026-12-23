@@ -42,9 +42,9 @@ import FleetStatusBoardCard from './FleetStatusBoardCard';
 import LiveAlertCard from './LiveAlertCard';
 import LiveAlertTicker from './LiveAlertTicker';
 import { useMobileDailyProduction, DailyKpiOnlyPage, DailyChartOnlyPage } from './MobileDailyProductionSplit';
-import MobileEquipmentDonutPage, { useMobileEquipmentTotals } from './MobileEquipmentDonutCard';
+import { MobileEquipmentDonutDualPage, useMobileEquipmentTotals } from './MobileEquipmentDonutCard';
 
-const TOTAL_PAGES = 9;
+const TOTAL_PAGES = 7;
 
 // Page wrapper: tinggi = 1 layar virtual mobile penuh (`height` dari pageHeight index.js).
 // flexShrink:0 supaya tiap page TIDAK ikut mengecil saat flex parent men-stack 9 page (ini yang
@@ -253,37 +253,43 @@ export default function MobileSiteMonitoringView({
         </Box>
       </MobilePage>
 
-      {/* PAGE 4 — Donut HE Status SAJA */}
+      {/* PAGE 4 BARU (R33) — Donut HE Status + Donut Standby HE DIGABUNG 1 halaman (owner
+          23 Des 2026: hindari ruang kosong, isi penuh 1 layar). Side-by-side 2 kolom. */}
       <MobilePage index={4} dark={dark} height={pageHeight}>
         <Box sx={cardSx}>
-          <MobileEquipmentDonutPage title="HE Status" data={equip.heData} total={equip.heTotal} loading={equipLoading} error={equipError} />
+          <MobileEquipmentDonutDualPage
+            titleA="HE Status"
+            dataA={equip.heData}
+            totalA={equip.heTotal}
+            titleB="Standby HE"
+            dataB={equip.shdData}
+            totalB={equip.shdTotal}
+            loading={equipLoading}
+            error={equipError}
+          />
         </Box>
       </MobilePage>
 
-      {/* PAGE 5 — Donut Standby HE SAJA */}
+      {/* PAGE 5 BARU (R33) — Donut DT Status + Donut Standby DT DIGABUNG 1 halaman, pola sama
+          seperti Page 4 baru. */}
       <MobilePage index={5} dark={dark} height={pageHeight}>
         <Box sx={cardSx}>
-          <MobileEquipmentDonutPage title="Standby HE" data={equip.shdData} total={equip.shdTotal} loading={equipLoading} error={equipError} />
+          <MobileEquipmentDonutDualPage
+            titleA="DT Status"
+            dataA={equip.dtData}
+            totalA={equip.dtTotal}
+            titleB="Standby DT"
+            dataB={equip.sddData}
+            totalB={equip.sddTotal}
+            loading={equipLoading}
+            error={equipError}
+          />
         </Box>
       </MobilePage>
 
-      {/* PAGE 6 — Donut DT Status SAJA */}
+      {/* PAGE 6 BARU (R33, dulu Page 8) — Fleet Status Board (REUSE apa adanya; FSB_LAYOUT_BY_MODE.mobile
+          FIX R30, lihat FleetStatusBoardCard.js). */}
       <MobilePage index={6} dark={dark} height={pageHeight}>
-        <Box sx={cardSx}>
-          <MobileEquipmentDonutPage title="DT Status" data={equip.dtData} total={equip.dtTotal} loading={equipLoading} error={equipError} />
-        </Box>
-      </MobilePage>
-
-      {/* PAGE 7 — Donut Standby DT SAJA */}
-      <MobilePage index={7} dark={dark} height={pageHeight}>
-        <Box sx={cardSx}>
-          <MobileEquipmentDonutPage title="Standby DT" data={equip.sddData} total={equip.sddTotal} loading={equipLoading} error={equipError} />
-        </Box>
-      </MobilePage>
-
-      {/* PAGE 8 — Fleet Status Board (REUSE apa adanya; FSB_LAYOUT_BY_MODE.mobile FIX R30,
-          lihat FleetStatusBoardCard.js). */}
-      <MobilePage index={8} dark={dark} height={pageHeight}>
         <Box sx={cardSx}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <FleetStatusBoardCard rows={fleetStatus.fleetStatus || []} ui={tones} />
@@ -291,8 +297,8 @@ export default function MobileSiteMonitoringView({
         </Box>
       </MobilePage>
 
-      {/* PAGE 9 — Solar Keluar + Stock Tersisa */}
-      <MobilePage index={9} dark={dark} height={pageHeight}>
+      {/* PAGE 7 BARU (R33, dulu Page 9) — Solar Keluar + Stock Tersisa */}
+      <MobilePage index={7} dark={dark} height={pageHeight}>
         <Box sx={cardSx}>
           <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <LiveAlertCard
