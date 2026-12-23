@@ -100,6 +100,17 @@ function parseBlock(rows, headerIndex, c) {
     return { provider_name: providerName, contract_number: contractNumber, errors: ['Ada pokok/bunga negatif setelah penyesuaian'] };
   }
 
+  // Rupiah penuh (sama dengan AssetPurchasePolicy.roundScheduleRow di server): total baris = ⌈pokok + bunga⌉,
+  // pokok = ⌈pokok⌉, bunga = total − pokok → tagihan per baris tetap; pokok kontrak = Σ pokok bulat.
+  const up = (cents) => Math.ceil(Math.round(cents) / 100) * 100;
+  for (const l of installments) {
+    const total = up(l.principal + l.interest);
+    const roundedPrincipal = Math.min(up(l.principal), total);
+    l.interest = total - roundedPrincipal;
+    l.principal = roundedPrincipal;
+  }
+  principal = installments.reduce((s, l) => s + l.principal, 0);
+
   const totalInterest = installments.reduce((s, l) => s + l.interest, 0);
   let rate;
   if (pattern === 'SPLIT') {

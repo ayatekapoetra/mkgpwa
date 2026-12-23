@@ -11,12 +11,12 @@ import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
 import { APP_DEFAULT_PATH } from 'config';
 import AssetPurchaseFilter, { EMPTY_FILTERS } from './filter';
-import { date, humanize, money, rowValue } from './presentation';
+import { date, humanize, money, rowValue, assetGroupLabel, assetGroupOf } from './presentation';
 import { ResponsiveResourceRows, StateContent, StatusChip } from './shared';
 
 const columns = [
   { label: 'Nomor pengajuan', render: (row) => <><Typography fontWeight={700}>{rowValue(row, 'document_number', 'number', 'code')}</Typography><Typography variant="caption" color="text.secondary">{date(row.document_date || row.created_at)}</Typography></> },
-  { label: 'Aset', render: (row) => <><Typography variant="body2">{humanize(row.asset_type)}</Typography><Typography variant="caption" color="text.secondary">{row.category_code || '-'}</Typography></> },
+  { label: 'Aset', render: (row) => <><Typography variant="body2">{humanize(row.asset_type)}</Typography><Typography variant="caption" color="text.secondary">{assetGroupLabel(assetGroupOf(row.category_code)) || row.category_code || '-'}</Typography></> },
   { label: 'Pembiayaan', render: (row) => humanize(row.financing_type) },
   { label: 'Nilai', render: (row) => money(row.approved_amount || row.estimated_amount, row.currency_code || 'IDR') },
   { label: 'Status', render: (row) => <StatusChip status={row.status} /> }

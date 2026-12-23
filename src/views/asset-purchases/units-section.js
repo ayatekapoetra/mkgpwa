@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Chip, Grid, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Grid, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
 
 import { assetEndpoints, assetMutation, getAssetErrorMessage, isVersionConflict } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
-import { humanize, money } from './presentation';
+import { ASSET_GROUPS, assetGroupOf, humanize, money, unitNeedsGroup } from './presentation';
 
 /** Sama dengan AssetPurchasePolicy (backend). */
 const IDENTITY_REQUIRED_TYPES = ['VEHICLE', 'HEAVY_EQUIPMENT'];
@@ -47,9 +47,13 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
   const setValue = (unit, field, value) => setEdits((prev) => ({ ...prev, [unit.id]: { ...(prev[unit.id] || {}), [field]: value } }));
   const locked = (unit) => LOCKED_STATUSES.includes(unit.capitalization_status);
   const missingIdentity = (unit) => IDENTITY_REQUIRED_TYPES.includes(typeOf(unit)) && !String(valueOf(unit, 'chassis_number')).trim() && !String(valueOf(unit, 'serial_number')).trim();
+  /** Kelompok turunan kategori item/pengajuan (dipakai bila unit belum memilih). */
+  const derivedGroup = (unit) => assetGroupOf(itemOf(unit).category_code || purchase.category_code);
+  const groupOf = (unit) => assetGroupOf(valueOf(unit, 'asset_group_code')) || derivedGroup(unit);
+  const missingGroup = (unit) => unitNeedsGroup(unit, itemOf(unit), purchase) && !groupOf(unit);
 
   const changed = units.filter((unit) => edits[unit.id] && Object.entries(edits[unit.id]).some(([field, value]) => String(value ?? '') !== String(unit[field] ?? '')));
-  const incomplete = units.filter(missingIdentity);
+  const incomplete = units.filter((unit) => missingIdentity(unit) || missingGroup(unit));
   const totalCost = units.reduce((sum, unit) => sum + Number(valueOf(unit, 'acquisition_cost_candidate') || 0), 0);
   const offer = (purchase.vendor_offers || []).find((row) => !row.deleted_at && (Number(row.is_selected) === 1 || Number(row.id) === Number(purchase.selected_vendor_offer_id)));
   const costBase = offer ? Number(offer.gross_amount || 0) - Number(offer.discount_amount || 0) + Number(offer.other_cost_amount || 0) : null;
@@ -95,6 +99,7 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
         </Grid>
         <Grid item xs={12} md={5}>
           <Stack spacing={0.5}>
+            <Typography variant="caption" color="text.secondary">• <b>Kelompok aset</b> menentukan akun & umur penyusutan di akuntansi; terisi otomatis dari kategori pengajuan. Unit milik leasing otomatis masuk kelompok <b>SGU</b>.</Typography>
             <Typography variant="caption" color="text.secondary">• <b>No. rangka</b> atau <b>serial number</b> wajib untuk kendaraan & alat berat.</Typography>
             <Typography variant="caption" color="text.secondary">• <b>Harga perolehan</b> awal = penawaran vendor tanpa PPN dibagi per unit; koreksi bila harga tiap unit berbeda.</Typography>
             <Typography variant="caption" color="text.secondary">• Unit <b>terkunci</b> setelah Siap Kapitalisasi.</Typography>
@@ -107,7 +112,7 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={1}>
         <Stack direction="row" gap={1} flexWrap="wrap">
           <Chip size="small" label={`Unit: ${units.length} dari ${ordered} dipesan`} />
-          <Chip size="small" color={incomplete.length ? 'warning' : 'success'} label={incomplete.length ? `${incomplete.length} unit belum lengkap` : 'Identitas lengkap'} />
+          <Chip size="small" color={incomplete.length ? 'warning' : 'success'} label={incomplete.length ? `${incomplete.length} unit belum lengkap` : 'Data unit lengkap'} />
           <Chip size="small" variant="outlined" label={`Total harga perolehan: ${money(totalCost)}`} />
           {costBase !== null && Math.abs(costBase - totalCost) >= 0.01 && units.length === ordered && <Chip size="small" color="warning" variant="outlined" label={`Selisih vs penawaran: ${money(totalCost - costBase)}`} />}
         </Stack>
@@ -120,7 +125,7 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
       <Box sx={{ overflowX: 'auto' }}>
         <Table size="small" sx={{ '& th, & td': { whiteSpace: 'nowrap', px: 1, verticalAlign: 'top' } }}>
           <TableHead><TableRow>
-            <TableCell>No</TableCell><TableCell>Aset</TableCell>
+            <TableCell>No</TableCell><TableCell>Aset</TableCell><TableCell>Kelompok aset</TableCell>
             {identityFields.map((field) => <TableCell key={field}>{FIELD_LABELS[field]}</TableCell>)}
             <TableCell>{FIELD_LABELS.manufacture_year}</TableCell><TableCell>{FIELD_LABELS.acquisition_cost_candidate}</TableCell>
             <TableCell>Lokasi</TableCell><TableCell>Kepemilikan</TableCell><TableCell>Kapitalisasi</TableCell>
@@ -136,6 +141,18 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
                   <Typography variant="body2" fontWeight={650}>{unit.asset_name}</Typography>
                   <Typography variant="caption" color="text.secondary" component="div">{humanize(typeOf(unit))}{unit.component_type ? ` · ${humanize(unit.component_type)}` : ''}{receipt ? ` · ${receipt.receipt_number}` : ''}</Typography>
                   {missingIdentity(unit) && <Typography variant="caption" color="warning.main" component="div">Isi no. rangka atau serial</Typography>}
+                </TableCell>
+                <TableCell>
+                  {unitNeedsGroup(unit, itemOf(unit), purchase) ? <>
+                    <TextField select size="small" value={valueOf(unit, 'asset_group_code') || ''} disabled={!canEdit || locked(unit) || saving}
+                      onChange={(e) => setValue(unit, 'asset_group_code', e.target.value)} error={missingGroup(unit)} sx={{ minWidth: 240 }}
+                      SelectProps={{ displayEmpty: true, renderValue: (value) => (ASSET_GROUPS.find((group) => group.value === (value || derivedGroup(unit))) || {}).label || 'Pilih kelompok' }}>
+                      <MenuItem value="">{derivedGroup(unit) ? `Ikut kategori (${(ASSET_GROUPS.find((group) => group.value === derivedGroup(unit)) || {}).label})` : 'Pilih kelompok'}</MenuItem>
+                      {ASSET_GROUPS.map((group) => <MenuItem key={group.value} value={group.value}>{group.label}</MenuItem>)}
+                    </TextField>
+                    {unit.ownership_status === 'FINANCIER_OWNED' && groupOf(unit) && <Typography variant="caption" color="text.secondary" component="div">Dicatat sebagai kelompok SGU</Typography>}
+                    {missingGroup(unit) && <Typography variant="caption" color="warning.main" component="div">Pilih kelompok aset</Typography>}
+                  </> : <Typography variant="caption" color="text.disabled">Tidak disusutkan / properti</Typography>}
                 </TableCell>
                 {identityFields.map((field) => <TableCell key={field}>{fieldsForType.includes(field) ? input(unit, field) : <Typography variant="caption" color="text.disabled">—</Typography>}</TableCell>)}
                 <TableCell>{input(unit, 'manufacture_year', { width: 90, placeholder: 'YYYY', inputProps: { inputMode: 'numeric', maxLength: 4 } })}</TableCell>
