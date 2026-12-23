@@ -142,7 +142,7 @@ export default function UnitsSection({ purchase, permissions, onMutate }) {
                 <TableCell>{input(unit, 'acquisition_cost_candidate', { width: 160, inputProps: { inputMode: 'decimal', style: { textAlign: 'right' } } })}</TableCell>
                 <TableCell><Typography variant="body2">{unit.location_business_name || '-'}</Typography><Typography variant="caption" color="text.secondary">{unit.location_branch_name || ''}</Typography></TableCell>
                 <TableCell>{unit.ownership_status === 'FINANCIER_OWNED' ? <Tooltip title="Sewa guna usaha: milik leasing sampai transfer kepemilikan"><span>Milik leasing (SGU)</span></Tooltip> : 'Milik perusahaan'}</TableCell>
-                <TableCell><Chip size="small" color={capColor} label={capLabel} /></TableCell>
+                <TableCell><Chip size="small" color={capColor} label={capLabel} />{unit.capitalization_status === 'CAPITALIZED' && unit.asset_code_candidate && <Typography variant="caption" color="text.secondary" component="div">{unit.asset_code_candidate}</Typography>}</TableCell>
               </TableRow>;
             })}
           </TableBody>
