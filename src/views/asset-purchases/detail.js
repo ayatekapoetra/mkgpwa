@@ -15,6 +15,7 @@ import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
 import { FINANCED_TYPES, date, humanize, money, rowValue } from './presentation';
 import { StateContent, StatusChip } from './shared';
+import UnitsSection from './units-section';
 
 const tabs = [
   ['summary', 'Ringkasan'], ['items', 'Item'], ['approval', 'Approval'], ['offers', 'Vendor & Harga'], ['financing', 'Pembiayaan'],
@@ -283,7 +284,8 @@ export default function AssetPurchaseDetail({ id, initialTab = 'summary' }) {
         {tab === 'summary' && <Grid container spacing={2}><Grid item xs={12} md={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi transaksi</Typography><Grid container spacing={2}>{[['Tanggal dokumen', date(purchase.document_date)], ['Jenis aset', humanize(purchase.asset_type)], ['Kategori', purchase.category_code], ['Pembiayaan', humanize(purchase.financing_type)], ['Kepemilikan', humanize(purchase.ownership_scheme)], ['Versi', purchase.version]].map(([label, value]) => <Grid item xs={6} md={4} key={label}><Info label={label} value={value} /></Grid>)}</Grid></Paper></Grid><Grid item xs={12} md={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Organisasi</Typography><Stack spacing={2}><Info label="Bisnis pemohon" value={purchase.requesting_business_name || purchase.requesting_business_id} /><Info label="Cabang pemohon" value={purchase.requesting_branch_name || purchase.requesting_branch_id || '-'} /></Stack></Paper></Grid></Grid>}
         {tab === 'approval' && <ApprovalSection purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
         {tab === 'offers' && <VendorSection purchase={purchase} permissions={result.permissions} />}
-        {['receipts', 'units'].includes(tab) && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
+        {tab === 'receipts' && <LazyResourceSection tab={tab} purchase={purchase} permissions={result.permissions} onMutatePurchase={result.mutate} />}
+        {tab === 'units' && <UnitsSection purchase={purchase} permissions={result.permissions} onMutate={result.mutate} />}
         {tab === 'financing' && <ContractSection purchase={purchase} permissions={result.permissions} />}
         {tab === 'payments' && <PurchasePayments purchase={purchase} permissions={result.permissions} />}
         {['items', 'documents', 'integration', 'audit'].includes(tab) && <RowCards rows={embedded[tab] || []} kind={tabs.find(([value]) => value === tab)?.[1]} />}
