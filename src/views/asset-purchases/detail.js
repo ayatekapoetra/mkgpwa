@@ -92,6 +92,7 @@ function ReceiptCards({ rows, purchase }) {
     <Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="caption" color="text.secondary">Penerimaan {index + 1}</Typography><Typography variant="h6">{row.receipt_number}</Typography></Box><StatusChip status={row.status} /></Stack>
     <Divider />
     {fields(row).map(([label, value]) => <Stack key={label} direction="row" justifyContent="space-between" gap={2}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="body2" textAlign="right" sx={{ wordBreak: 'break-word' }}>{value}</Typography></Stack>)}
+    <Box><Button component={Link} href={`/asset-purchases/${purchase.id}/receipts/${row.id}`} variant="outlined" size="small">Lihat detail</Button></Box>
   </Stack></CardContent></Card></Grid>)}</Grid>;
 }
 
