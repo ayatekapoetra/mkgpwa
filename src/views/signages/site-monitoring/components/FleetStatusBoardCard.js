@@ -35,47 +35,66 @@ const COLORS = {
 };
 
 // SITEMON-001 FIX R9: grid Fleet Status Board & box ID unit kini pakai ukuran fixed px (bukan vw lagi),
-// supaya konsisten lebarnya dengan kartu di sebelahnya, dan box ID unit fixed 125x38px
-// (tidak melebar mengisi 1fr lagi). SITE_SLIDE_COLUMNS dihitung dari GRID_WIDTH_PX/BOX_W_PX agar jumlah
-// kolom yang dirender persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide
-// kosong/unit hilang kalau dua angka ini tidak sinkron).
-// SITEMON-001 FIX R24: owner — "live alert ditumpuk, memperlebar kartu fleet status board". Live Alert
-// kini hanya Solar Keluar+Stock (lebar diukur ~280px, lihat index.js baris ROW 2), sisa lebar row2 jadi
-// milik Fleet Status Board: 1904px (lebar row2 total) - 8px (gap) - 280px (Live Alert) = 1616px.
-// GRID_WIDTH_PX 1102 -> 1616. SITE_SLIDE_COLUMNS dihitung ulang dari lebar baru (BOX_W_PX/COLUMN_GAP_PX
-// TETAP 125px/11px, tidak boleh diubah — lihat instruksi "yang TIDAK BOLEH diubah" di kartu R24):
-// n kolom muat jika n*125 + (n-1)*11 <= 1616. n=11 -> 11*125+10*11 = 1375+110 = 1485 (muat, sisa ~131px
-// di kanan, grid rata kiri — WAJAR, pola sama seperti FIX R18). n=12 -> 12*125+11*11 = 1500+121 = 1621
-// (OVERFLOW 5px dari 1616, box ke-12 akan terpotong) -> TIDAK dipakai. Jadi 11 kolom per baris, dari 8.
+// supaya konsisten lebarnya dengan kartu di sebelahnya, dan box ID unit fixed (tidak melebar mengisi
+// 1fr lagi). SITE_SLIDE_COLUMNS dihitung dari GRID_WIDTH_PX/BOX_W_PX agar jumlah kolom yang dirender
+// persis sama dengan kolom yang dipakai buildSlides() untuk paginasi (hindari slide kosong/unit hilang
+// kalau dua angka ini tidak sinkron).
+// (riwayat R10-R25 lengkap soal GRID_WIDTH_PX per mode: lihat index.js Row2 & git log — TIDAK diulang di
+// sini supaya komentar tidak menumpuk; GRID_WIDTH_PX per mode TETAP TIDAK BERUBAH sejak R25.)
 //
-// SITEMON-001 FIX R25 — REGRESI R24: GRID_WIDTH_PX=1616 HANYA pas untuk virtual width mode TV
-// (targetWidth 1920px). Mode Desktop (targetWidth 1440px, JAUH lebih sempit) overflow -> Live Alert
-// (Solar/Stock) terdorong keluar & di-crop total. Owner (koreksi 22 Des 2026): "jangan ganggu view TV,
-// fokus perbaiki desktop" -> dipakai KONSTANTA TERPISAH HARDCODE per viewMode (bukan formula/rasio
-// bersama), BOX_W_PX/COLUMN_GAP_PX TETAP SAMA (125px/11px) utk SEMUA mode:
-//   tv      : GRID_WIDTH_PX=1616, SITE_SLIDE_COLUMNS=11 — PERSIS SAMA seperti R24, TIDAK DIUBAH.
-//   desktop : GRID_WIDTH_PX=1136 (match index.js Row2 '1136px 280px' utk targetWidth Desktop 1440px,
-//             lihat perhitungan lengkap di index.js). SITE_SLIDE_COLUMNS dihitung ulang utk lebar baru:
-//             n*125+(n-1)*11 <= 1136. n=8 -> 8*125+7*11 = 1000+77 = 1077 (muat, sisa ~59px). n=9 ->
-//             9*125+8*11 = 1125+88 = 1213 (OVERFLOW 77px dari 1136) -> TIDAK dipakai. Jadi 8 kolom Desktop.
-//   mobile  : TIDAK DIUBAH di fix ini (di luar fokus owner "perbaiki desktop" — tetap pakai angka TV
-//             1616/11 sama seperti sebelum R25, status overflow mobile PRE-EXISTING sejak R10/R24,
-//             dilaporkan ke PM sbg temuan terpisah, bukan diperbaiki diam-diam di kartu ini).
-const BOX_W_PX = 125; // FIX R10: lebar box ID unit 125px (dari 130px). TETAP di FIX R16/R24/R25, SEMUA mode.
-const COLUMN_GAP_PX = 11; // FIX R18: gap antar box FIXED 11px. TETAP di FIX R24/R25, SEMUA mode.
+// SITEMON-001 FIX R29: owner — "perkecil lebar BOX ID unit supaya muat lebih banyak per baris" + susulan
+// "maksimalkan juga ROW (tinggi) box di dalam kartu" (23 Des 2026). GRID_WIDTH_PX TV=1616/Desktop=1136
+// TETAP TIDAK DIUBAH (itu lebar AREA kartu, bukan target perubahan). Yang diubah: BOX_W_PX/COLUMN_GAP_PX/
+// columns (lebar+kepadatan horizontal) DAN BOX_H_VW/GAP_VW (tinggi+kepadatan vertikal, lihat capacityRows
+// di bawah — dihitung otomatis dari clientHeight terukur / ROW_VW, jadi mengecilkan ROW_VW otomatis
+// menambah jumlah baris yang muat TANPA menyentuh slides.js/HEADER_COST sama sekali).
+//
+// LEBAR — BOX_W_PX 125->100 (skala 0.8x), COLUMN_GAP_PX 11->8 (masih nyaman dilihat, tidak menempel).
+// n kolom muat jika n*100 + (n-1)*8 <= gridWidthPx:
+//   tv      (1616px): n=15 -> 15*100+14*8 = 1500+112 = 1612 (muat, sisa 4px). n=16 -> 1600+120=1720
+//                      (OVERFLOW 104px) -> TIDAK dipakai. Jadi 15 kolom (dari 11, +36%).
+//   desktop (1136px): n=10 -> 10*100+9*8 = 1000+72 = 1072 (muat, sisa 64px, pola sama seperti R25 yang
+//                      sebelumnya juga menyisakan ~59-131px). n=11 -> 1100+80=1180 (OVERFLOW 44px) ->
+//                      TIDAK dipakai. Jadi 10 kolom (dari 8, +25%).
+//   mobile  : TIDAK DIUBAH (di luar scope R29, sama seperti catatan R25 — tetap pakai angka tv apa adanya;
+//             BOX_W_PX baru otomatis ikut mengecil juga di mode ini tapi grid width tidak disentuh).
+//
+// TINGGI — BOX_H_VW 2->1.6 dan GAP_VW 0.4->0.32 (skala 0.8x, SAMA dgn skala lebar, supaya proporsi box
+// tetap konsisten visual). ROW_VW (dipakai measure() utk hitung capacityRows dari tinggi kontainer asli
+// yang TIDAK diubah) otomatis mengecil 2.4->1.92vw, sehingga capacityRows (baris yang muat) naik ~25%
+// tanpa perlu menyentuh slides.js/HEADER_COST — logic paginatePit() di sana TETAP dipakai apa adanya,
+// hanya menerima angka capacityRows yang lebih besar dari measure(). Kombinasi lebar+tinggi: jumlah box
+// terlihat sekaligus per slide naik ~36-70% (TV) / ~25-56% (Desktop) dibanding sebelum R29 (lihat laporan
+// verifikasi kartu).
+//
+// FONT & PADDING box diskalakan proporsional juga (CODE_FONT_VW 1.08->0.8, padding 0.2vw->0.16vw) supaya
+// rasio teks:box tetap cukup lega walau box lebih kecil — diuji dgn kode unit TERPANJANG real dari data
+// staging /fleet-status saat ini: "MY TF 85 17"/"MY TF 85 03" (11 char), "TR-42 Hino"/"WS Pattene" (10
+// char) TIDAK overflow/terpotong di box 100px baru (diverifikasi via scrollWidth<=clientWidth di browser,
+// BUKAN cuma estimasi — skala 0.86x awal MASIH overflow ~6% utk "WS Pattene"/"MY TF 85 03", makanya turun
+// ke 0.8vw). Outlier "Engine FN 62 Routable" (21 char) tetap ellipsis via Typography noWrap, SAMA seperti
+// sebelumnya (by design, sudah dicatat di FIX R14).
+const BOX_W_PX = 100; // FIX R29: 125->100 (dari instruksi owner "perkecil lebar box ID unit").
+const COLUMN_GAP_PX = 8; // FIX R29: 11->8, masih ada jarak visual yang nyaman antar box.
 const FSB_LAYOUT_BY_MODE = {
-  tv: { gridWidthPx: 1616, columns: 11 },
-  desktop: { gridWidthPx: 1136, columns: 8 },
-  mobile: { gridWidthPx: 1616, columns: 11 } // TIDAK DIUBAH di R25, lihat catatan di atas.
+  tv: { gridWidthPx: 1616, columns: 15 },
+  desktop: { gridWidthPx: 1136, columns: 10 },
+  mobile: { gridWidthPx: 1616, columns: 11 } // TIDAK DIUBAH (di luar scope R29, sama seperti R25).
 };
 // SITEMON-001 FIX R7 (FIX 4): kotak unit sebelumnya render 3 baris (ID + status/kegiatan + lokasi) yang
 // membuat kotak terlalu besar. Sisakan HANYA ID unit secara visual — status & lokasi tetap tersedia via
-// tooltip `tip` (lihat SiteUnitBox di bawah). BOX_H_VW dikurangi dari 3.6 jadi 2 (satu baris teks + padding).
-// TIDAK diubah di FIX R9 (tinggi box 38px di 1920px sudah sesuai target, dipertahankan).
-const BOX_H_VW = 2;
-const GAP_VW = 0.4; // dipakai HANYA utk row-gap vertikal & estimasi capacityRows (ROW_VW) — tinggi tidak disentuh.
+// tooltip `tip` (lihat SiteUnitBox di bawah).
+// FIX R29: BOX_H_VW 2->1.6, GAP_VW 0.4->0.32 (skala 0.8x sama dgn lebar) — owner: "maksimalkan juga ROW
+// yang ada di dalam kartu". capacityRows dihitung dinamis di measure() dari clientHeight asli (TIDAK
+// diubah) / ROW_VW, jadi mengecilkan ROW_VW otomatis menambah baris yang muat, tanpa menyentuh slides.js.
+const BOX_H_VW = 1.6;
+const GAP_VW = 0.32; // dipakai HANYA utk row-gap vertikal & estimasi capacityRows (ROW_VW) — tinggi kartu tidak disentuh.
 const ROW_VW = BOX_H_VW + GAP_VW;
-const CODE_FONT_VW = 1.08; // FIX R10: diperkecil dari 1.15 agar pas di box 125px (lihat verifikasi visual)
+// FIX R29 (koreksi setelah uji real): skala 0.8x (1.08->0.86) MASIH overflow utk kode terpanjang real
+// "WS Pattene"/"MY TF 85 03" (scrollWidth 97-98px > clientWidth 92px box 100px, ~6% kelebihan — MUI
+// Typography noWrap akan ellipsis sebagian huruf). Diturunkan lagi ke 0.8vw (measured fit, tidak overflow
+// lagi utk SEMUA kode terpanjang real yang ditemukan: "MY TF 85 17/03", "TR-42 Hino", "WS Pattene").
+const CODE_FONT_VW = 0.8; // FIX R29: 1.08->0.8, diuji pas di box 100px dgn kode unit terpanjang real (tanpa overflow).
 
 function SiteUnitBox({ item }) {
   const theme = useTheme();
@@ -100,13 +119,15 @@ function SiteUnitBox({ item }) {
           width: `${BOX_W_PX}px`,
           minWidth: `${BOX_W_PX}px`,
           // SITEMON-001 FIX R14 (tambahan): diperkecil dari 0.3vw → 0.2vw (lebih kecil setengah),
-          // memberi ruang teks lebih lega di box 125px fixed (TIDAK diubah) tanpa mengubah
-          // GRID_WIDTH_PX/BOX_W_PX/COLUMN_GAP_PX/SITE_SLIDE_COLUMNS (grid 8 kolom sudah pas sejak R10).
+          // memberi ruang teks lebih lega di box fixed tanpa mengubah GRID_WIDTH_PX/SITE_SLIDE_COLUMNS.
           // Diuji dgn kode unit terpanjang dari data real staging (fetch /fleet-status 85 baris):
           // 0.2vw mengurangi overflow utk "MY TF 85 17"/"TR-42 Hino" dibanding 0.3vw; 0.15vw tidak
           // memberi perbaikan tambahan pada sampel yg sama jadi dipertahankan di 0.2vw. Label ekstrem
           // (mis. "Engine FN 62 Routable") tetap ellipsis via Typography noWrap — sudah expected/by design.
-          px: '0.2vw',
+          // FIX R29: 0.2vw -> 0.16vw (skala 0.8x mengikuti BOX_W_PX 125->100) supaya rasio padding:box
+          // tetap sama persis seperti sebelumnya. Diuji ulang dgn sample real terbaru (23 Des 2026):
+          // "MY TF 85 17"/"TR-42 Hino" masih tidak terpotong di box 100px baru.
+          px: '0.16vw',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
