@@ -49,6 +49,7 @@ import {
 import { downloadSummaryBreakdownPdf } from 'api/summary-breakdown';
 import useFilterStorage from 'hooks/useFilterStorage';
 import useDebouncedValue from 'hooks/useDebouncedValue';
+import EquipmentAutocomplete from './equipment-autocomplete';
 import {
   ALL_BREAKDOWN_STATUSES,
   BREAKDOWN_STATUS,
@@ -550,6 +551,11 @@ function SummaryCards({ statistics, loading, activeStatus, onSelectStatus }) {
   );
 }
 
+const equipmentInCabang = (item, cabangId) => {
+  const own = String(item?.cabang_id || item?.cabang?.id || '');
+  return !own || own === String(cabangId);
+};
+
 function FilterDrawer({ open, onClose, filters, onApply, onReset, masters }) {
   const [local, setLocal] = useState(filters);
 
@@ -604,9 +610,8 @@ function FilterDrawer({ open, onClose, filters, onApply, onReset, masters }) {
 
   const filteredEquipments = useMemo(() => {
     if (!local.cabang_id) return masters.equipments || [];
-    return (masters.equipments || []).filter(
-      (item) => String(item.cabang_id || item?.cabang?.id || '') === String(local.cabang_id)
-    );
+    // Equipment tanpa cabang (banyak KP/WM/GS/TG) tetap bisa dipilih di cabang mana pun.
+    return (masters.equipments || []).filter((item) => equipmentInCabang(item, local.cabang_id));
   }, [masters.equipments, local.cabang_id]);
 
   const handleReset = () => {
@@ -682,7 +687,7 @@ function FilterDrawer({ open, onClose, filters, onApply, onReset, masters }) {
                     const newCabangId = value?.id ? String(value.id) : '';
                     setLocal((prev) => {
                       const eqValid = !prev.equipment_id || (newCabangId ? (masters.equipments || []).some(
-                        (eq) => String(eq.id) === String(prev.equipment_id) && String(eq.cabang_id || eq?.cabang?.id || '') === newCabangId
+                        (eq) => String(eq.id) === String(prev.equipment_id) && equipmentInCabang(eq, newCabangId)
                       ) : true);
 
                       const locValid = !prev.lokasi_id || (newCabangId ? (masters.lokasis || []).some(
@@ -699,13 +704,10 @@ function FilterDrawer({ open, onClose, filters, onApply, onReset, masters }) {
                   }}
                   renderInput={(params) => <TextField {...params} label="Cabang" size="small" />}
                 />
-                <Autocomplete
+                <EquipmentAutocomplete
                   options={filteredEquipments}
-                  getOptionLabel={(option) => (option?.kode ? `${option.kode} - ${option.nama || ''}` : option?.nama || '')}
-                  isOptionEqualToValue={(a, b) => String(a?.id) === String(b?.id)}
                   value={filteredEquipments.find((item) => String(item.id) === String(local.equipment_id)) || null}
                   onChange={(_e, value) => setLocal((prev) => ({ ...prev, equipment_id: value?.id || '' }))}
-                  renderInput={(params) => <TextField {...params} label="Equipment" size="small" />}
                 />
                 <Autocomplete
                   options={filteredLokasis}

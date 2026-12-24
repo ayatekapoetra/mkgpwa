@@ -38,6 +38,7 @@ import {
   getBreakdownMasters
 } from 'api/daily-breakdown-form';
 import { ITEM_STATUS, KATEGORI, parseApiDate, validateBreakdownForm } from './utils';
+import EquipmentAutocomplete from './equipment-autocomplete';
 
 moment.locale('id');
 
@@ -262,23 +263,16 @@ export default function BreakdownForm({ headerId }) {
           <MainCard title="Informasi Peralatan" sx={{ mb: 2 }}>
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6} md={4}>
-                <Autocomplete
+                <EquipmentAutocomplete
                   options={masters.equipments}
-                  getOptionLabel={(option) => (option?.kode ? `${option.kode} - ${option.nama || ''}` : option?.nama || '')}
-                  isOptionEqualToValue={(a, b) => String(a?.id) === String(b?.id)}
                   value={findOption(masters.equipments, form.equipment_id)}
                   onChange={(_e, value) => setField('equipment_id', value?.id || '')}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Equipment"
-                      size="small"
-                      required
-                      error={!!errors.equipment_id}
-                      helperText={errors.equipment_id}
-                      placeholder="Pilih equipment"
-                    />
-                  )}
+                  textFieldProps={{
+                    required: true,
+                    error: !!errors.equipment_id,
+                    helperText: errors.equipment_id,
+                    placeholder: 'Cari kode / nama / kategori (mis. KP)'
+                  }}
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={4}>
