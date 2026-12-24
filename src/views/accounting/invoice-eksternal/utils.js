@@ -30,7 +30,42 @@ export const JENIS_LABELS = {
   SEWA_ALAT_BERAT: "Sewa Alat Berat",
   SEWA_KENDARAAN: "Sewa Kendaraan",
   HUTANG_LAIN: "Hutang Lain-lain",
+  PEMBELIAN_PO: "Pembelian (PO)",
 };
+
+// PRD-P2PAP-001 Tahap 1: Invoice Masukan pemasok atas PO (lawan pemasok, baris dari item PO, tanpa jurnal baru).
+export const PURCHASE_JENIS = "PEMBELIAN_PO";
+export const isPurchaseJenis = (jenis) => jenis === PURCHASE_JENIS;
+export const PRICE_TOLERANCE = 5; // Rp (K-03); server penentu akhir
+
+/** Baris form dari item kandidat PO: semua item dipilih, qty = sisa yang bisa ditagih, harga = harga PO. */
+export function purchaseLinesFromCandidate(candidate) {
+  return (candidate?.items || []).map((item) => ({
+    poitem_id: String(item.poitem_id),
+    selected: Number(item.qty_invoiceable) > 0,
+    qty: Number(item.qty_invoiceable) > 0 ? String(Number(item.qty_invoiceable)) : "",
+    harga: String(Number(item.harga_default ?? item.harga_po)),
+    nama: item.nama || "",
+    kode_barang: item.kode_barang || "",
+    satuan: item.satuan || "",
+    qty_po: item.qty_po,
+    qty_invoiceable: item.qty_invoiceable,
+    harga_po: item.harga_po,
+  }));
+}
+
+/** Header form saat PO dipilih. */
+export function purchaseHeaderFromCandidate(prev, candidate) {
+  return {
+    ...prev,
+    po_id: candidate ? String(candidate.po_id) : "",
+    faktur_id: candidate ? String(candidate.faktur_id) : "",
+    is_ppn: candidate && Number(candidate.ppn_rate) > 0 ? "Y" : "N",
+    ppn_rate: candidate && Number(candidate.ppn_rate) > 0 ? candidate.ppn_rate : prev.ppn_rate,
+    uraian: candidate ? `Invoice PO ${candidate.kdpo}` : prev.uraian,
+    purchase_lines: purchaseLinesFromCandidate(candidate),
+  };
+}
 
 export const ATTACHMENT_LABELS = {
   INVOICE: "Scan invoice",
@@ -53,7 +88,25 @@ export const emptyLine = (coaId = "") => ({ coa_id: coaId, equipment_id: "", ura
 
 /** Nilai form dari detail invoice (edit draf). */
 export function formFromInvoice(inv) {
+  const purchase = isPurchaseJenis(inv.jenis);
   return {
+    pemasok_id: inv.pemasok?.id ? String(inv.pemasok.id) : "",
+    po_id: inv.po?.id ? String(inv.po.id) : "",
+    faktur_id: inv.faktur?.id ? String(inv.faktur.id) : "",
+    po_label: inv.po ? `${inv.po.kdpo} · faktur ${inv.faktur?.kdfb || "-"}` : "",
+    variance_reason: inv.variance_reason || "",
+    purchase_lines: purchase
+      ? (inv.lines || []).map((l) => ({
+          poitem_id: String(l.poitem_id),
+          selected: true,
+          qty: l.qty != null ? String(Number(l.qty)) : "",
+          harga: l.harga != null ? String(Number(l.harga)) : "",
+          nama: l.uraian || "",
+          kode_barang: l.kode_barang || "",
+          satuan: l.satuan || "",
+          harga_po: l.harga_po,
+        }))
+      : [],
     jenis: inv.jenis,
     bisnis_id: inv.bisnis?.id ? String(inv.bisnis.id) : "",
     division_code: inv.division_code || "",
@@ -78,7 +131,7 @@ export function formFromInvoice(inv) {
     pph_type: inv.pph_type || "NONE",
     pph_rate: ["PPH4_2", "PPH21"].includes(inv.pph_type) ? inv.pph_rate : "",
     pph_none_reason: inv.pph_none_reason || "",
-    lines: (inv.lines || []).map((l) => ({
+    lines: purchase ? [emptyLine()] : (inv.lines || []).map((l) => ({
       coa_id: String(l.coa_id || ""),
       equipment_id: l.equipment_id ? String(l.equipment_id) : "",
       uraian: l.uraian || "",
@@ -96,8 +149,38 @@ export function formFromInvoice(inv) {
 /** Payload request (angka total tidak dikirim — server menghitung ulang). */
 export function payloadFromForm(v) {
   const n = (x) => (x === "" || x === null || x === undefined ? null : x);
+  if (isPurchaseJenis(v.jenis)) {
+    // Lawan pemasok; akun hutang (Hutang Dagang) & akun baris ditentukan server.
+    return {
+      jenis: v.jenis,
+      bisnis_id: n(v.bisnis_id),
+      division_code: n(v.division_code),
+      cabang_id: n(v.cabang_id),
+      pemasok_id: n(v.pemasok_id),
+      po_id: n(v.po_id),
+      faktur_id: n(v.faktur_id),
+      no_invoice_vendor: v.no_invoice_vendor,
+      tgl_invoice: v.tgl_invoice,
+      tgl_terima: n(v.tgl_terima),
+      top_hari: v.top_hari === "" ? null : Number(v.top_hari),
+      due_date: n(v.due_date),
+      uraian: v.uraian,
+      is_ppn: v.is_ppn,
+      ppn_rate: v.ppn_rate,
+      no_faktur_pajak: v.no_faktur_pajak,
+      tgl_faktur_pajak: n(v.tgl_faktur_pajak),
+      ppn_rp_override: n(v.ppn_rp_override),
+      ppn_override_reason: v.ppn_override_reason,
+      pph_type: v.pph_type,
+      pph_rate: n(v.pph_rate),
+      pph_none_reason: v.pph_none_reason,
+      variance_reason: n(v.variance_reason),
+      lines: (v.purchase_lines || []).filter((l) => l.selected).map((l) => ({ poitem_id: n(l.poitem_id), qty: n(l.qty), harga: n(l.harga) })),
+    };
+  }
+  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, ...rest } = v; // eslint-disable-line no-unused-vars
   return {
-    ...v,
+    ...rest,
     bisnis_id: n(v.bisnis_id),
     // PRD-KEU-ENT-001: divisi header (MTK wajib; MKG otomatis Rental di server).
     division_code: n(v.division_code),

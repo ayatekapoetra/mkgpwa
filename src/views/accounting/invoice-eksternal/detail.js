@@ -18,7 +18,7 @@ import { openNotification } from "api/notification";
 import {
   invoiceEksternalAction, removeInvoiceEksternalAttachment, uploadInvoiceEksternalAttachments, useInvoiceEksternalDetail, useInvoiceEksternalHistories
 } from "api/invoice-eksternal";
-import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, STATUS_META, formatDate, formatDateTime, money } from "./utils";
+import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, STATUS_META, formatDate, formatDateTime, isPurchaseJenis, money } from "./utils";
 
 const ACTIONS = {
   submit: { label: "Ajukan", needsReason: false, color: "primary", confirm: "Ajukan invoice ini untuk disetujui? Lampiran wajib harus sudah lengkap." },
@@ -53,6 +53,7 @@ export default function InvoiceEksternalDetail() {
   if (loading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
   if (error || !inv) return <Alert severity="error">Invoice tidak dapat dimuat: {error?.message || "tidak ditemukan"}</Alert>;
   const a = inv.actions || {};
+  const purchase = isPurchaseJenis(inv.jenis);
 
   const reload = () => { refresh(); refreshHistories(); };
 
@@ -135,34 +136,49 @@ export default function InvoiceEksternalDetail() {
           <Grid container spacing={2}>
             <Grid item xs={6} md={3}><Info label="PT" value={`${inv.bisnis?.kode || ""} ${inv.bisnis?.nama || ""}`} /></Grid>
             <Grid item xs={6} md={3}><Info label="Divisi" value={pdDivisionLabel(inv.division_code)} /></Grid>
+            {purchase ? (<>
+              {/* PRD-P2PAP-001 Tahap 1: Invoice Masukan atas PO — melengkapi faktur PO, tanpa jurnal baru. */}
+              <Grid item xs={6} md={3}><Info label="Pemasok" value={`${inv.pemasok?.kode || ""} ${inv.pemasok?.nama || ""}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="PO" value={inv.po ? `${inv.po.kdpo} (close ${formatDate(inv.po.close_date)})` : "—"} /></Grid>
+              <Grid item xs={6} md={3}><Info label="No invoice pemasok" value={inv.no_invoice_vendor} /></Grid>
+            </>) : (<>
             <Grid item xs={6} md={3}><Info label="Mitra" value={`${inv.partner?.kode || ""} ${inv.partner?.nama || ""}`} /></Grid>
             <Grid item xs={6} md={3}><Info label="NPWP / NIK" value={inv.partner?.npwp || inv.partner?.nik || "Tanpa NPWP"} /></Grid>
             <Grid item xs={6} md={3}><Info label="Rekening tujuan" value={inv.rekening ? `${inv.rekening.nm_bank} ${inv.rekening.no_rekening} a.n ${inv.rekening.an}` : "—"} /></Grid>
             <Grid item xs={6} md={3}><Info label="No invoice mitra" value={inv.no_invoice_vendor} /></Grid>
+            </>)}
             <Grid item xs={6} md={3}><Info label="Tgl invoice / terima" value={`${formatDate(inv.tgl_invoice)} / ${formatDate(inv.tgl_terima)}`} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid>
+            {!purchase ? <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid> : null}
             <Grid item xs={6} md={3}><Info label="Jatuh tempo" value={`${formatDate(inv.due_date)} (TOP ${inv.top_hari} hari)`} /></Grid>
             <Grid item xs={6} md={3}><Info label="Akun hutang" value={inv.ap_coa ? `${inv.ap_coa.alias} — ${inv.ap_coa.nama}` : "—"} /></Grid>
             <Grid item xs={12} md={9}><Info label="Uraian" value={inv.uraian} /></Grid>
+            {purchase ? (<>
+              <Grid item xs={6} md={3}><Info label="DPP PO (qty ditagih)" value={`Rp ${money(inv.dpp_po_matched)}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="Selisih invoice vs PO" value={`Rp ${money(inv.price_variance)}${inv.variance_within_tolerance ? " (dalam toleransi)" : ""}`} /></Grid>
+              {inv.variance_reason ? <Grid item xs={12} md={6}><Info label="Alasan selisih" value={inv.variance_reason} /></Grid> : null}
+            </>) : null}
           </Grid>
 
           <Box sx={{ overflowX: "auto" }}>
             <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& td, & th": { p: 1, borderBottom: "1px solid", borderColor: "divider", textAlign: "left", whiteSpace: "nowrap" }, "& th": { bgcolor: "action.hover" } }}>
               <thead>
-                <tr><th>#</th><th>Akun</th><th>Unit</th><th>Uraian</th><th>Satuan</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Harga</th><th>PPN/PPh</th><th style={{ textAlign: "right" }}>Subtotal</th></tr>
+                <tr><th>#</th>{purchase ? <th>Kode barang</th> : <><th>Akun</th><th>Unit</th></>}<th>Uraian</th><th>Satuan</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Harga</th><th>PPN/PPh</th><th style={{ textAlign: "right" }}>Subtotal</th>{purchase ? <><th style={{ textAlign: "right" }}>Harga PO</th><th style={{ textAlign: "right" }}>Selisih</th></> : null}</tr>
               </thead>
               <tbody>
                 {(inv.lines || []).map((l) => (
                   <tr key={l.id}>
                     <td>{l.line_no}</td>
+                    {purchase ? <td>{l.kode_barang || "—"}</td> : <>
                     <td>{l.coa?.alias} — {l.coa?.nama}</td>
                     <td>{l.equipment ? l.equipment.kode : "—"}</td>
+                    </>}
                     <td>{l.uraian}{l.hm_awal ? <Typography variant="caption" color="text.secondary" display="block">HM {l.hm_awal} → {l.hm_akhir}</Typography> : null}</td>
                     <td>{l.satuan}</td>
                     <td style={{ textAlign: "right" }}>{money(l.qty)}</td>
                     <td style={{ textAlign: "right" }}>{money(l.harga)}</td>
                     <td>{l.kena_ppn === "Y" ? "PPN" : "—"} / {l.kena_pph === "Y" ? "PPh" : "—"}</td>
                     <td style={{ textAlign: "right" }}>{money(l.subtotal)}</td>
+                    {purchase ? <><td style={{ textAlign: "right" }}>{money(l.harga_po)}</td><td style={{ textAlign: "right" }}>{money(l.price_variance)}</td></> : null}
                   </tr>
                 ))}
               </tbody>
@@ -209,7 +225,7 @@ export default function InvoiceEksternalDetail() {
               </Box>
               {inv.faktur ? (
                 <Alert severity="success" sx={{ mt: 2 }}>
-                  Faktur <Link href={`/faktur-pembelian/${inv.faktur.id}`}>{inv.faktur.kdfb}</Link> · sisa Rp {money(inv.faktur.sisa)} ({inv.faktur.sts_paid}){inv.faktur.aktif === "N" ? " · nonaktif" : ""}
+                  {purchase ? (inv.status === "DISETUJUI" ? "Melengkapi faktur PO " : "Akan melengkapi faktur PO ") : "Faktur "}<Link href={`/faktur-pembelian/${inv.faktur.id}`}>{inv.faktur.kdfb}</Link> · sisa Rp {money(inv.faktur.sisa)} ({inv.faktur.sts_paid}){inv.faktur.aktif === "N" ? " · nonaktif" : ""}
                 </Alert>
               ) : null}
               {inv.accounting ? (

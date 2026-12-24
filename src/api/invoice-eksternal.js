@@ -10,6 +10,8 @@ export const endpoints = {
   options: '/ap-ext/invoices/options',
   summary: '/ap-ext/invoices/summary',
   preview: '/ap-ext/invoices/preview',
+  // PRD-P2PAP-001 Tahap 1: PO pemasok yang fakturnya belum punya Invoice Masukan aktif.
+  poCandidates: '/ap-ext/invoices/po-candidates',
   detail: (id) => `/ap-ext/invoices/${id}`,
   action: (id, action) => `/ap-ext/invoices/${id}/${action}`,
   attachments: (id) => `/ap-ext/invoices/${id}/attachments`,
@@ -81,6 +83,13 @@ export function useInvoiceEksternalAccess() {
 export function useInvoiceEksternalOptions(bisnisId, enabled = true) {
   const { data, error, isLoading } = useSWR(enabled ? endpoints.options + buildQuery({ bisnis_id: bisnisId }) : null, fetcher, swrOptions);
   return useMemo(() => ({ options: data?.rows || null, loading: isLoading, error }), [data, error, isLoading]);
+}
+
+/** Kandidat PO untuk Invoice Masukan (jenis PEMBELIAN_PO). params: { bisnis_id, pemasok_id, search, po_id } */
+export function useInvoiceMasukanPoCandidates(params = {}, enabled = true) {
+  const ready = enabled && params.bisnis_id && params.pemasok_id;
+  const { data, error, isLoading, mutate } = useSWR(ready ? endpoints.poCandidates + buildQuery(params) : null, fetcher, swrOptions);
+  return useMemo(() => ({ rows: data?.rows || [], loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
 }
 
 export function useInvoiceEksternalList(params = {}, enabled = true) {
