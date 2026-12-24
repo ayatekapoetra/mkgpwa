@@ -39,10 +39,10 @@ import { localDate } from 'views/operational/mining/fleet-assignment/shared';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 import FleetStatusBoardCard from './FleetStatusBoardCard';
-import LiveAlertCard from './LiveAlertCard';
 import LiveAlertTicker from './LiveAlertTicker';
 import { useMobileDailyProduction, DailyKpiOnlyPage, DailyChartOnlyPage } from './MobileDailyProductionSplit';
 import { MobileEquipmentDonutDualPage, useMobileEquipmentTotals } from './MobileEquipmentDonutCard';
+import MobileSolarStockPage from './MobileSolarStockPage';
 
 const TOTAL_PAGES = 7;
 
@@ -301,17 +301,21 @@ export default function MobileSiteMonitoringView({
         </Box>
       </MobilePage>
 
-      {/* PAGE 7 BARU (R33, dulu Page 9) — Solar Keluar + Stock Tersisa */}
+      {/* PAGE 7 BARU (R33, dulu Page 9) — Solar Keluar + Stock Tersisa.
+          FIX R41 (24 Des 2026, instruksi owner: "samakan ukuran kartunya dengan page 2"):
+          LiveAlertCard (reuse SolarCard.js, dipakai jg TV/Desktop) diganti MobileSolarStockPage
+          (komponen BARU khusus mobile, gaya BigKpiCard Page 2) supaya kartu mengisi penuh ruang
+          vertikal, bukan padding kecil spt sebelumnya. LiveAlertCard.js/SolarCard.js TIDAK
+          disentuh (TV/Desktop index.js:379 tetap pakai file asli, NOL dampak). */}
       <MobilePage index={7} dark={dark} height={pageHeight}>
         <Box sx={cardSx}>
-          <Box sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <LiveAlertCard
+          <Box sx={{ height: '100%', p: 1.5, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <MobileSolarStockPage
               updatedLabel={updatedLabel}
               fuelSummary={fuelSummary.fuelSummary}
-              loadingFuel={fuelSummary.loading}
-              errorFuel={fuelSummary.error}
-              surfaceColor={surfaceColor}
-              tones={tones}
+              loading={fuelSummary.loading}
+              error={fuelSummary.error}
+              ui={dailyUi}
             />
           </Box>
         </Box>
