@@ -28,6 +28,7 @@ import InputAreaForm from 'components/InputAreaForm';
 import OptionPemasokDelor from 'components/OptionPemasokDelor';
 import BisnisUnitSelect from '../bisnis-unit-select';
 import WaitOption from '../waitoption';
+import { DO_BACKDATE_MAX_DAYS, isBackdateReasonRequired } from './date-rules';
 import TableItems from './table';
 
 export default function FormikFormCreate({ setFieldValue, handleSubmit, handleBlur, handleChange, values, touched, errors, isSubmitting }) {
@@ -178,6 +179,21 @@ export default function FormikFormCreate({ setFieldValue, handleSubmit, handleBl
             startAdornment={<AlignVertically />}
           />
         </Grid>
+        {isBackdateReasonRequired(values) && (
+          <Grid item xs={12} sm={12} lg={12}>
+            <InputAreaForm
+              rows={2}
+              type={'text'}
+              label={'Alasan Tanggal Mundur'}
+              name={'backdate_reason'}
+              placeholder={`Wajib bila waktu pengiriman lebih dari ${DO_BACKDATE_MAX_DAYS} hari lalu atau sebelum PO di-close (min. 10 karakter)`}
+              touched={touched}
+              errors={errors}
+              value={values.backdate_reason}
+              onChange={handleChange}
+            />
+          </Grid>
+        )}
         <Grid item xs={12} sm={12} lg={12}>
           <InputAreaForm
             rows={5}
