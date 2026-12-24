@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { pdDivisionLabel } from "views/accounting/pengajuan-dana/division-field";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, IconButton, MenuItem,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid,
   Stack, TextField, Typography
 } from "@mui/material";
-import { ArrowRotateLeft, CloseCircle, DocumentUpload, Edit, Send2, TickCircle, Trash } from "iconsax-react";
+import { ArrowRotateLeft, CloseCircle, Edit, InfoCircle, Send2, TickCircle, Trash } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import MainCard from "components/MainCard";
@@ -19,6 +19,7 @@ import {
   invoiceEksternalAction, removeInvoiceEksternalAttachment, uploadInvoiceEksternalAttachments, useInvoiceEksternalDetail, useInvoiceEksternalHistories
 } from "api/invoice-eksternal";
 import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, STATUS_META, formatDate, formatDateTime, isPurchaseJenis, money } from "./utils";
+import AttachmentGallery from "./attachments";
 
 const ACTIONS = {
   submit: { label: "Ajukan", needsReason: false, color: "primary", confirm: "Ajukan invoice ini untuk disetujui? Lampiran wajib harus sudah lengkap." },
@@ -47,8 +48,6 @@ export default function InvoiceEksternalDetail() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
-  const [kategori, setKategori] = useState("INVOICE");
-  const fileRef = useRef(null);
 
   if (loading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
   if (error || !inv) return <Alert severity="error">Invoice tidak dapat dimuat: {error?.message || "tidak ditemukan"}</Alert>;
@@ -78,18 +77,17 @@ export default function InvoiceEksternalDetail() {
     }
   };
 
-  const upload = async (files) => {
+  const upload = async (kategori, files) => {
     if (!files?.length) return;
     setBusy(true);
     try {
       await uploadInvoiceEksternalAttachments(id, kategori, files);
-      openNotification({ open: true, title: "Berhasil", message: "Lampiran diunggah", alert: { color: "success" } });
+      openNotification({ open: true, title: "Berhasil", message: `${ATTACHMENT_LABELS[kategori] || "Lampiran"} diunggah`, alert: { color: "success" } });
       reload();
     } catch (err) {
       openNotification({ open: true, title: "Gagal", message: err.message, alert: { color: "error" } });
     } finally {
       setBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -103,11 +101,14 @@ export default function InvoiceEksternalDetail() {
   };
 
   const haveKinds = new Set((inv.attachments || []).map((f) => f.kategori));
-  const missing = (inv.required_attachments || []).filter((k) => !haveKinds.has(k));
+  const missing = ["DRAFT", "DIAJUKAN"].includes(inv.status) ? (inv.required_attachments || []).filter((k) => !haveKinds.has(k)) : [];
+  // Faktur pajak boleh menyusul (juga setelah disetujui); tidak mengubah jurnal.
+  const deferredMissing = ["DRAFT", "DIAJUKAN", "DISETUJUI"].includes(inv.status) ? (inv.deferred_attachments || []).filter((k) => !haveKinds.has(k)) : [];
+  const uploadKinds = a.upload_kinds || (a.can_upload ? Object.keys(ATTACHMENT_LABELS) : []);
 
   return (
     <>
-      <Breadcrumbs custom heading={`Invoice ${inv.kode}`} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Invoice Eksternal", to: "/invoice-eksternal" }, { title: inv.kode }]} />
+      <Breadcrumbs custom heading={`Invoice ${inv.kode}`} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Invoice Masukan", to: "/invoice-eksternal" }, { title: inv.kode }]} />
       <MainCard
         title={<BtnBack href="/invoice-eksternal" />}
         secondary={
@@ -188,29 +189,20 @@ export default function InvoiceEksternalDetail() {
           <Grid container spacing={2}>
             <Grid item xs={12} md={7}>
               <Typography variant="subtitle2" mb={1}>Lampiran</Typography>
-              {missing.length && ["DRAFT", "DIAJUKAN"].includes(inv.status) ? <Alert severity="warning" sx={{ mb: 1 }}>Lampiran wajib belum ada: {missing.map((k) => ATTACHMENT_LABELS[k] || k).join(", ")}</Alert> : null}
-              <Stack spacing={0.5}>
-                {(inv.attachments || []).map((f) => (
-                  <Stack key={f.id} direction="row" spacing={1} alignItems="center">
-                    <Chip size="small" label={ATTACHMENT_LABELS[f.kategori] || f.kategori || "Lampiran"} />
-                    <a href={f.url} target="_blank" rel="noreferrer">{f.url?.split("/").pop()}</a>
-                    <Typography variant="caption" color="text.secondary">{formatDateTime(f.created_at)}</Typography>
-                    {a.can_remove_attachment ? <IconButton size="small" color="error" onClick={() => removeFile(f.id)}><Trash size={16} /></IconButton> : null}
-                  </Stack>
-                ))}
-                {!(inv.attachments || []).length ? <Typography variant="body2" color="text.secondary">Belum ada lampiran.</Typography> : null}
-              </Stack>
-              {a.can_upload ? (
-                <Stack direction="row" spacing={1} mt={1.5} alignItems="center">
-                  <TextField select size="small" label="Kategori" value={kategori} onChange={(e) => setKategori(e.target.value)} sx={{ minWidth: 180 }}>
-                    {Object.entries(ATTACHMENT_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
-                  </TextField>
-                  <Button variant="outlined" startIcon={<DocumentUpload />} component="label" disabled={busy}>
-                    Unggah (PDF/JPG/PNG)
-                    <input ref={fileRef} hidden type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => upload(e.target.files)} />
-                  </Button>
-                </Stack>
+              {deferredMissing.length && inv.status !== "DRAFT" ? (
+                <Alert severity="info" icon={<InfoCircle size={20} />} sx={{ mb: 1.5 }}>
+                  <Typography variant="body2" fontWeight={600}>Faktur pajak belum dilampirkan — boleh diunggah menyusul.</Typography>
+                  <Typography variant="body2">
+                    {purchase
+                      ? "Mengunggah file tidak mengubah jurnal. Invoice PO tidak membuat jurnal; PPN faktur PO tetap di PPN Masukan - Pending sampai akuntan mencatat Penerimaan Faktur Pajak di mkgkeu."
+                      : inv.no_faktur_pajak
+                        ? "Mengunggah file tidak mengubah jurnal. Nomor faktur pajak sudah diisi, jadi PPN sudah dicatat sebagai PPN Masukan saat disetujui."
+                        : "Mengunggah file tidak mengubah jurnal. PPN invoice ini tercatat di PPN Masukan - Pending sampai akuntan mencatat Penerimaan Faktur Pajak di mkgkeu (memindahkan ke PPN Masukan)."}
+                  </Typography>
+                </Alert>
               ) : null}
+              <AttachmentGallery files={inv.attachments || []} missing={missing} deferred={deferredMissing} uploadKinds={uploadKinds}
+                onUpload={upload} onRemove={removeFile} busy={busy} />
             </Grid>
             <Grid item xs={12} md={5}>
               <Box sx={{ p: 2, bgcolor: "action.hover", borderRadius: 1 }}>
@@ -251,7 +243,14 @@ export default function InvoiceEksternalDetail() {
       <Dialog open={Boolean(dialog)} onClose={() => !busy && setDialog(null)} maxWidth="sm" fullWidth>
         <DialogTitle>{dialog ? ACTIONS[dialog].label : ""}</DialogTitle>
         <DialogContent>
-          {dialog && ACTIONS[dialog].confirm ? <Typography mb={2}>{ACTIONS[dialog].confirm}</Typography> : null}
+          {dialog === "approve" && purchase ? (
+            <Typography mb={2}>Setujui invoice? Faktur PO {inv.faktur?.kdfb || ""} akan dilengkapi (no invoice, tanggal, jatuh tempo) dan detailnya dikirim ke akuntansi. Tidak ada jurnal baru — jurnal hutang sudah terbentuk saat PO close.</Typography>
+          ) : dialog && ACTIONS[dialog].confirm ? <Typography mb={2}>{ACTIONS[dialog].confirm}</Typography> : null}
+          {dialog === "approve" && a.approve_is_override ? (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Anda adalah pembuat/pengaju invoice ini. Sebagai developer/administrator Anda tetap dapat menyetujuinya; persetujuan ini tercatat di riwayat sebagai override maker-checker.
+            </Alert>
+          ) : null}
           {dialog && ACTIONS[dialog].needsReason ? (
             <TextField autoFocus fullWidth multiline minRows={3} label="Alasan (min. 10 karakter)" value={reason} onChange={(e) => setReason(e.target.value)} />
           ) : null}

@@ -16,6 +16,7 @@ import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import InputForm from "components/InputForm";
 import RekeningFields from "./rekening-fields";
+import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI } from "./kategori";
 import axiosServices from "utils/axios";
 
 import { openNotification } from "api/notification";
@@ -50,6 +51,7 @@ const initialValues = {
   duedate: 0,
   namacp: "",
   phonecp: "",
+  kategori: DEFAULT_KATEGORI,
   rekening: [],
 };
 
@@ -86,6 +88,7 @@ export default function AddPemasokScreen() {
     duedate: Yup.number().min(0, "Jatuh tempo minimal 0").nullable(),
     namacp: Yup.string().nullable(),
     phonecp: Yup.string().matches(/^\d*$/, "No HP CP hanya angka").nullable(),
+    kategori: Yup.string().oneOf(PEMASOK_KATEGORI.map((k) => k.key), "Kategori tidak valid").required("Kategori wajib dipilih"),
     rekening: Yup.array().of(
       Yup.object().shape({
         nm_bank: Yup.string().required("Nama bank wajib"),
@@ -105,6 +108,7 @@ export default function AddPemasokScreen() {
       duedate: values.duedate || 0,
       namacp: values.namacp || "",
       phonecp: values.phonecp || "",
+      kategori: values.kategori || DEFAULT_KATEGORI,
       rekening: values.rekening || [],
     };
 
@@ -187,6 +191,9 @@ export default function AddPemasokScreen() {
                       {errors.nama}
                     </Typography>
                   )}
+                </Grid>
+                <Grid item xs={12} sm={4} sx={{ mb: 4 }}>
+                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} />
                 </Grid>
 
                 <Grid item xs={12} sm={6} sx={{ mb: 4 }}>

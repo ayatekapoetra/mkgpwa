@@ -210,7 +210,7 @@ export default function FakturPembelianDetailPage() {
                           : header.source_type === "pd"
                             ? `PD ${header.nopd || ""}`.trim()
                             : header.source_type === "manual_ext"
-                              ? `Invoice Eksternal${header.partner?.nama ? ` — ${header.partner.nama}` : ""}`
+                              ? `Invoice Masukan${header.partner?.nama ? ` — ${header.partner.nama}` : ""}`
                               : "Manual"
                       }
                     />

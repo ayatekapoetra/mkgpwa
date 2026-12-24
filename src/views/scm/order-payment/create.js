@@ -626,10 +626,10 @@ export default function OrderPaymentCreatePage() {
                 setPartnerRekeningId("");
                 setAllocations([]);
               }}
-              helperText={isMitra ? "Invoice eksternal (sewa alat / hutang lain-lain)" : "Faktur PO / Pengajuan Dana"}
+              helperText={isMitra ? "Invoice Masukan mitra (sewa alat / hutang lain-lain)" : "Faktur PO / Pengajuan Dana"}
             >
               <MenuItem value="pemasok">Pemasok / PD</MenuItem>
-              <MenuItem value="mitra">Mitra (invoice eksternal)</MenuItem>
+              <MenuItem value="mitra">Mitra (Invoice Masukan)</MenuItem>
             </TextField>
           </Grid>
           {isMitra ? (

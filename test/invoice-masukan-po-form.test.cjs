@@ -75,3 +75,81 @@ test('edit draf PEMBELIAN_PO: form dari detail', async () => {
   assert.equal(form.po_label, '51044-2605814 · faktur FB');
   assert.deepEqual(form.purchase_lines.map((l) => [l.poitem_id, l.qty, l.harga, l.selected]), [['30480', '3', '310006', true]]);
 });
+
+test('cari PO tanpa pemasok: memilih PO mengisi pemasok + TOP default; detail item ikut ke baris', async () => {
+  const u = await loadUtils();
+  const withPemasok = {
+    ...candidate,
+    pemasok: { id: 676, kode: 'SP660', nama: 'PT Shell', top_hari: 14, aktif: 'Y' },
+    items: [{ ...candidate.items[0], jenis_item: 'BARANG', keterangan: 'stok habis', num_part: '15W-40', unit: 'DT-01', qty_dispatched: '3.000', qty_invoiced: '0.000', matched: true }],
+  };
+  const next = u.purchaseHeaderFromCandidate({ pemasok_id: '', top_hari: '', ppn_rate: '11.00' }, withPemasok);
+  assert.equal(next.pemasok_id, '676');
+  assert.equal(next.top_hari, '14');
+  const line = next.purchase_lines[0];
+  assert.deepEqual([line.keterangan, line.num_part, line.unit, line.matched, line.qty_dispatched], ['stok habis', '15W-40', 'DT-01', true, '3.000']);
+  // Pemasok sama dengan yang sudah dipilih → TOP yang sudah diisi user tidak ditimpa.
+  assert.equal(u.purchaseHeaderFromCandidate({ pemasok_id: '676', top_hari: '30' }, withPemasok).top_hari, '30');
+  // PT & cabang ikut PO; divisi dikosongkan (invoice PO tanpa jurnal); faktur tunai → TOP kosong (server: 0).
+  const full = u.purchaseHeaderFromCandidate({ bisnis_id: '', cabang_id: '', division_code: 'RENTAL', top_hari: '' },
+    { ...withPemasok, bisnis: { id: 1, kode: 'MKG', nama: 'CV' }, cabang: { id: 7, nama: 'Torete' } });
+  assert.deepEqual([full.bisnis_id, full.cabang_id, full.division_code, full.po_label], ['1', '7', '', '51044-2605814 · faktur 261202SUP063600001']);
+  assert.equal(u.purchaseHeaderFromCandidate({ top_hari: '' }, { ...withPemasok, metode: 'tunai' }).top_hari, '');
+  const body = u.payloadFromForm({ ...full, jenis: 'PEMBELIAN_PO', lines: [] });
+  assert.equal('division_code' in body, false);
+});
+
+test('filter item & ringkasan barang di opsi PO', async () => {
+  const u = await loadUtils();
+  const line = { nama: 'Zinc Chromate', kode_barang: 'C17', num_part: 'ZC-5', keterangan: 'untuk DT-12', unit: '' };
+  assert.equal(u.purchaseLineMatches(line, 'zc-5'), true);
+  assert.equal(u.purchaseLineMatches(line, 'dt-12'), true);
+  assert.equal(u.purchaseLineMatches(line, 'thinner'), false);
+  assert.equal(u.purchaseLineMatches(line, '  '), true);
+  const summary = u.candidateItemsSummary({ items: [
+    { nama: 'A', qty_po: '1.000', satuan: 'pcs' }, { nama: 'B', qty_po: '2.000', satuan: 'kg', matched: true },
+    { nama: 'C', qty_po: '3.000', satuan: '' }, { nama: 'D', qty_po: '4.000', satuan: 'pcs' },
+  ] });
+  assert.equal(summary, 'B (2 kg), A (1 pcs), C (3) +1 item lain');
+});
+
+test('kartu info PO: pembayaran, DPP/PPN, progres DO, jatuh tempo, nomor SPH dari catatan', async () => {
+  const u = await loadUtils();
+  const po = {
+    kdpo: '65042-2606022', kdfb: '261223SUP067600003', metode: 'kredit', top_type: 'CREDIT', ppn_rate: '11.00',
+    po_date: '2026-12-20', close_date: '2026-12-23', faktur_due_date: '2027-01-22',
+    faktur_grandtotal: '9869010.00', faktur_sisa: '4869010.00',
+    catatan: 'kebutuhan oli rimula TGL 23/12/2026 (02/102/SPH/CPA/XII/2026 )',
+    items: [
+      { jenis_item: 'BARANG', satuan: 'drum', qty_po: '2.000', qty_dispatched: '2.000', dpp_po: '8000000.00', ppn_po: '880000.00' },
+      { jenis_item: 'JASA', satuan: 'drum', qty_po: '1.000', qty_dispatched: '0.000', dpp_po: '891000.00', ppn_po: '98010.00' },
+    ],
+  };
+  const info = u.poInfoSummary(po, '2026-12-25');
+  assert.deepEqual(
+    [info.metode, info.isCash, info.total, info.paid, info.sisa, info.paidPct, info.dpp, info.ppn],
+    ['Kredit', false, 9869010, 5000000, 4869010, 51, 8891000, 978010]);
+  assert.deepEqual([info.itemCount, info.jasaCount, info.qtyLabel, info.doItems, info.doPct], [2, 1, '3 drum', 1, 67]);
+  assert.deepEqual([info.closeAfterDays, info.dueInDays, info.dueStatus], [3, 28, 'OK']);
+  assert.deepEqual(info.references, [{ ref: '02/102/SPH/CPA/XII/2026', label: 'SPH 02/102/SPH/CPA/XII/2026' }]);
+  assert.equal(u.poInfoSummary({ ...po, faktur_due_date: '2026-12-20' }, '2026-12-25').dueStatus, 'OVERDUE');
+  assert.equal(u.poInfoSummary({ ...po, top_type: 'CASH', metode: 'tunai' }, '2026-12-25').metode, 'Tunai');
+  assert.equal(u.poInfoSummary(null), null);
+});
+
+test('sel tabel: input angka format Indonesia dinormalisasi, tampilan id-ID', async () => {
+  const u = await loadUtils();
+  const cases = [['8.891.000', '8891000'], ['1.250,5', '1250.5'], ['1,5', '1.5'], ['2.5', '2.5'], ['1.500', '1500'], ['Rp 310.000', '310000'], [' 12 ', '12'], ['', ''], ['abc', 'abc'], ['310006.000', '310006']];
+  for (const [input, expected] of cases) assert.equal(u.normalizeNumberInput(input), expected, input);
+  assert.equal(u.formatNumberCell('8891000'), '8.891.000');
+  assert.equal(u.formatNumberCell('1.5'), '1,5');
+  assert.equal(u.formatNumberCell(''), '—');
+});
+
+test('lampiran: jenis file untuk thumbnail', async () => {
+  const u = await loadUtils();
+  assert.equal(u.attachmentFileType({ datatype: 'jpg', url: '/x/a.jpg' }), 'image');
+  assert.equal(u.attachmentFileType({ datatype: '', url: 'https://s3/x/faktur_pajak-1.PDF?sig=1' }), 'pdf');
+  assert.equal(u.attachmentFileType({ datatype: 'png' }), 'image');
+  assert.equal(u.attachmentFileType({ url: '/x/file.docx' }), 'other');
+});

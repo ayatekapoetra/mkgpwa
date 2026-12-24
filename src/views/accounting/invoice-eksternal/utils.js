@@ -48,23 +48,139 @@ export function purchaseLinesFromCandidate(candidate) {
     nama: item.nama || "",
     kode_barang: item.kode_barang || "",
     satuan: item.satuan || "",
+    jenis_item: item.jenis_item || "BARANG",
+    keterangan: item.keterangan || "",
+    num_part: item.num_part || "",
+    kategori: item.kategori || "",
+    unit: item.unit || "",
     qty_po: item.qty_po,
+    qty_dispatched: item.qty_dispatched,
+    qty_invoiced: item.qty_invoiced,
     qty_invoiceable: item.qty_invoiceable,
     harga_po: item.harga_po,
+    matched: Boolean(item.matched),
   }));
 }
 
+/**
+ * Angka yang diketik user di sel tabel → string angka polos (titik desimal). Format Indonesia didukung:
+ * "8.891.000" → "8891000", "1.250,5" → "1250.5", "1,5" → "1.5". Teks bukan angka dikembalikan apa adanya (divalidasi server).
+ */
+export function normalizeNumberInput(text) {
+  const raw = String(text ?? "").replace(/\s|Rp/gi, "");
+  if (!raw) return "";
+  let clean = raw;
+  if (raw.includes(",")) clean = raw.replace(/\./g, "").replace(",", ".");
+  else if ((raw.match(/\./g) || []).length > 1 || /^\d{1,3}(\.\d{3})+$/.test(raw)) clean = raw.replace(/\./g, "");
+  return /^-?\d+(\.\d+)?$/.test(clean) ? String(Number(clean)) : raw;
+}
+
+/** Tampilan sel angka (format id-ID); kosong → "—". */
+export function formatNumberCell(value, decimals = 3) {
+  if (value === "" || value === null || value === undefined) return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? new Intl.NumberFormat("id-ID", { maximumFractionDigits: decimals }).format(n) : String(value);
+}
+
+/** Teks cari item di tabel baris PO (nama, kode, part number, keterangan, unit). */
+export function purchaseLineMatches(line, text) {
+  const needle = String(text || "").trim().toLowerCase();
+  if (!needle) return true;
+  return [line.nama, line.kode_barang, line.num_part, line.keterangan, line.unit, line.kategori]
+    .some((value) => value && String(value).toLowerCase().includes(needle));
+}
+
+/** Ringkas daftar barang/jasa PO untuk opsi pencarian: item yang cocok dengan pencarian didahulukan. */
+export function candidateItemsSummary(candidate, max = 3) {
+  const items = [...(candidate?.items || [])].sort((a, b) => Number(Boolean(b.matched)) - Number(Boolean(a.matched)));
+  const shown = items.slice(0, max).map((item) => `${item.nama || item.kode_barang || "—"} (${Number(item.qty_po)} ${item.satuan || ""})`.replace(" )", ")"));
+  return items.length > max ? `${shown.join(", ")} +${items.length - max} item lain` : shown.join(", ");
+}
+
+const TOP_LABELS = { CASH: "Tunai", CREDIT: "Kredit", INSTALLMENT: "Cicilan" };
+const dayDiff = (from, to) => {
+  const a = moment(from, "YYYY-MM-DD", true);
+  const b = moment(to, "YYYY-MM-DD", true);
+  return a.isValid() && b.isValid() ? b.diff(a, "days") : null;
+};
+const toCents = (v) => Math.round((Number(v) || 0) * 100);
+
+/** Nomor referensi di catatan PO (mis. "02/102/SPH/CPA/XII/2026"): token ≥ 3 segmen dipisah "/". */
+export function noteReferences(text) {
+  const found = String(text || "").match(/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9.-]+){2,}/g) || [];
+  const isDate = (ref) => /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(ref);
+  return [...new Set(found)].filter((ref) => !isDate(ref)).map((ref) => ({ ref, label: /\/SPH\//i.test(ref) ? `SPH ${ref}` : ref }));
+}
+
+/**
+ * Ringkasan kartu info PO terpilih: pembayaran faktur, komposisi DPP/PPN, progres DO per item,
+ * jarak tanggal PO → close, dan jatuh tempo faktur relatif terhadap `todayYmd`.
+ */
+export function poInfoSummary(candidate, todayYmd = today()) {
+  if (!candidate) return null;
+  const items = candidate.items || [];
+  const total = toCents(candidate.faktur_grandtotal);
+  const sisa = Math.min(Math.max(toCents(candidate.faktur_sisa ?? candidate.faktur_grandtotal), 0), total);
+  const paid = total - sisa;
+  const dpp = items.reduce((sum, i) => sum + toCents(i.dpp_po), 0);
+  const ppn = items.reduce((sum, i) => sum + toCents(i.ppn_po), 0);
+  const qtyPo = items.reduce((sum, i) => sum + (Number(i.qty_po) || 0), 0);
+  const qtyDo = items.reduce((sum, i) => sum + Math.min(Number(i.qty_dispatched) || 0, Number(i.qty_po) || 0), 0);
+  const units = [...new Set(items.map((i) => i.satuan).filter(Boolean))];
+  const dueIn = dayDiff(todayYmd, candidate.faktur_due_date);
+  const topType = String(candidate.top_type || "").toUpperCase();
+  return {
+    metode: TOP_LABELS[topType] || (candidate.metode ? candidate.metode.charAt(0).toUpperCase() + candidate.metode.slice(1) : "—"),
+    isCash: topType === "CASH" || String(candidate.metode || "").toLowerCase() === "tunai",
+    total: total / 100,
+    paid: paid / 100,
+    sisa: sisa / 100,
+    paidPct: total > 0 ? Math.round((paid * 100) / total) : 0,
+    dpp: dpp / 100,
+    ppn: ppn / 100,
+    itemCount: items.length,
+    jasaCount: items.filter((i) => i.jenis_item === "JASA").length,
+    qtyLabel: units.length === 1 ? `${money(qtyPo)} ${units[0]}` : `${items.length} jenis satuan`,
+    doItems: items.filter((i) => (Number(i.qty_dispatched) || 0) >= (Number(i.qty_po) || 0) && Number(i.qty_po) > 0).length,
+    doPct: qtyPo > 0 ? Math.round((qtyDo * 100) / qtyPo) : 0,
+    closeAfterDays: dayDiff(candidate.po_date, candidate.close_date),
+    dueInDays: dueIn,
+    dueStatus: dueIn == null ? null : dueIn < 0 ? "OVERDUE" : dueIn <= 7 ? "SOON" : "OK",
+    references: noteReferences(candidate.catatan),
+  };
+}
+
+const isCashCandidate = (c) => Boolean(c) && (String(c.top_type || "").toUpperCase() === "CASH" || String(c.metode || "").toLowerCase() === "tunai");
+
 /** Header form saat PO dipilih. */
 export function purchaseHeaderFromCandidate(prev, candidate) {
+  const pemasok = candidate?.pemasok;
+  const pemasokChanged = pemasok && String(pemasok.id) !== String(prev.pemasok_id || "");
   return {
     ...prev,
+    // Memilih PO sekaligus menentukan PT, cabang, dan pemasok; TOP default pemasok dipakai bila pemasok berganti.
+    bisnis_id: candidate?.bisnis?.id ? String(candidate.bisnis.id) : prev.bisnis_id,
+    cabang_id: candidate ? (candidate.cabang?.id ? String(candidate.cabang.id) : "") : prev.cabang_id,
+    division_code: candidate ? "" : prev.division_code,
+    pemasok_id: pemasok ? String(pemasok.id) : prev.pemasok_id,
+    // Faktur tunai: TOP dibiarkan kosong (server memakai 0); kredit/cicilan: TOP default pemasok.
+    top_hari: isCashCandidate(candidate) ? "" : pemasokChanged && pemasok.top_hari != null ? String(pemasok.top_hari) : prev.top_hari,
     po_id: candidate ? String(candidate.po_id) : "",
     faktur_id: candidate ? String(candidate.faktur_id) : "",
     is_ppn: candidate && Number(candidate.ppn_rate) > 0 ? "Y" : "N",
     ppn_rate: candidate && Number(candidate.ppn_rate) > 0 ? candidate.ppn_rate : prev.ppn_rate,
     uraian: candidate ? `Invoice PO ${candidate.kdpo}` : prev.uraian,
+    po_label: candidate ? `${candidate.kdpo} · faktur ${candidate.kdfb || "-"}` : "",
     purchase_lines: purchaseLinesFromCandidate(candidate),
   };
+}
+
+/** Jenis file lampiran untuk thumbnail/pratinjau: "image" | "pdf" | "other" (dari datatype atau ekstensi URL). */
+export function attachmentFileType(file) {
+  const ext = String(file?.datatype || String(file?.url || "").split("?")[0].split(".").pop() || "").toLowerCase();
+  if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) return "image";
+  if (ext === "pdf") return "pdf";
+  return "other";
 }
 
 export const ATTACHMENT_LABELS = {
@@ -94,6 +210,10 @@ export function formFromInvoice(inv) {
     po_id: inv.po?.id ? String(inv.po.id) : "",
     faktur_id: inv.faktur?.id ? String(inv.faktur.id) : "",
     po_label: inv.po ? `${inv.po.kdpo} · faktur ${inv.faktur?.kdfb || "-"}` : "",
+    // Label ringkasan saat mengubah draf PEMBELIAN_PO (tidak dikirim ke server).
+    bisnis_label: inv.bisnis ? `${inv.bisnis.kode || ""} — ${inv.bisnis.nama || ""}` : "",
+    cabang_label: inv.cabang?.nama || "",
+    pemasok_label: inv.pemasok ? `${inv.pemasok.kode || ""} ${inv.pemasok.nama || ""}`.trim() : "",
     variance_reason: inv.variance_reason || "",
     purchase_lines: purchase
       ? (inv.lines || []).map((l) => ({
@@ -154,7 +274,8 @@ export function payloadFromForm(v) {
     return {
       jenis: v.jenis,
       bisnis_id: n(v.bisnis_id),
-      division_code: n(v.division_code),
+      // Invoice PO tidak membuat jurnal: divisi tidak diminta (dikirim hanya bila ada nilai lama).
+      ...(v.division_code ? { division_code: v.division_code } : {}),
       cabang_id: n(v.cabang_id),
       pemasok_id: n(v.pemasok_id),
       po_id: n(v.po_id),
@@ -178,7 +299,7 @@ export function payloadFromForm(v) {
       lines: (v.purchase_lines || []).filter((l) => l.selected).map((l) => ({ poitem_id: n(l.poitem_id), qty: n(l.qty), harga: n(l.harga) })),
     };
   }
-  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, ...rest } = v; // eslint-disable-line no-unused-vars
+  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, bisnis_label, cabang_label, pemasok_label, ...rest } = v; // eslint-disable-line no-unused-vars
   return {
     ...rest,
     bisnis_id: n(v.bisnis_id),

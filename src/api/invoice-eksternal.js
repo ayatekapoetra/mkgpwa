@@ -40,7 +40,7 @@ function buildQuery(params = {}) {
 }
 
 /** Error API → Error dengan `.code` dan `.errors` (daftar pelanggaran validasi dari server). */
-export function invoiceEksternalError(error, fallback = 'Gagal memproses invoice eksternal') {
+export function invoiceEksternalError(error, fallback = 'Gagal memproses Invoice Masukan') {
   const body = error?.response?.data || error;
   const diagnostic = body?.diagnostic;
   const result = new Error((typeof diagnostic?.error === 'string' && diagnostic.error) || error?.message || fallback);
@@ -86,12 +86,6 @@ export function useInvoiceEksternalOptions(bisnisId, enabled = true) {
 }
 
 /** Kandidat PO untuk Invoice Masukan (jenis PEMBELIAN_PO). params: { bisnis_id, pemasok_id, search, po_id } */
-export function useInvoiceMasukanPoCandidates(params = {}, enabled = true) {
-  const ready = enabled && params.bisnis_id && params.pemasok_id;
-  const { data, error, isLoading, mutate } = useSWR(ready ? endpoints.poCandidates + buildQuery(params) : null, fetcher, swrOptions);
-  return useMemo(() => ({ rows: data?.rows || [], loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
-}
-
 export function useInvoiceEksternalList(params = {}, enabled = true) {
   const { data, error, isLoading, mutate } = useSWR(enabled ? endpoints.key + buildQuery(params) : null, fetcher, swrOptions);
   return useMemo(
@@ -122,6 +116,20 @@ export function useInvoiceEksternalHistories(id) {
 }
 
 // --- Aksi ------------------------------------------------------------------
+
+/**
+ * PRD-P2PAP-001 Tahap 1 — cari PO untuk Invoice Masukan PEMBELIAN_PO (tombol Cari / Enter).
+ * `search` = no PO (juga no faktur, pemasok, nama/kode/part number barang); PT & pemasok opsional.
+ */
+export async function searchInvoiceMasukanPo(params = {}) {
+  try {
+    const response = await axiosServices.get(endpoints.poCandidates + buildQuery(params), { skipOfflineQueue: true, skipRetry: true, timeout: 60000 });
+    if (response?.data?.diagnostic?.error) throw response.data;
+    return response?.data?.rows || [];
+  } catch (error) {
+    throw invoiceEksternalError(error);
+  }
+}
 
 export const previewInvoiceEksternal = (values) => request('post', endpoints.preview, values);
 export const saveInvoiceEksternal = (id, values) => (id ? request('put', endpoints.detail(id), values) : request('post', endpoints.key, values));

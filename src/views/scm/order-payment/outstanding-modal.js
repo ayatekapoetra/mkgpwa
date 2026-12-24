@@ -246,7 +246,7 @@ export default function OutstandingModal({
         Pilih faktur outstanding
         <Typography variant="caption" color="text.secondary" display="block">
           {isMitra
-            ? "Faktur invoice eksternal milik mitra terpilih (nilai = netto setelah PPh)"
+            ? "Faktur Invoice Masukan milik mitra terpilih (nilai = netto setelah PPh)"
             : "Centang faktur (boleh beda pemasok, bisnis sama) lalu tambah ke alokasi"}
         </Typography>
         <Typography variant="body2" color="text.secondary" mt={0.5}>
@@ -514,7 +514,7 @@ export default function OutstandingModal({
                           </Typography>
                           {row.source_type === "MANUAL_EXT" ? (
                             <Typography variant="caption" color="primary" noWrap display="block">
-                              Invoice eksternal · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
+                              Invoice Masukan · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
                             </Typography>
                           ) : null}
                           <Typography

@@ -16,6 +16,7 @@ import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import InputForm from "components/InputForm";
 import RekeningFields from "./rekening-fields";
+import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI } from "./kategori";
 import axiosServices from "utils/axios";
 
 import { openNotification } from "api/notification";
@@ -56,6 +57,7 @@ export default function ShowPemasokScreen() {
     namacp: Yup.string().nullable(),
     phonecp: Yup.string().matches(/^\d*$/, "No HP CP hanya angka").nullable(),
     aktif: Yup.string().oneOf(["Y", "N"]).required("Status wajib diisi"),
+    kategori: Yup.string().oneOf(PEMASOK_KATEGORI.map((k) => k.key), "Kategori tidak valid").required("Kategori wajib dipilih"),
     rekening: Yup.array().of(
       Yup.object().shape({
         nm_bank: Yup.string().required("Nama bank wajib"),
@@ -142,6 +144,7 @@ export default function ShowPemasokScreen() {
             namacp: initialValues?.namacp || "",
             phonecp: initialValues?.phonecp || "",
             aktif: initialValues?.aktif || "Y",
+            kategori: initialValues?.kategori || DEFAULT_KATEGORI,
             rekening: initialValues?.rekening || [],
           }}
           enableReinitialize={true}
@@ -238,6 +241,10 @@ export default function ShowPemasokScreen() {
                       {errors.alamat}
                     </Typography>
                   )}
+                </Grid>
+
+                <Grid item xs={12} sm={6} sx={{ mb: 4 }}>
+                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} />
                 </Grid>
 
                 <Grid item xs={12} sm={6} sx={{ mb: 4 }}>

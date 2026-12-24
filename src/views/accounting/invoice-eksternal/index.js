@@ -39,7 +39,7 @@ export default function InvoiceEksternalScreen() {
 
   return (
     <>
-      <Breadcrumbs custom heading="Invoice Eksternal" links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Chasier" }, { title: "Invoice Eksternal" }]} />
+      <Breadcrumbs custom heading="Invoice Masukan" links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Chasier" }, { title: "Invoice Masukan" }]} />
 
       {canRead ? (
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} mb={2}>
@@ -57,7 +57,7 @@ export default function InvoiceEksternalScreen() {
         {accessLoading ? (
           <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>
         ) : !canRead ? (
-          <Alert severity="warning">Anda tidak memiliki akses Invoice Eksternal.{usertype ? ` (usertype: ${usertype}, source: ${source || "—"})` : ""}</Alert>
+          <Alert severity="warning">Anda tidak memiliki akses Invoice Masukan.{usertype ? ` (usertype: ${usertype}, source: ${source || "—"})` : ""}</Alert>
         ) : (
           <Stack spacing={2}>
             <Tabs value={params.status} onChange={(_, v) => set({ status: v })} variant="scrollable">

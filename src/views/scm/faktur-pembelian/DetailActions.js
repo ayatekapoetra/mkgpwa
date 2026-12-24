@@ -124,7 +124,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
       <Box sx={{ position: "sticky", bottom: 0, zIndex: 10, bgcolor: "background.paper", p: 2 }}>
         <Stack spacing={1.5}>
           {message && <Alert severity={message.severity}>{message.text}</Alert>}
-          {isExternal && <Alert severity="info">Faktur ini berasal dari Invoice Eksternal. Rollback, void, dan koreksi tidak tersedia — batalkan lewat <a href={`/invoice-eksternal/${header.ap_ext_invoice_id}`}>Invoice Eksternal</a> lalu buat invoice baru.</Alert>}
+          {isExternal && <Alert severity="info">Faktur ini berasal dari Invoice Masukan. Rollback, void, dan koreksi tidak tersedia — batalkan lewat <a href={`/invoice-eksternal/${header.ap_ext_invoice_id}`}>Invoice Masukan</a> lalu buat invoice baru.</Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} flexWrap="wrap">
             <Button variant="contained" disabled={disabled || !canSend} onClick={() => submit("payment")}>Kirim Ke Pembayaran</Button>
             {canEditNote && <Button variant="outlined" disabled={disabled} onClick={() => openDialog("edit")}>{canEditDueDate ? "Edit Jatuh Tempo / Catatan" : "Edit Catatan"}</Button>}
