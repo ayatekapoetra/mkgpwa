@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   IconButton,
   CircularProgress,
   Badge,
@@ -46,6 +47,7 @@ const buildDefaultFilters = () => ({
   limit: 25,
   status: "pending",
   q: "",
+  narasi: "",
   bisnis_id: "",
   cabang_id: "",
   pemasok_id: "",
@@ -78,6 +80,7 @@ export default function OrderPaymentPage() {
       limit: params.limit,
       status: params.status,
       q: params.q,
+      narasi: params.narasi,
       bisnis_id: params.bisnis_id,
       cabang_id: params.cabang_id,
       pemasok_id: params.pemasok_id,
@@ -90,6 +93,7 @@ export default function OrderPaymentPage() {
   const summaryParams = useMemo(
     () => ({
       q: params.q,
+      narasi: params.narasi,
       bisnis_id: params.bisnis_id,
       cabang_id: params.cabang_id,
       pemasok_id: params.pemasok_id,
@@ -286,6 +290,20 @@ export default function OrderPaymentPage() {
           </Alert>
         ) : (
           <>
+            {params.narasi ? (
+              <Stack direction="row" spacing={1} alignItems="center" mb={1.5}>
+                <Chip
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  label={`Narasi: ${params.narasi}`}
+                  onDelete={() => setParams((p) => ({ ...p, narasi: "", page: 1 }))}
+                />
+                <Typography variant="caption" color="text.secondary">
+                  {total} data cocok
+                </Typography>
+              </Stack>
+            ) : null}
             <OrderPaymentList rows={rows} />
             <Box mt={2}>
               <Paginate

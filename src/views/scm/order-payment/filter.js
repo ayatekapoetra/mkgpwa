@@ -30,6 +30,7 @@ export const EMPTY_FILTERS = {
   pemasok_id: "",
   status: "pending",
   q: "",
+  narasi: "",
   date_start: defaultDateStart(),
   date_end: defaultDateEnd(),
   limit: 25,
@@ -95,6 +96,16 @@ export default function OrderPaymentFilter({
             placeholder="No bayar / PO / PD / pemasok"
             value={draft.q || ""}
             onChange={handleChange("q")}
+          />
+          <TextField
+            label="Narasi / Deskripsi"
+            placeholder="mis. oli mesin"
+            helperText="Cari di narasi pembayaran, PO, dan item. Beberapa kata: semua harus ada."
+            value={draft.narasi || ""}
+            onChange={handleChange("narasi")}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onApply(draft);
+            }}
           />
           <TextField
             select

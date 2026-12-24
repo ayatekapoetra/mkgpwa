@@ -27,6 +27,27 @@ export function pdDivisionLabel(code) {
   return code ? PD_DIVISION_LABELS[code] || code : '-';
 }
 
+/** Nilai filter daftar untuk PD MTK yang divisinya belum dipilih (server: division_code=NONE). */
+export const PD_DIVISION_FILTER_NONE = 'NONE';
+
+const PD_DIVISION_FILTER_NONE_LABEL = 'Belum dipilih (MTK)';
+
+/**
+ * Pilihan filter Divisi di daftar PD: [{ value, label }].
+ * `state` = aturan divisi bisnis terpilih (pdDivisionStateFor); null = semua bisnis → semua divisi + "Belum dipilih".
+ */
+export function pdDivisionFilterOptions(state) {
+  const toOption = (code) => ({ value: code, label: PD_DIVISION_LABELS[code] || code });
+  if (!state) return [...Object.keys(PD_DIVISION_LABELS).map(toOption), { value: PD_DIVISION_FILTER_NONE, label: PD_DIVISION_FILTER_NONE_LABEL }];
+  if (state.fixed) return [toOption(state.fixed)];
+  if (!state.options.length) return [];
+  return [...state.options.map(toOption), { value: PD_DIVISION_FILTER_NONE, label: PD_DIVISION_FILTER_NONE_LABEL }];
+}
+
+export function pdDivisionFilterLabel(code) {
+  return code === PD_DIVISION_FILTER_NONE ? PD_DIVISION_FILTER_NONE_LABEL : pdDivisionLabel(code);
+}
+
 export function usePdDivisionState(bisnisId) {
   const { bisnisUnit } = usePublicBisnis();
   const rows = Array.isArray(bisnisUnit) ? bisnisUnit : bisnisUnit?.rows || bisnisUnit?.data || [];
