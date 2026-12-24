@@ -200,6 +200,40 @@ const MOBILE_HEADER_COST = {
 // lama, TIDAK disentuh.
 const MOBILE_TITLE_FONT_PX = 14;
 
+// SITEMON-001 FIX R45 (owner, 24 Des 2026): "box ID unit terpotong di Fleet Status Board mode
+// Desktop" (baris lokasi "[Laroenai] Workshop" -> box "DT 8112" terpotong di batas bawah kartu,
+// getBoundingClientRect().bottom=975.77px @1920x1080). Root cause PASTI (diverifikasi via DOM
+// measurement getComputedStyle di browser staging, viewMode desktop, BUKAN dugaan): TV & Desktop
+// berdua mengirim `effectiveHeaderCost = null` -> paginatePit() (slides.js) jatuh ke HEADER_COST
+// default module (category:0.5, status:0.38, kind:0.38, TANPA `additive`/`section`) yang memakai
+// formula XOR lama -> PERSIS bug yang sama dengan root cause R39 (Bagian 1) yang SUDAH diperbaiki
+// utk Mobile: Site Monitoring (groupFleetBoardByCategory.js) `kind` SELALU ada (bukan opsional
+// seperti kontrak lama fleet-monitoring/SlideBoard.js), jadi showKind SELALU true tiap kali
+// showStatus true -> XOR HANYA charge biaya "kind", baris LABEL STATUS (nama lokasi, mis.
+// "[Laroenai] Workshop") yang SAMA-SAMA dirender TIDAK PERNAH dibudget -> undercount -> baris unit
+// terakhir overflow & terpotong oleh `overflow:hidden` (bodyRef). Ditambah margin trailing section
+// (mb: sizing.rowGap di SlideSection grid) yang juga tidak pernah dihitung (`headerCost.section`).
+// TV TIDAK pernah menampakkan gejala ini secara visible (owner konfirmasi TV aman) karena capacity
+// vertikalnya (clientHeight panel TV lebih longgar relatif terhadap rowPx) kebetulan masih
+// menyisakan slack yang cukup menyerap undercount ini -- TAPI secara FORMULA bug yang sama
+// sebenarnya ada juga di TV. Sesuai instruksi owner (HANYA perbaiki Desktop, TV & Mobile JANGAN
+// disentuh), fix DIBATASI KETAT ke viewMode 'desktop' SAJA via objek `DESKTOP_HEADER_COST` baru
+// (TV tetap mengirim `null` -> HEADER_COST default slides.js, NOL perubahan).
+// Nilai di bawah memakai formula identik dgn label grouping (TV/Desktop, literal vw, TIDAK
+// disentuh) di SlideSection: category fontSize 0.85vw/mb 0.2vw, status 0.7vw/mb 0.15vw,
+// kind 0.62vw/mb 0.15vw. Rasio lineHeight/fontSize (1.57) diverifikasi via getComputedStyle pada
+// header category & status ASLI yang dirender live di staging (viewMode desktop, 1920x1080):
+// category fontSize 16.32px -> lineHeight terukur 25.6224px (16.32*1.57=25.6224, match persis);
+// status fontSize 13.44px -> lineHeight 21.1008px (13.44*1.57=21.1008, match persis) — rasio SAMA
+// dgn yang dipakai komentar R38 utk mobile (font-weight tidak mempengaruhi line-height tema ini).
+// Karena SEMUA nilai dalam satuan vw (fontSize, margin, ROW_VW pembagi), rasio biaya-per-baris
+// yang dihasilkan TIDAK bergantung window.innerWidth sama sekali (konstanta murni), jadi aman
+// dihardcode compile-time (gaya sama dgn MOBILE_HEADER_COST R38, tidak perlu measurement DOM
+// runtime/race condition). +DESKTOP_HEADER_SAFETY_VW kecil ditambahkan ke tiap komponen sbg
+// margin aman lintas device/font-rendering (SELALU overestimate, tidak pernah underestimate).
+const DESKTOP_HEADER_LINE_HEIGHT_RATIO = 1.57; // diukur: getComputedStyle(header desktop asli).lineHeight / fontSize.
+const DESKTOP_HEADER_SAFETY_VW = 0.05; // margin aman tambahan per komponen header (vw), cegah underestimate lintas device.
+
 // Kumpulkan SEMUA label ID unit yang benar2 dirender hari ini (lintas kategori/penyewa/lokasi/HE-DT)
 // — dipakai HANYA di mode mobile untuk menghitung lebar box dari ID TERPANJANG di data real (owner:
 // "ukuran lebar ambil dari tulisan ID unit terpanjang"), bukan hardcode.
@@ -287,6 +321,19 @@ const ROW_VW = BOX_H_VW + GAP_VW;
 // Typography noWrap akan ellipsis sebagian huruf). Diturunkan lagi ke 0.8vw (measured fit, tidak overflow
 // lagi utk SEMUA kode terpanjang real yang ditemukan: "MY TF 85 17/03", "TR-42 Hino", "WS Pattene").
 const CODE_FONT_VW = 0.8; // FIX R29: 1.08->0.8, diuji pas di box 100px dgn kode unit terpanjang real (tanpa overflow).
+
+// SITEMON-001 FIX R45: `DESKTOP_HEADER_COST` — lihat komentar root cause lengkap dekat
+// DESKTOP_HEADER_LINE_HEIGHT_RATIO/DESKTOP_HEADER_SAFETY_VW di atas. Formula label grouping
+// Desktop (fontSize/mb literal vw) SAMA PERSIS dgn yang dipakai SlideSection (TIDAK diubah) —
+// konstanta font/mb di bawah HANYA REPLIKASI nilai tsb (0.85/0.2, 0.7/0.15, 0.62/0.15) supaya
+// biaya header dihitung dari angka yang sama persis dengan yang benar2 dirender.
+const DESKTOP_HEADER_COST = {
+  category: (0.85 * DESKTOP_HEADER_LINE_HEIGHT_RATIO + 0.2 + DESKTOP_HEADER_SAFETY_VW) / ROW_VW,
+  status: (0.7 * DESKTOP_HEADER_LINE_HEIGHT_RATIO + 0.15 + DESKTOP_HEADER_SAFETY_VW) / ROW_VW,
+  kind: (0.62 * DESKTOP_HEADER_LINE_HEIGHT_RATIO + 0.15 + DESKTOP_HEADER_SAFETY_VW) / ROW_VW,
+  section: (GAP_VW + DESKTOP_HEADER_SAFETY_VW) / ROW_VW, // margin trailing section (mb: sizing.rowGap di SlideSection), sebelumnya 0 (tidak dibudget).
+  additive: true // status DAN kind dibayar independen (bukan XOR) — kind SELALU ada di Site Monitoring.
+};
 
 // SITEMON-001 FIX R34: `sizing` dilewatkan dari FleetStatusBoardCard (berbeda per viewMode) supaya
 // SiteUnitBox tidak lagi langsung memakai konstanta module-level BOX_W_PX/BOX_H_VW/CODE_FONT_VW/px
@@ -478,10 +525,11 @@ export default function FleetStatusBoardCard({ rows, ui }) {
   }, [isMobile]);
 
   // SITEMON-001 FIX R38: `effectiveHeaderCost` kini KONSTANTA (MOBILE_HEADER_COST, lihat root cause
-  // di atas) — tidak ada lagi measurement/state runtime sama sekali utk mode mobile. TV/Desktop
-  // TIDAK mengirim opsi ini sama sekali sehingga paginatePit() tetap memakai HEADER_COST module
-  // default di slides.js, PERSIS seperti sebelum R36/R38 (tidak tersentuh).
-  const effectiveHeaderCost = isMobile ? MOBILE_HEADER_COST : null;
+  // di atas) — tidak ada lagi measurement/state runtime sama sekali utk mode mobile.
+  // SITEMON-001 FIX R45: viewMode 'desktop' kini mengirim `DESKTOP_HEADER_COST` (lihat root cause
+  // lengkap dekat deklarasinya) — TV TETAP mengirim `null` sehingga paginatePit() tetap memakai
+  // HEADER_COST module default di slides.js, PERSIS seperti sebelum R36/R38/R45 (TV NOL perubahan).
+  const effectiveHeaderCost = isMobile ? MOBILE_HEADER_COST : viewMode === 'desktop' ? DESKTOP_HEADER_COST : null;
   const slides = useMemo(() => {
     const opts = { cols: SITE_SLIDE_COLUMNS, capacityRows };
     if (effectiveHeaderCost) opts.headerCost = effectiveHeaderCost;
