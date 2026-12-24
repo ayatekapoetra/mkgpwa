@@ -154,10 +154,39 @@ const MOBILE_HEADER_ROW_PX = MOBILE_BOX_HEIGHT_PX + MOBILE_ROW_GAP_PX; // 46 —
 // paginatePit() menghasilkan slide yang IDENTIK sejak render pertama, tidak ada lagi versi "sebelum"
 // vs "sesudah" measurement. TV/Desktop TIDAK memakai konstanta ini sama sekali (tetap HEADER_COST
 // default slides.js, lihat effectiveHeaderCost di bawah — TIDAK DIUBAH).
+// SITEMON-001 FIX R39 (owner, 24 Des 2026): "masih terpotong bagian bawahnya 1 baris" — screenshot
+// owner (DIAMBIL SETELAH R38 live) menunjukkan section "PIT E ITAMATRA -> DT (27)" baris terakhir
+// (DT 869/871/872) MASIH terpotong walau R38 sudah pakai konstanta compile-time utk category/status/
+// kind. Root cause PASTI, dibuktikan via trace numerik `paginatePit()` (node, replikasi skenario
+// owner PERSIS: PIT 2C1 HE(7) -> PIT C1 ITAMATRA HE(5) -> PIT E ITAMATRA HE(7)+DT(27) dalam 1 pit,
+// lihat laporan task) — DUA kontributor, keduanya nyata & akumulatif:
+//  1) UTAMA (±25px/section, ~0.54 baris): formula `hc` di slides.js (paginatePit) memakai XOR —
+//     "kalau `g.kind` ada, SELALU bayar kind, TIDAK PERNAH bayar status" (valid utk kontrak lama
+//     fleet-monitoring/SlideBoard.js, `kind` di sana OPSIONAL). Site Monitoring (groupFleetBoardByCategory.js
+//     R28) `kind` SELALU ada ("kind=HE/DT, tidak lagi opsional") -> showKind SELALU true tiap kali
+//     showStatus true (OR) -> baris LABEL STATUS *dan* LABEL KIND SAMA-SAMA dirender di SlideSection
+//     TAPI XOR lama HANYA charge `kind`, baris `status` TIDAK PERNAH dibudget.
+//  2) TAMBAHAN (±10px/section, ~0.22 baris): tiap SlideSection merender grid unit dengan
+//     `mb: sizing.rowGap` (margin-bottom TRAILING, = MOBILE_ROW_GAP_PX) yang juga tidak pernah
+//     dihitung sebagai biaya.
+// Skenario nyata owner (4 section dalam 1 slide) -> total unaccounted lama = 4*(25+10)px = 140px,
+// > 3 baris penuh (rowPx 46px) — jauh cukup utk membuat baris terakhir DT(27) overflow. Skenario
+// test R38 sebelumnya (diduga 1-2 section sederhana) errornya jauh lebih kecil, makanya LOLOS 8x
+// reload test R38 tapi GAGAL di skenario nyata owner.
+// FIX: (a) `headerCost.additive=true` (baru, opsional) -> paginatePit() charge status DAN kind
+// INDEPENDEN (bukan XOR) saat `additive` true; HEADER_COST default slides.js (TV/Desktop) TIDAK
+// punya field ini -> `headerCost.additive` falsy -> cabang XOR lama TETAP dipakai apa adanya, NOL
+// perubahan TV/Desktop. (b) `headerCost.section` (baru, opsional) -> SELALU ditambahkan ke `hc`
+// tiap section (margin trailing) -> default HEADER_COST tidak punya field ini juga (`|| 0`), NOL
+// perubahan TV/Desktop. Diverifikasi via trace: capacityRows & skenario yang SEBELUMNYA (headerCost
+// lama) salah menyimpulkan "muat 1 halaman" (undercount) kini BENAR memindahkan sisa unit DT ke
+// halaman berikutnya (lihat laporan task bagian verifikasi).
 const MOBILE_HEADER_COST = {
   category: MOBILE_HEADER_LABEL_HEIGHT_PX / MOBILE_HEADER_ROW_PX,
   status: MOBILE_HEADER_LABEL_HEIGHT_PX / MOBILE_HEADER_ROW_PX,
-  kind: MOBILE_HEADER_LABEL_HEIGHT_PX / MOBILE_HEADER_ROW_PX
+  kind: MOBILE_HEADER_LABEL_HEIGHT_PX / MOBILE_HEADER_ROW_PX,
+  section: MOBILE_ROW_GAP_PX / MOBILE_HEADER_ROW_PX,
+  additive: true
 };
 // SITEMON-001 FIX R37 (owner, 24 Des 2026): "Tulisan kategori pekerjaan juga harus dibesarkan" —
 // judul kategori pekerjaan PALING ATAS slide (mis. "MINING (2/3)", "RENTAL", "Tanpa Kategori (2/4)",
@@ -217,15 +246,29 @@ function computeMobileFsbSizing(groups, gridWidthPx) {
   const labels = collectUnitLabels(groups);
   const maxTextWidthPx = labels.reduce((max, label) => Math.max(max, measureLabelWidthPx(label, MOBILE_FONT_PX)), 0);
   const naturalWidthPx = Math.max(MOBILE_BOX_MIN_WIDTH_PX, Math.ceil(maxTextWidthPx) + MOBILE_PADDING_X_PX * 2);
-  // FIX R35: lebar box dibatasi `maxWidthForColumnsPx` — nilai maksimum yang MASIH menghasilkan
-  // (setidaknya) 3 kolom di gridWidthPx (340px, TIDAK diubah) via formula `columns` di bawah (bukan
-  // hardcode angka 3 ke `columns` — `columns` tetap hasil pembagian, hanya input `boxWidthPx`-nya
-  // yang dibatasi). Data real hari ini: SEMUA ID unit muat utuh pada lebar ini KECUALI satu outlier
-  // ("Engine FN 62 Routable", unit DT breakdown, 21 karakter, ~131px @ font ini) yang SUDAH di-ellipsis
-  // via Typography noWrap di SiteUnitBox sejak R14 — persis kebijakan yang sama dipakai TV/Desktop
-  // untuk unit yang sama (BOX_W_PX 100px di sana juga tidak cukup utk outlier ini, lihat komentar
-  // CODE_FONT_VW di atas), jadi BUKAN regresi baru, hanya menyamakan perlakuan.
-  const maxWidthForColumnsPx = Math.floor((gridWidthPx - MOBILE_COLUMN_GAP_PX * 2) / 3);
+  // FIX R35 (3 kolom, DIGANTI R39): lebar box dibatasi `maxWidthForColumnsPx` — nilai maksimum yang
+  // MASIH menghasilkan (setidaknya) 3 kolom di gridWidthPx (340px, TIDAK diubah) via formula
+  // `columns` di bawah (bukan hardcode angka 3 ke `columns` — `columns` tetap hasil pembagian,
+  // hanya input `boxWidthPx`-nya yang dibatasi). Data real hari ini: SEMUA ID unit muat utuh pada
+  // lebar ini KECUALI satu outlier ("Engine FN 62 Routable", unit DT breakdown, 21 karakter, ~131px
+  // @ font ini) yang SUDAH di-ellipsis via Typography noWrap di SiteUnitBox sejak R14 — persis
+  // kebijakan yang sama dipakai TV/Desktop untuk unit yang sama (BOX_W_PX 100px di sana juga tidak
+  // cukup utk outlier ini, lihat komentar CODE_FONT_VW di atas), jadi BUKAN regresi baru, hanya
+  // menyamakan perlakuan.
+  // SITEMON-001 FIX R39 (Bagian 2, owner 24 Des 2026): "buat 4 box ID unit 1 baris karena terlihat
+  // masih lowong sisi kanan" — target kolom NAIK dari 3 ke 4: formula sama persis (cap lebar box =
+  // nilai maksimum yang MASIH menghasilkan n kolom di gridWidthPx 340px TETAP TIDAK diubah), HANYA
+  // n (jumlah gap yang dikurangi & pembagi) naik dari 3 ke 4: utk n kolom perlu n*boxWidth +
+  // (n-1)*gap <= gridWidthPx -> boxWidth <= (gridWidthPx - (n-1)*gap) / n. n=4, gap=10, gridWidth=340
+  // -> boxWidth <= (340 - 3*10)/4 = 77.5 -> floor 77px (vs cap 106px sebelumnya utk n=3). ID unit
+  // kebanyakan pendek ("DT 863","M 51" dkk, 6-7px/char fallback ~45-55px + padding 14px = natural
+  // ~60-70px) tetap kena lantai MOBILE_BOX_MIN_WIDTH_PX=72px (<77px cap baru) -> TIDAK terjadi
+  // penyusutan tambahan utk mayoritas box, hanya outlier ID panjang yang sebelumnya bisa sampai
+  // 106px kini dipaksa turun ke maks 77px supaya 4 kolom selalu muat (garansi matematis, BUKAN
+  // perkiraan: Math.max(MOBILE_BOX_MIN_WIDTH_PX, maxWidthForColumnsPx)=77>=72 jadi lantai tidak
+  // pernah melampaui cap baru, `columns` hasil pembagian SELALU >=4 utk boxWidthPx<=77.5).
+  const MOBILE_COLUMNS_TARGET = 4; // FIX R39: 3 -> 4 (instruksi owner, ruang kosong sisi kanan).
+  const maxWidthForColumnsPx = Math.floor((gridWidthPx - MOBILE_COLUMN_GAP_PX * (MOBILE_COLUMNS_TARGET - 1)) / MOBILE_COLUMNS_TARGET);
   const boxWidthPx = Math.min(naturalWidthPx, Math.max(MOBILE_BOX_MIN_WIDTH_PX, maxWidthForColumnsPx));
   const columns = Math.max(1, Math.floor((gridWidthPx + MOBILE_COLUMN_GAP_PX) / (boxWidthPx + MOBILE_COLUMN_GAP_PX)));
   return { boxWidthPx, columns };
