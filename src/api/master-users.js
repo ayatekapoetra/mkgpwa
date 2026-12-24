@@ -65,9 +65,30 @@ export const useUserMeta = () => {
   );
 };
 
+/** Karyawan aktif yang belum terhubung ke user (untuk tambah user). */
+export const useKaryawanOptions = (search, enabled = true) => {
+  const { data, isLoading } = useSWR(enabled ? `${USERS_KEY}/karyawan-options${toQuery({ search })}` : null, fetcher, {
+    ...swrOptions,
+    keepPreviousData: true
+  });
+  return useMemo(() => ({ karyawans: Array.isArray(data?.rows) ? data.rows : [], karyawansLoading: isLoading }), [data, isLoading]);
+};
+
 export const checkUsername = async (username, excludeId) => {
   const response = await axiosServices.get(`${USERS_KEY}/check-username${toQuery({ username, exclude_id: excludeId })}`, { skipOfflineQueue: true });
   return response.data?.rows || { available: true };
+};
+
+/** Tambah user; password kosong → password awal default (dikembalikan di rows.initial_password). */
+export const createUser = async (values) => {
+  const response = await axiosServices({
+    url: `${USERS_KEY}/create`,
+    method: 'POST',
+    data: values,
+    headers: { 'Content-Type': 'application/json' },
+    skipOfflineQueue: true
+  });
+  return response.data?.rows;
 };
 
 export const updateUser = async (id, values) => {

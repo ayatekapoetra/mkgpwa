@@ -63,7 +63,7 @@ const fromUser = (u) => ({
 const fmtDate = (v) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
 
 /** Cek ketersediaan username saat diubah (debounce). */
-function useUsernameCheck(username, original, userId) {
+export function useUsernameCheck(username, original, userId) {
   const value = username.replace(/\s+/g, ' ').trim();
   const debounced = useDebouncedValue(value, 400);
   const [state, setState] = useState({ checking: false, available: true, message: null });
@@ -163,6 +163,157 @@ function ResetPasswordDialog({ open, user, defaultPassword, onClose }) {
         )}
       </DialogActions>
     </Dialog>
+  );
+}
+
+/**
+ * Kolom akun, profil, dan unit bisnis — dipakai halaman detail (ubah) dan tambah user.
+ * `accountExtra`: elemen Grid tambahan di bagian Akun (mis. password pada tambah user).
+ */
+export function UserFields({ values, set, errors, readOnly = false, usertypeOptions, unitOptions, selectedUnits, usernameCheck, usernameHelper, usertypeLock = null, accountExtra = null }) {
+  return (
+    <>
+      <Grid item xs={12}>
+        <Typography variant="subtitle1">Akun</Typography>
+      </Grid>
+      <Grid item xs={12} md={4}>
+        <TextField
+          fullWidth
+          label="Username"
+          value={values.username}
+          disabled={readOnly}
+          onChange={(e) => set({ username: e.target.value })}
+          error={Boolean(errors.username) || !usernameCheck.available}
+          helperText={usernameHelper}
+          inputProps={{ maxLength: 80, autoComplete: 'off' }}
+        />
+      </Grid>
+      <Grid item xs={12} md={4}>
+        <TextField
+          fullWidth
+          label="Email"
+          type="email"
+          value={values.email}
+          disabled={readOnly}
+          onChange={(e) => set({ email: e.target.value })}
+          error={Boolean(errors.email)}
+          helperText={errors.email || ' '}
+          inputProps={{ maxLength: 254, autoComplete: 'off' }}
+        />
+      </Grid>
+      <Grid item xs={12} md={4}>
+        <Autocomplete
+          options={usertypeOptions}
+          value={values.usertype || null}
+          disableClearable
+          disabled={readOnly || Boolean(usertypeLock)}
+          onChange={(_e, v) => set({ usertype: v || '' })}
+          renderInput={(params) => (
+            <TextField {...params} label="Usertype" error={Boolean(errors.usertype)} helperText={errors.usertype || usertypeLock || ' '} />
+          )}
+        />
+      </Grid>
+
+      {accountExtra}
+
+      <Grid item xs={12}>
+        <Divider />
+      </Grid>
+      <Grid item xs={12}>
+        <Typography variant="subtitle1">Profil</Typography>
+      </Grid>
+      <Grid item xs={12} md={6}>
+        <TextField
+          fullWidth
+          label="Nama lengkap"
+          value={values.nama_lengkap}
+          disabled={readOnly}
+          onChange={(e) => set({ nama_lengkap: e.target.value })}
+          error={Boolean(errors.nama_lengkap)}
+          helperText={errors.nama_lengkap || ' '}
+          inputProps={{ maxLength: 200 }}
+        />
+      </Grid>
+      <Grid item xs={12} md={6}>
+        <TextField select fullWidth label="Jenis kelamin" value={values.jenkel} disabled={readOnly} onChange={(e) => set({ jenkel: e.target.value })} error={Boolean(errors.jenkel)} helperText={errors.jenkel || ' '}>
+          <MenuItem value="">Tidak diisi</MenuItem>
+          {JENKEL_OPTIONS.map((o) => (
+            <MenuItem key={o.value} value={o.value}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Grid>
+      <Grid item xs={12} md={6}>
+        <TextField
+          fullWidth
+          label="Handphone"
+          value={values.handphone}
+          disabled={readOnly}
+          onChange={(e) => set({ handphone: e.target.value })}
+          error={Boolean(errors.handphone)}
+          helperText={errors.handphone || ' '}
+          inputProps={{ maxLength: 20, inputMode: 'tel' }}
+        />
+      </Grid>
+      <Grid item xs={12} md={6}>
+        <TextField
+          fullWidth
+          label="Telepon"
+          value={values.telephone}
+          disabled={readOnly}
+          onChange={(e) => set({ telephone: e.target.value })}
+          error={Boolean(errors.telephone)}
+          helperText={errors.telephone || ' '}
+          inputProps={{ maxLength: 20, inputMode: 'tel' }}
+        />
+      </Grid>
+      <Grid item xs={12}>
+        <TextField
+          fullWidth
+          multiline
+          minRows={2}
+          label="Alamat"
+          value={values.alamat}
+          disabled={readOnly}
+          onChange={(e) => set({ alamat: e.target.value })}
+          error={Boolean(errors.alamat)}
+          helperText={errors.alamat || ' '}
+          inputProps={{ maxLength: 200 }}
+        />
+      </Grid>
+
+      <Grid item xs={12}>
+        <Divider />
+      </Grid>
+      <Grid item xs={12}>
+        <Typography variant="subtitle1">Unit bisnis</Typography>
+        <Typography variant="caption" color="text.secondary">
+          Menentukan data unit bisnis yang dapat diakses user.
+        </Typography>
+      </Grid>
+      <Grid item xs={12}>
+        <Autocomplete
+          multiple
+          disableCloseOnSelect
+          options={unitOptions}
+          value={selectedUnits}
+          disabled={readOnly}
+          isOptionEqualToValue={(o, v) => Number(o.id) === Number(v.id)}
+          getOptionLabel={(o) => `${o.initial || o.kode || o.id} — ${o.name}`}
+          onChange={(_e, list) => set({ bisnis_unit_ids: list.map((b) => Number(b.id)) })}
+          renderTags={(list, getTagProps) =>
+            list.map((b, index) => {
+              const { key, ...tagProps } = getTagProps({ index });
+              return <Chip key={key} size="small" label={`${b.initial || b.kode} — ${b.name}`} color={b.aktif === 'N' ? 'warning' : 'default'} {...tagProps} />;
+            })
+          }
+          renderInput={(params) => (
+            <TextField {...params} label="Unit bisnis" placeholder={selectedUnits.length ? '' : 'Pilih unit bisnis'} error={Boolean(errors.bisnis_unit_ids)} helperText={errors.bisnis_unit_ids || ' '} />
+          )}
+        />
+      </Grid>
+    </>
   );
 }
 
@@ -267,150 +418,40 @@ function UserForm({ id }) {
             #{user.id} · dibuat {fmtDate(user.created_at)} · diubah {fmtDate(user.updated_at)}
           </Typography>
         </Stack>
+        {(user.karyawans || []).length ? (
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: -1.5, mb: 2.5 }}>
+            <Typography variant="body2" color="text.secondary">
+              Karyawan terhubung:
+            </Typography>
+            {user.karyawans.map((k) => (
+              <Chip
+                key={k.id}
+                size="small"
+                variant="outlined"
+                color={k.aktif === 'N' ? 'warning' : 'primary'}
+                label={`${k.nik} — ${k.nama}${k.aktif === 'N' ? ' (nonaktif)' : ''}`}
+              />
+            ))}
+          </Stack>
+        ) : null}
 
         {access && !canUpdate ? <Alert severity="info" sx={{ mb: 3 }}>Anda hanya memiliki akses baca untuk data user.</Alert> : null}
         {canUpdate && lock.edit ? <Alert severity="info" sx={{ mb: 3 }}>{lock.edit}.</Alert> : null}
 
         <form noValidate onSubmit={submit}>
           <Grid container spacing={2.5}>
-            <Grid item xs={12}>
-              <Typography variant="subtitle1">Akun</Typography>
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Username"
-                value={values.username}
-                disabled={readOnly}
-                onChange={(e) => set({ username: e.target.value })}
-                error={Boolean(errors.username) || !usernameCheck.available}
-                helperText={usernameHelper}
-                inputProps={{ maxLength: 80, autoComplete: 'off' }}
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Email"
-                type="email"
-                value={values.email}
-                disabled={readOnly}
-                onChange={(e) => set({ email: e.target.value })}
-                error={Boolean(errors.email)}
-                helperText={errors.email || ' '}
-                inputProps={{ maxLength: 254, autoComplete: 'off' }}
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <Autocomplete
-                options={usertypeOptions}
-                value={values.usertype || null}
-                disableClearable
-                disabled={readOnly || Boolean(lock.usertype)}
-                onChange={(_e, v) => set({ usertype: v || '' })}
-                renderInput={(params) => (
-                  <TextField {...params} label="Usertype" error={Boolean(errors.usertype)} helperText={errors.usertype || lock.usertype || ' '} />
-                )}
-              />
-            </Grid>
-
-            <Grid item xs={12}>
-              <Divider />
-            </Grid>
-            <Grid item xs={12}>
-              <Typography variant="subtitle1">Profil</Typography>
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Nama lengkap"
-                value={values.nama_lengkap}
-                disabled={readOnly}
-                onChange={(e) => set({ nama_lengkap: e.target.value })}
-                error={Boolean(errors.nama_lengkap)}
-                helperText={errors.nama_lengkap || ' '}
-                inputProps={{ maxLength: 200 }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField select fullWidth label="Jenis kelamin" value={values.jenkel} disabled={readOnly} onChange={(e) => set({ jenkel: e.target.value })} error={Boolean(errors.jenkel)} helperText={errors.jenkel || ' '}>
-                <MenuItem value="">Tidak diisi</MenuItem>
-                {JENKEL_OPTIONS.map((o) => (
-                  <MenuItem key={o.value} value={o.value}>
-                    {o.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Handphone"
-                value={values.handphone}
-                disabled={readOnly}
-                onChange={(e) => set({ handphone: e.target.value })}
-                error={Boolean(errors.handphone)}
-                helperText={errors.handphone || ' '}
-                inputProps={{ maxLength: 20, inputMode: 'tel' }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Telepon"
-                value={values.telephone}
-                disabled={readOnly}
-                onChange={(e) => set({ telephone: e.target.value })}
-                error={Boolean(errors.telephone)}
-                helperText={errors.telephone || ' '}
-                inputProps={{ maxLength: 20, inputMode: 'tel' }}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                label="Alamat"
-                value={values.alamat}
-                disabled={readOnly}
-                onChange={(e) => set({ alamat: e.target.value })}
-                error={Boolean(errors.alamat)}
-                helperText={errors.alamat || ' '}
-                inputProps={{ maxLength: 200 }}
-              />
-            </Grid>
-
-            <Grid item xs={12}>
-              <Divider />
-            </Grid>
-            <Grid item xs={12}>
-              <Typography variant="subtitle1">Unit bisnis</Typography>
-              <Typography variant="caption" color="text.secondary">
-                Menentukan data unit bisnis yang dapat diakses user.
-              </Typography>
-            </Grid>
-            <Grid item xs={12}>
-              <Autocomplete
-                multiple
-                disableCloseOnSelect
-                options={unitOptions}
-                value={selectedUnits}
-                disabled={readOnly}
-                isOptionEqualToValue={(o, v) => Number(o.id) === Number(v.id)}
-                getOptionLabel={(o) => `${o.initial || o.kode || o.id} — ${o.name}`}
-                onChange={(_e, list) => set({ bisnis_unit_ids: list.map((b) => Number(b.id)) })}
-                renderTags={(list, getTagProps) =>
-                  list.map((b, index) => {
-                    const { key, ...tagProps } = getTagProps({ index });
-                    return <Chip key={key} size="small" label={`${b.initial || b.kode} — ${b.name}`} color={b.aktif === 'N' ? 'warning' : 'default'} {...tagProps} />;
-                  })
-                }
-                renderInput={(params) => (
-                  <TextField {...params} label="Unit bisnis" placeholder={selectedUnits.length ? '' : 'Pilih unit bisnis'} error={Boolean(errors.bisnis_unit_ids)} helperText={errors.bisnis_unit_ids || ' '} />
-                )}
-              />
-            </Grid>
+            <UserFields
+              values={values}
+              set={set}
+              errors={errors}
+              readOnly={readOnly}
+              usertypeOptions={usertypeOptions}
+              unitOptions={unitOptions}
+              selectedUnits={selectedUnits}
+              usernameCheck={usernameCheck}
+              usernameHelper={usernameHelper}
+              usertypeLock={lock.usertype}
+            />
 
             <Grid item xs={12}>
               <CardActions sx={{ px: 0 }}>
