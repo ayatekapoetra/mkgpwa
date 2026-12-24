@@ -103,8 +103,14 @@ export default function MobileSiteMonitoringView({
   standbyDtDetail,
   fuelSummary,
   fleetStatus,
-  updatedLabel
+  updatedLabel,
+  runningTextSlides
 }) {
+  // SITEMON-001 FIX R43 (24 Des 2026): `runningTextSlides` dihitung di index.js (parent) dari
+  // `daily`/`equip`/fleetStatus/fuelSummary yang SAMA — lihat index.js & runningTextNarrative.js.
+  // `daily`/`equip` DI BAWAH INI TETAP dihitung lokal apa adanya (TIDAK diubah dari R30/R33, Page
+  // 2-5 Mobile pakai variabel ini persis seperti sebelumnya) — hanya ticker di Page 1 yang sekarang
+  // menerima `runningTextSlides` dari props, bukan dari `rows`.
   const daily = useMobileDailyProduction(filters);
   const equip = useMobileEquipmentTotals(
     heStatus.heStatus,
@@ -234,7 +240,7 @@ export default function MobileSiteMonitoringView({
           </Stack>
 
           <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
-            <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
+            <LiveAlertTicker slides={runningTextSlides} />
           </Box>
         </Stack>
       </MobilePage>

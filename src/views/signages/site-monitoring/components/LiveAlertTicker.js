@@ -1,43 +1,68 @@
 'use client';
 
-// SITEMON-001 FIX R24: ticker Live Alert dipindah dari LiveAlertCard ke header (instruksi
-// owner — lihat kartu t_277ff0d7). Logic & styling marquee SAMA PERSIS dengan versi lama di
-// LiveAlertCard.js (extract jadi komponen reusable), hanya ukuran py/px/fontSize dikecilkan
-// supaya muat sejajar vertikal dengan judul "SITE MONITORING" & filter row di header (yang
-// tingginya ~40px, lihat TextField size="small" di index.js) tanpa membuat header jadi tinggi.
-// Tetap auto-generate dari buildLiveAlertSegments(rows) — data fleet real, BUKAN hardcode (AC-10).
+// SITEMON-001 FIX R43 (24 Des 2026, instruksi owner + koreksi scope PM — "konten di running text
+// ... berlaku untuk semua mode view" & "ingat yah team hanya kontennya"): ticker diubah HANYA pada
+// (a) ISI teks yang diputar — dari segmen alert breakdown (buildLiveAlertSegments) menjadi 6 SLIDE
+// NARATIF bergantian (lihat runningTextNarrative.js, buildRunningTextSlides() — fungsi murni
+// dipakai BERSAMA oleh TV/Desktop index.js & Mobile MobileSiteMonitoringView.js) dan (b) WARNA
+// BORDER — dari merah alert (#ff1744, R24) menjadi BIRU NEON GLOWING (instruksi owner persis).
+// TIDAK ADA perubahan lain: posisi render TETAP di pemanggil masing-masing (TV/Desktop dekat
+// judul, Mobile di bawah sesuai R40), font-size/padding/radius/durasi marquee scroll (22s) TETAP
+// SAMA PERSIS seperti versi lama supaya minimal invasive sesuai instruksi owner.
+// Auto-rotate antar slide pakai SLIDE_INTERVAL_SECONDS (15s, sama dgn pola auto-rotate Fleet
+// Status Board) — judgment durasi baca ringkasan pendek, sudah terbukti cukup di komponen lain.
 
+import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import { keyframes } from '@mui/material/styles';
 
-import { buildLiveAlertSegments } from '../liveAlert';
+import { SLIDE_INTERVAL_SECONDS } from '../../production-monitoring/prodmonTransform';
 
 const tickerScroll = keyframes`
   from { transform: translateX(0); }
   to { transform: translateX(-100%); }
 `;
 
-const TONE_COLOR = { red: '#ff8a9b', yellow: '#ffe484', grey: '#c7d2db' };
-const TONE_DOT = { red: '🔴', yellow: '🟡', grey: '⚪' };
+// Glow "bernapas" (pulse) supaya border biru neon terlihat benar2 glowing, bukan border statis.
+const neonPulse = keyframes`
+  0%, 100% { box-shadow: 0 0 10px rgba(41,224,255,0.55), 0 0 22px rgba(41,224,255,0.35), inset 0 0 14px rgba(41,224,255,0.1); }
+  50% { box-shadow: 0 0 18px rgba(41,224,255,0.9), 0 0 36px rgba(41,224,255,0.6), inset 0 0 20px rgba(41,224,255,0.2); }
+`;
 
-export default function LiveAlertTicker({ rows }) {
-  const segments = buildLiveAlertSegments(rows);
+const NEON_BLUE = '#29e0ff';
+
+export default function LiveAlertTicker({ slides }) {
+  const list = Array.isArray(slides) && slides.length ? slides : ['Memuat ringkasan Site Monitoring...'];
+  const [index, setIndex] = useState(0);
+
+  // Clamp index kalau jumlah slide berubah (mis. sebagian masih "Memuat..." lalu bertambah).
+  useEffect(() => {
+    setIndex((prev) => (prev >= list.length ? 0 : prev));
+  }, [list.length]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setIndex((prev) => (prev + 1) % list.length), SLIDE_INTERVAL_SECONDS * 1000);
+    return () => window.clearInterval(timer);
+  }, [list.length]);
+
+  const text = list[index] || '';
 
   return (
     <Box
       sx={{
         minWidth: 0,
         borderRadius: '0.6vw',
-        border: '2px solid #ff1744',
-        boxShadow: '0 0 16px rgba(255,23,68,0.5), inset 0 0 14px rgba(255,23,68,0.08)',
+        border: `2px solid ${NEON_BLUE}`,
         bgcolor: '#000',
         overflow: 'hidden',
         py: '0.45vw',
-        px: '0.8vw'
+        px: '0.8vw',
+        animation: `${neonPulse} 2.6s ease-in-out infinite`
       }}
     >
       <Box sx={{ overflow: 'hidden', whiteSpace: 'nowrap', width: '100%' }}>
         <Box
+          key={index}
           sx={{
             display: 'inline-block',
             whiteSpace: 'nowrap',
@@ -45,19 +70,11 @@ export default function LiveAlertTicker({ rows }) {
             animation: `${tickerScroll} 22s linear infinite`,
             fontSize: '14px',
             fontWeight: 900,
-            fontStyle: 'italic'
+            fontStyle: 'italic',
+            color: '#eaf6ff'
           }}
         >
-          {segments.map((segment, i) => (
-            <Box key={`${segment.tone}-${i}`} component="span" sx={{ color: TONE_COLOR[segment.tone] || '#fff' }}>
-              {TONE_DOT[segment.tone] || ''}&nbsp;{segment.text}
-              {i < segments.length - 1 && (
-                <Box component="span" sx={{ color: '#4a6075', fontStyle: 'normal', mx: '14px' }}>
-                  •
-                </Box>
-              )}
-            </Box>
-          ))}
+          {text}
         </Box>
       </Box>
     </Box>

@@ -36,7 +36,10 @@ import EquipmentCard from './components/EquipmentCard';
 import FleetStatusBoardCard from './components/FleetStatusBoardCard';
 import LiveAlertCard from './components/LiveAlertCard';
 import LiveAlertTicker from './components/LiveAlertTicker';
+import { useMobileDailyProduction } from './components/MobileDailyProductionSplit';
+import { useMobileEquipmentTotals } from './components/MobileEquipmentDonutCard';
 import MobileSiteMonitoringView from './components/MobileSiteMonitoringView';
+import { buildRunningTextSlides } from './runningTextNarrative';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 moment.locale('id');
@@ -91,6 +94,31 @@ export default function SiteMonitoringPanel() {
   const standbyDtDetail = useGetSiteMonitoringStandbyDtDetail(filters);
   const fuelSummary = useGetSiteMonitoringFuelSummary(filters);
   const fleetStatus = useGetSiteMonitoringFleetStatus(filters);
+
+  // SITEMON-001 FIX R43: running text 6-konten naratif (instruksi owner 24 Des 2026, berlaku SEMUA
+  // mode). `daily`/`equip` DIANGKAT ke sini (hook SAMA yang sebelumnya hanya dipanggil di
+  // MobileSiteMonitoringView.js, R30/R33) supaya 1 hasil fetch/komputasi dipakai BERSAMA oleh
+  // ticker TV/Desktop (di bawah) dan diteruskan sbg props ke MobileSiteMonitoringView (TIDAK fetch
+  // ulang di situ lagi). DailyProductionCard.js (chart TV/Desktop) TETAP fetch sendiri secara
+  // internal (komponen itu TIDAK disentuh) — 1 extra network call utk `daily` di sini adalah
+  // trade-off yang disengaja (lihat runningTextNarrative.js & laporan kartu R43).
+  const runningTextDaily = useMobileDailyProduction(filters);
+  const runningTextEquip = useMobileEquipmentTotals(
+    heStatus.heStatus,
+    dtStatus.dumpTruckStatus,
+    standbyHeDetail.standbyHeDetail,
+    standbyDtDetail.standbyDtDetail
+  );
+  const runningTextSlides = useMemo(
+    () =>
+      buildRunningTextSlides({
+        daily: runningTextDaily,
+        equip: runningTextEquip,
+        fleetRows: fleetStatus.fleetStatus,
+        fuelSummary: fuelSummary.fuelSummary
+      }),
+    [runningTextDaily, runningTextEquip, fleetStatus.fleetStatus, fuelSummary.fuelSummary]
+  );
 
   // TIMING: update labels untuk Live Alert
   const [lastUpdateTime, setLastUpdateTime] = useState(new Date());
@@ -184,6 +212,7 @@ export default function SiteMonitoringPanel() {
         fuelSummary={fuelSummary}
         fleetStatus={fleetStatus}
         updatedLabel={updatedLabel}
+        runningTextSlides={runningTextSlides}
       />
     );
   }
@@ -246,7 +275,7 @@ export default function SiteMonitoringPanel() {
             (sejajar dengan judul kiri & filter kanan); di bawah lg header jadi kolom (judul→ticker→
             filter bertumpuk), jadi ticker tetap full-width di situ. */}
         <Box sx={{ flex: { lg: 1 }, minWidth: 0, width: { xs: '100%', lg: 'auto' } }}>
-          <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
+          <LiveAlertTicker slides={runningTextSlides} />
         </Box>
 
         {/* SITEMON-001 FIX R7 (FIX 1): tambah Penyewa + Reporting Date (sebelumnya cuma quick-select
