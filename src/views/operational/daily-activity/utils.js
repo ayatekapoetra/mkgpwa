@@ -132,6 +132,41 @@ export function moveBatchToSchedule(batch, date, previousShift, nextShift) {
 
 export const optionLabel = (option) => option?.nama || option?.name || option?.kode || option?.teks || '';
 
+/** Nomor KTP hanya angka; kurang dari 6 digit ('-', '0', kosong) dianggap tidak ada. */
+const normalizeKtp = (ktp) => {
+  const digits = String(ktp ?? '').replace(/\D/g, '');
+  return digits.length >= 6 ? digits : '';
+};
+
+/**
+ * Pilihan Operator/Driver: hanya karyawan aktif (aktif = 'Y'), satu per nomor KTP.
+ * Satu orang bisa tercatat di lebih dari satu bisnis (mis. MTK & MKG) dengan KTP sama; yang ditampilkan:
+ * 1. catatan yang sudah dipakai di form (`keepIds`, mis. saat edit) agar pilihan tersimpan tetap tampil;
+ * 2. selain itu catatan terbaru (id terbesar).
+ * Karyawan tanpa KTP tidak bisa dicocokkan, jadi tetap tampil semua. Urutan asal dipertahankan.
+ */
+export function uniqueOperatorsByKtp(operators = [], keepIds = []) {
+  const keep = new Set(keepIds.filter(Boolean).map(String));
+  const active = operators.filter((item) => keep.has(String(item?.id)) || !item?.aktif || item.aktif === 'Y');
+  const chosen = new Map();
+  for (const item of active) {
+    const ktp = normalizeKtp(item?.ktp);
+    if (!ktp) continue;
+    const current = chosen.get(ktp);
+    const kept = keep.has(String(item.id));
+    const currentKept = current && keep.has(String(current.id));
+    if (!current || (kept && !currentKept) || (kept === currentKept && Number(item.id) > Number(current.id))) {
+      chosen.set(ktp, item);
+    }
+  }
+  return active.filter((item) => {
+    const ktp = normalizeKtp(item?.ktp);
+    if (!ktp) return true;
+    // Dua catatan KTP sama yang sama-sama sudah dipakai (data lama) tetap tampil keduanya.
+    return chosen.get(ktp) === item || keep.has(String(item.id));
+  });
+}
+
 export function fuelEstimateError(value) {
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) return '';
   const text = String(value).trim();

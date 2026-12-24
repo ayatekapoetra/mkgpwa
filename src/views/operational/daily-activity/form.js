@@ -57,6 +57,7 @@ import {
   optionLabel,
   serializeBatch,
   sumFuelEstimates,
+  uniqueOperatorsByKtp,
 } from "./utils";
 import { convertDailyActivityPlan, getLastDailyActivityPlan, saveDailyActivityPlan } from "api/daily-activity-plan";
 
@@ -750,6 +751,18 @@ export default function DailyActivityForm({ headerId = null, mode = "actual" }) 
     return () => window.removeEventListener("beforeunload", warnUnsavedChanges);
   }, [dirty]);
 
+  // Pilihan Operator/Driver: satu per KTP & aktif; karyawan yang sudah dipakai di form tetap dipertahankan.
+  const usedOperatorKey = batches
+    .flatMap((batch) => Object.values(batch.equipment_assignments || {}).map((item) => item?.karyawan_id))
+    .filter(Boolean)
+    .join(",");
+  const batchMasters = useMemo(
+    () => ({
+      ...masters,
+      operators: uniqueOperatorsByKtp(masters.operators, usedOperatorKey ? usedOperatorKey.split(",") : []),
+    }),
+    [masters, usedOperatorKey],
+  );
   const statusBatches = batches.filter(
     (batch) => batch.status === activeStatus,
   );
@@ -1358,7 +1371,7 @@ export default function DailyActivityForm({ headerId = null, mode = "actual" }) 
               key={batch.client_id}
               batch={batch}
               index={index}
-              masters={masters}
+              masters={batchMasters}
               availableEquipments={placementOptions.equipments}
               mixedUnits={mixedUnits}
               showFuelEstimate
