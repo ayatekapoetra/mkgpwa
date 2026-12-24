@@ -161,25 +161,25 @@ export default function MobileSiteMonitoringView({
             </Box>
           </Stack>
 
-          {/* SITEMON-001 R31: logo baru (dikirim owner) disisipkan antara judul SITE MONITORING
-              dan running text/ticker, sesuai instruksi owner 23 Des 2026. Ukuran dijaga kecil
-              (56px) + margin minim supaya Page 1 tetap muat 1 viewport (tidak mengubah pageHeight). */}
+          {/* SITEMON-001 R40 (instruksi owner 24 Des 2026): logo MG diperbesar (56px -> 92px) supaya
+              jadi focal point visual Page 1, TETAP proporsional (lebar layar 390px, logo persegi
+              jadi tidak overflow). Posisi logo tetap di bawah judul (TIDAK diubah dari R31). */}
           <Box sx={{ display: 'flex', justifyContent: 'center' }}>
             <Image
               src="/assets/images/signages/logo-mg.jpg"
               alt="Logo MG"
-              width={56}
-              height={56}
-              style={{ objectFit: 'contain', borderRadius: 10 }}
+              width={92}
+              height={92}
+              style={{ objectFit: 'contain', borderRadius: 14 }}
               priority
             />
           </Box>
 
-          <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
-            <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
-          </Box>
-
-          <Stack spacing={1.75} sx={{ '& .MuiInputBase-input': { fontSize: 15 }, '& .MuiFormLabel-root': { fontSize: 14 } }}>
+          {/* SITEMON-001 R40: running text/banner breakdown DIPINDAHKAN ke bawah form filter
+              (instruksi owner 24 Des 2026: "Running text pindahkan ke bagian bawah saja").
+              Urutan baru Page 1: Judul -> Logo MG (diperbesar) -> Form filter + tab -> Running text
+              paling bawah. Logika/komponen LiveAlertTicker TIDAK diubah, hanya posisi render. */}
+          <Stack spacing={1.5} sx={{ '& .MuiInputBase-input': { fontSize: 15 }, '& .MuiFormLabel-root': { fontSize: 14 } }}>
             <TextField
               size="medium"
               type="date"
@@ -232,6 +232,10 @@ export default function MobileSiteMonitoringView({
               <ViewModeSwitcher />
             </Box>
           </Stack>
+
+          <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
+            <LiveAlertTicker rows={fleetStatus.fleetStatus || []} />
+          </Box>
         </Stack>
       </MobilePage>
 
