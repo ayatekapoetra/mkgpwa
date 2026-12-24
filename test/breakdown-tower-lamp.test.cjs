@@ -9,7 +9,8 @@ const { transform } = require('next/dist/build/swc');
 const apiFile = 'src/api/daily-breakdown-form.js';
 const formFile = 'src/views/maintenance/breakdown/form.js';
 const utilsFile = 'src/views/maintenance/breakdown/utils.js';
-const compiled = Promise.all([apiFile, formFile, utilsFile].map(async (file) => [file, (await transform(
+const equipmentFile = 'src/views/maintenance/breakdown/equipment-autocomplete.js';
+const compiled = Promise.all([apiFile, formFile, utilsFile, equipmentFile].map(async (file) => [file, (await transform(
   fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'),
   { filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'classic' } }, target: 'es2022' }, module: { type: 'commonjs' } }
 )).code])).then(Object.fromEntries);
@@ -124,8 +125,10 @@ function hookRuntime() {
   };
 }
 
+// Komponen fungsi lokal (mis. EquipmentAutocomplete) ikut dirender agar Autocomplete di dalamnya terbaca.
 function walk(node) {
   if (!React.isValidElement(node)) return [];
+  if (typeof node.type === 'function') return walk(node.type(node.props));
   return [node, ...React.Children.toArray(node.props.children).flatMap(walk)];
 }
 
@@ -134,13 +137,15 @@ async function formFixture(detail) {
   const client = transport();
   const masters = await api(client, h.react, detail);
   const utils = await load(utilsFile, { moment: require('moment'), 'moment/locale/id': {} });
+  const equipmentAutocomplete = await load(equipmentFile, { react: h.react, '@mui/material': new Proxy({}, { get: (_, name) => name }) });
   const { default: Form } = await load(formFile, {
     react: h.react,
     'next/navigation': { useRouter: () => ({ push() {}, refresh() {} }) }, 'next/link': 'NextLink',
     moment: require('moment'), 'moment/locale/id': {},
     '@mui/material': new Proxy({}, { get: (_, name) => name }), 'iconsax-react': { Add: 'Add', Trash: 'Trash' },
     'components/@extended/Breadcrumbs': 'Breadcrumbs', 'components/@extended/LoadingButton': 'LoadingButton', 'components/MainCard': 'MainCard',
-    'api/notification': { openNotification() {} }, 'api/daily-breakdown-form': masters, './utils': utils
+    'api/notification': { openNotification() {} }, 'api/daily-breakdown-form': masters, './utils': utils,
+    './equipment-autocomplete': equipmentAutocomplete
   });
   const render = () => h.render(() => walk(Form({ headerId: detail?.id })));
   render();
