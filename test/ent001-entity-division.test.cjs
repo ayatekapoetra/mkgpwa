@@ -91,6 +91,17 @@ test('Pengajuan Dana: MKG divisi otomatis Rental; MTK wajib pilih R/M/D/U; unit 
   assert.equal(d.pdDivisionLabel(null), '-');
 });
 
+test('Pengajuan Dana: filter Divisi daftar — semua divisi + Belum dipilih; MKG hanya Rental; unit tanpa routing kosong', async () => {
+  const d = await loadPdDivision();
+  const values = (state) => d.pdDivisionFilterOptions(state).map((o) => o.value);
+  assert.deepEqual(values(null), ['R', 'M', 'D', 'U', 'NONE']);
+  assert.deepEqual(values(d.pdDivisionStateFor({ pd_division_fixed: 'R', pd_division_options: ['R'] })), ['R']);
+  assert.deepEqual(values(d.pdDivisionStateFor({ pd_division_options: ['R', 'M', 'D', 'U'] })), ['R', 'M', 'D', 'U', 'NONE']);
+  assert.deepEqual(values(d.pdDivisionStateFor({ pd_division_options: [] })), []);
+  assert.equal(d.pdDivisionFilterLabel('NONE'), 'Belum dipilih (MTK)');
+  assert.equal(d.pdDivisionFilterLabel('M'), 'Mining (termasuk barging)');
+});
+
 test('Invoice Eksternal: division_code ikut payload & terbaca dari detail (Tahap 2)', async () => {
   const u = await load('src/views/accounting/invoice-eksternal/utils.js');
   const form = u.formFromInvoice({ jenis: 'SEWA_DT', bisnis: { id: 3 }, division_code: 'M', lines: [] });

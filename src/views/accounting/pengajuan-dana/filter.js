@@ -16,6 +16,7 @@ import {
 import { Add, Building3, Calendar, Filter, NoteText, Profile2User, SearchNormal1 } from 'iconsax-react';
 
 import { useGetBisnisUnit } from 'api/bisnis-unit';
+import { PD_DIVISION_FILTER_NONE, pdDivisionFilterOptions, usePdDivisionState } from './division-field';
 import { useGetCabang } from 'api/cabang';
 import { useUserKaryawan } from 'api/users';
 
@@ -23,6 +24,7 @@ const emptyFilters = {
   status: '',
   kategori: '',
   bisnis_id: '',
+  division_code: '',
   cabang_id: '',
   author_id: '',
   kode: '',
@@ -36,6 +38,7 @@ const getDraft = (params = {}) => ({
   status: params.status || '',
   kategori: params.kategori || '',
   bisnis_id: params.bisnis_id || '',
+  division_code: params.division_code || '',
   cabang_id: params.cabang_id || '',
   author_id: params.author_id || '',
   kode: params.kode || '',
@@ -57,6 +60,10 @@ export default function PengajuanDanaFilter({ open, onClose, params, onApply, on
     (item) => !draft.bisnis_id || !item.bisnis_id || String(item.bisnis_id) === String(draft.bisnis_id)
   );
   const authorOptions = Array.isArray(authors) ? authors : [];
+  // PRD-KEU-ENT-001: pilihan divisi menyempit sesuai bisnis unit terpilih (MKG → Rental saja).
+  const divisionState = usePdDivisionState(draft.bisnis_id);
+  const divisionOptions = pdDivisionFilterOptions(draft.bisnis_id ? divisionState : null);
+  const divisionValue = divisionOptions.some((option) => option.value === draft.division_code) ? draft.division_code : '';
 
   useEffect(() => {
     if (open) setDraft(getDraft(params));
@@ -130,7 +137,7 @@ export default function PengajuanDanaFilter({ open, onClose, params, onApply, on
                 options={bisnisOptions}
                 value={bisnisOptions.find((item) => String(item.id) === String(draft.bisnis_id)) || null}
                 onChange={(_event, option) => {
-                  setDraft((current) => ({ ...current, bisnis_id: option?.id ? String(option.id) : '', cabang_id: '' }));
+                  setDraft((current) => ({ ...current, bisnis_id: option?.id ? String(option.id) : '', cabang_id: '', division_code: '' }));
                 }}
                 isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
                 getOptionLabel={(option) => option.name || option.initial || option.kode || ''}
@@ -148,6 +155,20 @@ export default function PengajuanDanaFilter({ open, onClose, params, onApply, on
                 getOptionLabel={(option) => option.nama || option.initial || option.kode || ''}
                 renderInput={(inputParams) => <TextField {...inputParams} label="Cabang" />}
               />
+              <TextField
+                select
+                fullWidth
+                label="Divisi"
+                value={divisionValue}
+                onChange={setField('division_code')}
+                helperText={divisionValue === PD_DIVISION_FILTER_NONE ? 'PD MTK yang divisinya belum dipilih (dibebankan ke Umum)' : undefined}
+                inputProps={{ 'data-testid': 'pd-filter-division' }}
+              >
+                <MenuItem value="">Semua Divisi</MenuItem>
+                {divisionOptions.map((option) => (
+                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                ))}
+              </TextField>
               <Autocomplete
                 loading={authorsLoading}
                 options={authorOptions}

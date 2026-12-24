@@ -21,6 +21,7 @@ import {
 
 import PengajuanDanaList from './list';
 import PengajuanDanaFilter from './filter';
+import { pdDivisionFilterLabel } from './division-field';
 import usePengajuanDanaPollSelection from './usePengajuanDanaPollSelection';
 
 const breadcrumbLinks = [
@@ -34,6 +35,7 @@ const defaultParams = {
   status: '',
   kategori: '',
   bisnis_id: '',
+  division_code: '',
   cabang_id: '',
   author_id: '',
   kode: '',
@@ -88,7 +90,7 @@ export default function PengajuanDanaPage() {
 
   const activeFilterCount = useMemo(
     () => {
-      const fieldCount = ['status', 'kategori', 'bisnis_id', 'cabang_id', 'author_id', 'kode', 'narasi', 'date_start', 'date_end']
+      const fieldCount = ['status', 'kategori', 'bisnis_id', 'division_code', 'cabang_id', 'author_id', 'kode', 'narasi', 'date_start', 'date_end']
         .filter((field) => Boolean(params[field])).length;
       return fieldCount + (Number(params.limit) !== 25 ? 1 : 0);
     },
@@ -261,6 +263,7 @@ export default function PengajuanDanaPage() {
                   {params.status && <Chip size="small" label={`Status: ${params.status}`} />}
                   {params.kategori && <Chip size="small" label={`Kategori: ${params.kategori}`} />}
                   {params.bisnis_id && <Chip size="small" label={`Bisnis ID: ${params.bisnis_id}`} />}
+                  {params.division_code && <Chip size="small" label={`Divisi: ${pdDivisionFilterLabel(params.division_code)}`} />}
                   {params.cabang_id && <Chip size="small" label={`Cabang ID: ${params.cabang_id}`} />}
                   {params.author_id && <Chip size="small" label={`Author ID: ${params.author_id}`} />}
                   {params.date_start && <Chip size="small" label={`Mulai: ${params.date_start}`} />}
