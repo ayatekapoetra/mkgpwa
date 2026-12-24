@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Alert,
   Box,
+  Button,
   Chip,
   IconButton,
   LinearProgress,
@@ -20,23 +21,24 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
-import { Edit, Filter } from 'iconsax-react';
+import { Add, Edit, Filter } from 'iconsax-react';
 
 import MainCard from 'components/MainCard';
 import Paginate from 'components/Paginate';
 import useFilterStorage from 'hooks/useFilterStorage';
-import { JENKEL_OPTIONS, USERS_FILTER_KEY, USERS_PATH, errorMessage, useUserList, useUserMeta } from 'api/master-users';
+import { JENKEL_OPTIONS, USERS_FILTER_KEY, USERS_PATH, errorMessage, useUserAccess, useUserList, useUserMeta } from 'api/master-users';
 import FilterUsers from './filter';
 
 const defaultParams = { page: 1, perPages: 25, search: '', usertype: '', bisnis_id: '', aktif: '' };
 const jenkelLabel = (v) => JENKEL_OPTIONS.find((o) => o.value === v)?.label || '';
 
-/** Master › Users: daftar user (tanpa tambah user); ubah data & reset password di halaman detail. */
+/** Master › Users: daftar user + tambah user; ubah data & reset password di halaman detail. */
 export default function MasterUsersScreen() {
   const [params, setParams, resetParams] = useFilterStorage(USERS_FILTER_KEY, defaultParams);
   const [openFilter, setOpenFilter] = useState(false);
   const { users, page, lastPage, total, perPage, usersLoading, usersValidating, usersError } = useUserList(params);
   const { meta } = useUserMeta();
+  const { access } = useUserAccess();
 
   const toggleFilterHandle = () => setOpenFilter(!openFilter);
   const activeFilters = ['search', 'usertype', 'bisnis_id', 'aktif'].filter((k) => params[k]).length;
@@ -50,20 +52,26 @@ export default function MasterUsersScreen() {
         </Stack>
       }
       secondary={
-        <List component="nav" sx={{ p: 0, '& .MuiListItemIcon-root': { minWidth: 32 } }}>
-          <ListItemButton onClick={toggleFilterHandle}>
-            <ListItemIcon>
-              <Filter variant={activeFilters ? 'Bold' : 'Linear'} />
-            </ListItemIcon>
-          </ListItemButton>
-        </List>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {access?.can_create ? (
+            <Button component={Link} href={`${USERS_PATH}/create`} variant="contained" startIcon={<Add />}>
+              Tambah User
+            </Button>
+          ) : null}
+          <List component="nav" sx={{ p: 0, '& .MuiListItemIcon-root': { minWidth: 32 } }}>
+            <ListItemButton onClick={toggleFilterHandle}>
+              <ListItemIcon>
+                <Filter variant={activeFilters ? 'Bold' : 'Linear'} />
+              </ListItemIcon>
+            </ListItemButton>
+          </List>
+        </Stack>
       }
       content={false}
     >
       <Stack spacing={1.5} sx={{ p: 2 }}>
         <Typography variant="body2" color="text.secondary">
-          Data akun, profil, dan unit bisnis user aplikasi. User baru tetap dibuat dari alur pendaftaran yang ada; di menu ini Anda dapat mengubah data
-          dan mereset password.
+          Data akun, profil, dan unit bisnis user aplikasi. Tambah user baru, ubah data, dan reset password dari menu ini.
         </Typography>
         {usersError ? <Alert severity="error">{errorMessage(usersError, 'Gagal memuat data user')}</Alert> : null}
       </Stack>
