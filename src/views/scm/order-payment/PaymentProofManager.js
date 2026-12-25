@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Grid, IconButton, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
-import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
-import { Gallery, Trash } from 'iconsax-react';
+import { Alert, Box, Button, CircularProgress, Grid, IconButton, LinearProgress, Stack, Typography } from '@mui/material';
+import { AddCircle, Trash } from 'iconsax-react';
 import { uploadOrderPaymentAttachments, replaceOrderPaymentAttachment, deleteOrderPaymentAttachment } from 'api/order-payments';
 import { openNotification } from 'api/notification';
 import { PROOF_ACCEPT, validateProofFiles, paymentProofStorageKey, legacyPaymentProofs, legacyProofToFile } from './payment-proofs';
+import { TILE_WIDTH, fileTile, formatStamp, sectionHeader } from './document-tiles';
 
 export default function PaymentProofManager({ paymentId, attachments = [], permissions, busy = false, mutationLock, onBusyChange, onChanged }) {
   const ownLock = useRef(false);
@@ -108,71 +108,90 @@ export default function PaymentProofManager({ paymentId, attachments = [], permi
     });
   };
 
+  const canUpload = permissions.can_upload_attachment;
+  const dropProps = canUpload ? {
+    onDragOver: (event) => { event.preventDefault(); },
+    onDrop: (event) => { event.preventDefault(); upload(event.dataTransfer.files); },
+  } : {};
+
   return (
-    <>
-      <Grid item xs={12} sm={6} md={4}>
-        <Typography variant="caption" color="text.secondary" fontWeight={800} display="block" mb={1}>Bukti pembayaran dari sistem</Typography>
-        {attachments.length ? (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            {attachments.map((attachment) => {
-              const image = /^(image\/|jpg$|jpeg$|png$|gif$|webp$|heic$|heif$)/i.test(attachment.datatype || '') || /\.(jpe?g|png|gif|webp|heic|heif)(\?|$)/i.test(attachment.url || '');
-              const name = attachment.name || `Bukti #${attachment.id}`;
-              return (
-                <Box key={attachment.id || attachment.url} sx={{ width: 116 }}>
-                  <Tooltip title={name}>
-                    <Box component="a" href={attachment.url} target="_blank" rel="noopener noreferrer"
-                      sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 80, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
-                      {image ? <Box component="img" src={attachment.url} alt={name} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Gallery size={26} />}
-                    </Box>
-                  </Tooltip>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 0.5 }}>
-                    {permissions.can_replace_attachment && attachment.id ? (
-                      <Button size="small" component="label" disabled={disabled}>
-                        Ganti
-                        <input hidden type="file" accept={PROOF_ACCEPT} disabled={disabled} aria-label={`Ganti ${name}`}
-                          onChange={(event) => { replace(attachment, event.target.files); event.target.value = ''; }} />
-                      </Button>
-                    ) : <IconButton component="a" href={attachment.url} target="_blank" rel="noopener noreferrer" size="small" aria-label={`Buka ${name}`}><OpenInNewOutlinedIcon fontSize="small" /></IconButton>}
-                    {permissions.can_remove_attachment && attachment.id ? (
-                      <IconButton size="small" color="error" disabled={disabled} aria-label={`Hapus ${name}`} onClick={() => remove(attachment)}><Trash size={16} /></IconButton>
-                    ) : null}
-                  </Stack>
-                </Box>
-              );
-            })}
-          </Stack>
-        ) : <Typography variant="caption" color="text.secondary">Belum ada bukti dari sistem</Typography>}
-      </Grid>
-      <Grid item xs={12} sm={6} md={4}>
-        <Typography variant="caption" color="text.secondary" fontWeight={800} display="block" mb={1}>Upload bukti pembayaran</Typography>
-        {permissions.can_upload_attachment ? (
+    <Grid item xs={12} md={6} {...dropProps}>
+      {sectionHeader({ title: 'Bukti pembayaran dari sistem', count: attachments.length, hint: 'Bukti transfer/kuitansi yang diunggah kasir untuk pembayaran ini.' })}
+      <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="flex-start">
+        {attachments.map((attachment, index) => {
+          const name = `Bukti ${index + 1}`;
+          const fileName = attachment.name || `#${attachment.id}`;
+          return fileTile({
+            key: attachment.id || attachment.url,
+            url: attachment.url,
+            name,
+            datatype: attachment.datatype,
+            meta: formatStamp(attachment.created_at) || fileName,
+            actions: (permissions.can_replace_attachment || permissions.can_remove_attachment) && attachment.id ? (
+              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 0.25, mx: -0.75 }}>
+                {permissions.can_replace_attachment ? (
+                  <Button size="small" component="label" disabled={disabled} sx={{ minWidth: 0, px: 0.75, fontSize: 12 }}>
+                    Ganti
+                    <input hidden type="file" accept={PROOF_ACCEPT} disabled={disabled} aria-label={`Ganti ${name}`}
+                      onChange={(event) => { replace(attachment, event.target.files); event.target.value = ''; }} />
+                  </Button>
+                ) : <span />}
+                {permissions.can_remove_attachment ? (
+                  <IconButton size="small" color="error" disabled={disabled} aria-label={`Hapus ${name}`} onClick={() => remove(attachment)}><Trash size={15} /></IconButton>
+                ) : null}
+              </Stack>
+            ) : null,
+          });
+        })}
+        {canUpload ? (
           <Box
-            onDragOver={(event) => { event.preventDefault(); }}
-            onDrop={(event) => { event.preventDefault(); upload(event.dataTransfer.files); }}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            <input
-              type="file"
-              multiple
-              accept={PROOF_ACCEPT}
-              disabled={disabled}
-              aria-label="Upload bukti pembayaran"
-              onChange={(event) => { upload(event.target.files); event.target.value = ''; }}
-            />
-            <Typography variant="caption" color="text.secondary">maks. 5 MB/file · jpg, jpeg, png, pdf</Typography>
+            component="label"
+            aria-disabled={disabled}
+            sx={{
+              width: TILE_WIDTH,
+              height: 84,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 0.5,
+              border: '1px dashed',
+              borderColor: 'divider',
+              borderRadius: 1,
+              color: 'text.secondary',
+              cursor: disabled ? 'not-allowed' : 'pointer',
+              opacity: disabled ? 0.6 : 1,
+              transition: 'border-color .15s ease, color .15s ease',
+              '&:hover': disabled ? {} : { borderColor: 'primary.main', color: 'primary.main' },
+            }}
+          >
+            <AddCircle size={20} />
+            <Typography variant="caption" fontWeight={600}>{attachments.length ? 'Tambah bukti' : 'Upload bukti'}</Typography>
+            <input hidden type="file" multiple accept={PROOF_ACCEPT} disabled={disabled} aria-label="Upload bukti pembayaran"
+              onChange={(event) => { upload(event.target.files); event.target.value = ''; }} />
           </Box>
-        ) : <Typography variant="caption" color="text.secondary">Anda tidak memiliki izin upload bukti.</Typography>}
-        {action ? <Stack spacing={1} sx={{ mt: 1 }} aria-live="polite"><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={14} /><Typography variant="caption">{action}…</Typography></Stack><LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={progress} /></Stack> : null}
-        {draftWarning ? <Alert severity="warning" sx={{ mt: 1 }}>{draftWarning}</Alert> : null}
-        {drafts.length ? (
-          <Alert severity="info" sx={{ mt: 1 }}>
-            {drafts.length} bukti lokal lama belum tersimpan ke server.
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
-              {drafts.map((proof, index) => <Box key={index} component="img" src={proof.dataUrl} alt={proof.name || 'Draft bukti'} sx={{ width: 48, height: 40, objectFit: 'cover', borderRadius: 1 }} />)}
-            </Stack>
-            {permissions.can_upload_attachment ? <Button size="small" disabled={disabled} onClick={uploadDrafts}>Unggah draft ke server</Button> : null}
-          </Alert>
         ) : null}
-      </Grid>
-    </>
+      </Stack>
+      {canUpload ? (
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+          JPG, PNG, WEBP, HEIC · maks. 5 MB per file · pilih beberapa sekaligus atau seret ke sini.
+        </Typography>
+      ) : (
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: attachments.length ? 1 : 0 }}>
+          {attachments.length ? '' : 'Belum ada bukti pembayaran. '}Anda tidak memiliki izin upload bukti.
+        </Typography>
+      )}
+      {action ? <Stack spacing={1} sx={{ mt: 1 }} aria-live="polite"><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={14} /><Typography variant="caption">{action}…</Typography></Stack><LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={progress} /></Stack> : null}
+      {draftWarning ? <Alert severity="warning" sx={{ mt: 1 }}>{draftWarning}</Alert> : null}
+      {drafts.length ? (
+        <Alert severity="info" sx={{ mt: 1 }}>
+          {drafts.length} bukti lokal lama belum tersimpan ke server.
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+            {drafts.map((proof, index) => <Box key={index} component="img" src={proof.dataUrl} alt={proof.name || 'Draft bukti'} sx={{ width: 48, height: 40, objectFit: 'cover', borderRadius: 1 }} />)}
+          </Stack>
+          {canUpload ? <Button size="small" disabled={disabled} onClick={uploadDrafts}>Unggah draft ke server</Button> : null}
+        </Alert>
+      ) : null}
+    </Grid>
   );
 }

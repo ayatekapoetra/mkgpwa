@@ -56,7 +56,7 @@ export default function SecAlur() {
             <>Jadwal termin faktur kredit ikut menyesuaikan jatuh tempo baru. Faktur tunai tidak diubah.</>,
             <>Lampiran tertaut ke faktur, jadi bisa dilihat dari <Ui>Faktur Pembelian</Ui>.</>,
             <><b>PO cara lama:</b> data dikirim ke mkgkeu untuk memperbarui buku bantu hutang (no invoice dan jatuh tempo). <b>Tidak ada jurnal baru</b>, karena hutangnya sudah dijurnal saat PO di-close.</>,
-            <><b>PO cara baru (utang saat DO):</b> mkgkeu membuat jurnal hutang pemasok (langsung posted): Utang Belum Ditagih yang terbentuk saat DO dipindah ke akun hutang kategori pemasok, ditambah PPN dan selisih harga. Uang muka (DP) yang sudah dibayar dipotong. Nilai faktur PO disesuaikan menjadi nilai tagihan.</>,
+            <><b>PO cara baru (utang saat DO):</b> mkgkeu membuat jurnal hutang pemasok berstatus Disetujui, lalu di-post akuntan: Utang Belum Ditagih yang terbentuk saat DO dipindah ke akun hutang kategori pemasok, ditambah PPN dan selisih harga. Uang muka (DP) yang sudah dibayar dipotong. Nilai faktur PO disesuaikan menjadi nilai tagihan.</>,
             <>Faktur PO terkunci: tidak bisa diubah, di-rollback, atau di-void sebelum Invoice Masukan dibatalkan. Koreksi Faktur tetap bisa.</>,
           ]} />
         </Grid>
@@ -89,7 +89,7 @@ export default function SecAlur() {
             { no: 1, tahap: "Sebelum invoice datang", po: "PO dibuat dan di-close; faktur PO terbentuk. Cara lama: jurnal hutang terbentuk saat close. Cara baru: jurnal terbentuk saat DO (Persediaan Dalam Perjalanan / Utang Belum Ditagih).", mitra: "Unit mitra bekerja; timesheet tercatat. Belum ada hutang di sistem." },
             { no: 2, tahap: "Invoice diterima", po: "Finance mencari PO, mencocokkan item, mengisi no invoice pemasok.", mitra: "Finance mengisi invoice: unit, jam/ritase, harga, pajak." },
             { no: 3, tahap: "Pemeriksaan", po: "Penyetuju mencocokkan dengan dokumen fisik, lalu Setujui.", mitra: "Penyetuju mencocokkan dengan timesheet, lalu Setujui." },
-            { no: 4, tahap: "Akuntansi", po: "Cara lama: buku bantu hutang diperbarui (no invoice, jatuh tempo). Cara baru: jurnal Utang Belum Ditagih → hutang pemasok dibuat dan langsung posted.", mitra: "Jurnal hutang dibuat, lalu di-post akuntan." },
+            { no: 4, tahap: "Akuntansi", po: "Cara lama: buku bantu hutang diperbarui (no invoice, jatuh tempo). Cara baru: jurnal Utang Belum Ditagih → hutang pemasok dibuat (Disetujui), lalu di-post akuntan.", mitra: "Jurnal hutang dibuat, lalu di-post akuntan." },
             { no: 5, tahap: "Pembayaran", po: "Kasir membayar faktur PO seperti biasa (penerima pemasok).", mitra: "Kasir membayar faktur mitra (penerima Mitra, rekening mitra)." },
             { no: 6, tahap: "Faktur pajak", po: "Akuntan mencatat penerimaan faktur pajak di mkgkeu.", mitra: "Sama. Bila no faktur pajak belum ada saat disetujui, PPN dicatat sementara di PPN Masukan - Pending." },
           ]}
