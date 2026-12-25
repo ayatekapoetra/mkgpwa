@@ -10,8 +10,9 @@ import BtnBack from "components/BtnBack";
 import { APP_DEFAULT_PATH } from "config";
 import { openNotification } from "api/notification";
 import { usePublicBisnis } from "api/bisnis-unit";
-import { saveTransferKasBank, useTransferKasBankAccess, useTransferKasBankDetail, useTransferKasBankOptions } from "api/transfer-kasbank";
+import { saveTransferKasBank, uploadTransferKasBankAttachments, useTransferKasBankAccess, useTransferKasBankDetail, useTransferKasBankOptions } from "api/transfer-kasbank";
 import { unitsForNewDocument } from "utils/business-unit-policy";
+import ProofPicker, { PROOF_MAX_FILES } from "./proof-picker";
 import { BASE, DIRECTIONS, EMPTY_FORM, formFromDoc, money, parseAmount, payloadFromForm, saldoEffect, walletRoles } from "./utils";
 
 const byId = (rows, id) => (rows || []).find((r) => String(r.id) === String(id)) || null;
@@ -37,6 +38,7 @@ export default function TransferKasBankForm() {
   const [values, setValues] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState([]);
+  const [proofs, setProofs] = useState([]);
   const loadedRef = useRef(false);
   const { bisnisUnit } = usePublicBisnis();
   const units = Array.isArray(bisnisUnit) ? bisnisUnit : bisnisUnit?.rows || [];
@@ -74,8 +76,25 @@ export default function TransferKasBankForm() {
       const body = payloadFromForm(values);
       if (id) body.expected_revision = doc?.revision;
       const { rows } = await saveTransferKasBank(id, body);
-      openNotification({ open: true, title: "Berhasil", message: `Draf ${rows?.kode || ""} tersimpan. Lampirkan bukti transfer lalu Ajukan.`, alert: { color: "success" } });
-      router.push(`${BASE}/${rows?.id || id}`);
+      const docId = rows?.id || id;
+      const kode = rows?.kode || doc?.kode || "";
+      // Bukti diunggah setelah draf ada (endpoint lampiran butuh id). Gagal unggah tidak membatalkan draf.
+      let uploadError = null;
+      if (proofs.length && docId) {
+        try {
+          await uploadTransferKasBankAttachments(docId, proofs);
+        } catch (err) {
+          uploadError = err;
+        }
+      }
+      if (uploadError) {
+        openNotification({ open: true, title: "Bukti belum terunggah", message: `Draf ${kode} tersimpan, tetapi bukti gagal diunggah: ${uploadError.message}. Unggah ulang di halaman detail.`, alert: { color: "warning" } });
+      } else {
+        const hasProof = proofs.length > 0 || (doc?.files?.length || 0) > 0;
+        const note = proofs.length ? ` dengan ${proofs.length} bukti` : "";
+        openNotification({ open: true, title: "Berhasil", message: `Draf ${kode} tersimpan${note}. ${hasProof ? "Periksa lalu Ajukan." : "Lampirkan bukti transfer lalu Ajukan."}`, alert: { color: "success" } });
+      }
+      router.push(`${BASE}/${docId}`);
     } catch (err) {
       setErrors(err.errors?.length ? err.errors : [{ code: err.code, message: err.message }]);
       openNotification({ open: true, title: "Gagal", message: err.message, alert: { color: "error" } });
@@ -106,13 +125,7 @@ export default function TransferKasBankForm() {
       <Breadcrumbs custom heading={id ? `Ubah ${doc?.kode || "draf"}` : "Catat Transfer Bank-Kas"} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Transfer Bank-Kas", to: BASE }, { title: id ? "Ubah" : "Buat" }]} />
       <MainCard title={<BtnBack href={id ? `${BASE}/${id}` : BASE} />}>
         {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah transfer bank-kas.</Alert> : null}
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={4}>
-            <TextField select fullWidth size="small" label="Bisnis unit *" value={values.bisnis_id} disabled={Boolean(id)} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
-              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, bank_id: "", kas_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
-              {unitsForNewDocument(units, values.bisnis_id).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.initial || b.kode} — {b.name}</MenuItem>)}
-            </TextField>
-          </Grid>
+        <Grid container spacing={2} mb={3}>
           <Grid item xs={12} md={5}>
             <ToggleButtonGroup exclusive fullWidth size="small" color="primary" value={values.direction}
               onChange={(_, v) => v && setValues((prev) => ({ ...prev, direction: v }))}>
@@ -123,6 +136,14 @@ export default function TransferKasBankForm() {
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
+          </Grid>
+        </Grid>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={4}>
+            <TextField select fullWidth size="small" label="Bisnis unit *" value={values.bisnis_id} disabled={Boolean(id)} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
+              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, bank_id: "", kas_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
+              {unitsForNewDocument(units, values.bisnis_id).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.initial || b.kode} — {b.name}</MenuItem>)}
+            </TextField>
           </Grid>
           <Grid item xs={12} md={3}>
             <TextField fullWidth size="small" type="date" label="Tanggal transfer *" InputLabelProps={{ shrink: true }} value={values.out_date} onChange={set("out_date")}
@@ -190,10 +211,20 @@ export default function TransferKasBankForm() {
         {[bank, kas].filter((w) => w && !w.submittable).map((w) => (
           <Alert key={w.name} severity="warning" sx={{ mt: 1 }}>{w.name} belum dipetakan di mkgkeu — draf bisa disimpan, tetapi belum bisa diajukan.</Alert>
         ))}
+        <Stack spacing={1} mt={3}>
+          <Typography variant="subtitle1">Bukti transfer / slip setoran</Typography>
+          {id && doc?.files?.length ? (
+            <Typography variant="caption" color="text.secondary">Sudah ada {doc.files.length} lampiran tersimpan (kelola di halaman detail). File di bawah akan ditambahkan.</Typography>
+          ) : (
+            <Typography variant="caption" color="text.secondary">Wajib ada sebelum transfer diajukan. Bisa juga dilampirkan nanti di halaman detail.</Typography>
+          )}
+          <ProofPicker files={proofs} onChange={setProofs} disabled={!allowed || saving} room={Math.max(0, PROOF_MAX_FILES - (doc?.files?.length || 0))} />
+        </Stack>
+
         {errors.length && !errors.some((e) => e.field) ? <Alert severity="error" sx={{ mt: 2 }}>{errors[0].message}</Alert> : null}
 
         <Stack direction="row" justifyContent="flex-end" spacing={1.5} mt={3}>
-          <Button variant="contained" onClick={submit} disabled={!allowed || saving} data-testid="trf-save">{saving ? "Menyimpan…" : "Simpan Draf"}</Button>
+          <Button variant="contained" onClick={submit} disabled={!allowed || saving} data-testid="trf-save">{saving ? (proofs.length ? "Menyimpan & mengunggah…" : "Menyimpan…") : proofs.length ? `Simpan Draf + ${proofs.length} Bukti` : "Simpan Draf"}</Button>
         </Stack>
       </MainCard>
     </>
