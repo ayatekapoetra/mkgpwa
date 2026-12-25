@@ -32,7 +32,6 @@ const ERRORS = [
   { pesan: "Sebagian nilai item ini sudah dibayar (sisa yang bisa ditagih Rp …); kurangi qty ditagih", sebab: "PO cara baru, faktur tunai: sebagian barang sudah dibayar kasir sebelum invoice dicatat.", solusi: "Kurangi qty ditagih sampai nilainya tidak melebihi sisa yang disebut." },
   { pesan: "Invoice sudah dibayar (utang usaha). Batalkan pembayaran lebih dulu.", sebab: "PO cara baru: membatalkan Invoice Masukan yang hutangnya sudah dibayar.", solusi: "Batalkan pembayarannya di Orders Payments dulu." },
   { pesan: "Nilai invoice lebih kecil dari pembayaran yang sudah tercatat atas faktur ini", sebab: "PO cara baru: total invoice lebih kecil dari yang sudah dibayar kasir atas faktur itu.", solusi: "Periksa nilai invoice. Bila benar lebih kecil, koordinasikan pengembalian dana dengan akuntan sebelum mencatat." },
-  { pesan: "Transaksi pembelian PT ini sedang dikunci untuk migrasi akuntansi. Coba lagi setelah migrasi selesai.", sebab: "PT sedang dipindah ke cara baru (migrasi pengakuan utang saat DO), biasanya di luar jam kerja.", solusi: "Tunggu pengumuman migrasi selesai, lalu ulangi." },
 ];
 
 const FAQ = [

@@ -37,7 +37,7 @@ export default function P2pAllocationPanel({ row, onChange }) {
         </Stack>
         {row.invoice_required && !row.is_down_payment ? (
           <Alert severity="warning" sx={{ py: 0 }}>
-            Faktur kredit ini belum punya Invoice Masukan. Bila tetap dibayar, bagian yang belum ditagih dicatat sebagai uang muka (atau ditolak, tergantung Pengaturan P2P).
+            Faktur kredit ini belum punya Invoice Masukan. Bila tetap dibayar, bagian yang belum ditagih dicatat sebagai uang muka.
           </Alert>
         ) : null}
         {!cash ? (

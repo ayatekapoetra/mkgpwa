@@ -53,11 +53,11 @@ export default function SecRingkasan() {
           ]}
         />
         <Callout type="info" title="PO cara lama dan PO cara baru">
-          Mulai berlakunya pengakuan utang saat DO (direncanakan untuk PO yang di-close sejak 1 Januari 2027, aktif setelah migrasi per PT),
-          ada dua macam PO. <b>PO cara lama</b>: hutang dijurnal saat PO di-close. <b>PO cara baru</b>: saat PO di-close belum ada jurnal;
+          Pengakuan utang saat DO berlaku otomatis untuk PO PT MKG dan MTK yang <b>di-close mulai 1 Januari 2027</b>. PO yang di-close
+          sebelumnya tetap memakai cara lama sampai selesai. Jadi untuk sementara ada dua macam PO. <b>PO cara lama</b>: hutang dijurnal saat PO di-close. <b>PO cara baru</b>: saat PO di-close belum ada jurnal;
           hutang diakui saat pemasok menyerahkan barang (Delivery Order) sebagai <b>Utang Belum Ditagih</b>, lalu menjadi hutang pemasok saat
-          Invoice Masukan disetujui. Form Invoice Masukan untuk PO cara baru menampilkan kotak <Ui>Jurnal saat disetujui (utang diakui saat DO)</Ui>.
-          Cara yang berlaku per PT dapat dilihat akuntan di <Ui>Akuntansi › Pengaturan P2P</Ui>.
+          Invoice Masukan disetujui. Form Invoice Masukan untuk PO cara baru menampilkan kotak <Ui>Jurnal saat disetujui (utang diakui saat DO)</Ui>,
+          dan detail Faktur Pembelian-nya menampilkan panel <Ui>Utang diakui saat DO</Ui>.
         </Callout>
       </DocSection>
 

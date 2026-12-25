@@ -3,7 +3,7 @@ import useSWR from 'swr';
 
 import axiosServices, { fetcher } from 'utils/axios';
 
-// PRD-P2PAP-001 Tahap 2 — Tutup Selisih Kirim (FR-2.6), Pengaturan P2P (FR-2.1), Rekonsiliasi Pembelian (FR-2.11).
+// PRD-P2PAP-001 Tahap 2 — Tutup Selisih Kirim (FR-2.6) & posisi P2P per item PO (panel Faktur Pembelian).
 export const endpoints = {
   shortClose: '/scm/short-close',
   shortCloseAccess: '/scm/short-close/access',
@@ -12,13 +12,8 @@ export const endpoints = {
   shortCloseAction: (id, action) => `/scm/short-close/${id}/${action}`,
   shortCloseAttachments: (id) => `/scm/short-close/${id}/attachments`,
   accountingAccess: '/accounting/p2p/access',
-  settings: '/accounting/p2p-settings',
-  settingsHistories: (bisnisId) => `/accounting/p2p-settings/${bisnisId}/histories`,
-  settingsUpdate: (bisnisId) => `/accounting/p2p-settings/${bisnisId}`,
   poItems: '/accounting/p2p/po-items',
-  poItemLedger: (poitemId) => `/accounting/p2p/po-items/${poitemId}/ledger`,
-  report: (name) => `/accounting/p2p/reports/${name}`,
-  reportExport: (name) => `/accounting/p2p/reports/${name}/export`
+  poItemLedger: (poitemId) => `/accounting/p2p/po-items/${poitemId}/ledger`
 };
 
 const swrOptions = { revalidateOnFocus: false, keepPreviousData: true };
@@ -100,37 +95,15 @@ export function uploadShortCloseAttachments(id, files) {
   return request('post', endpoints.shortCloseAttachments(id), form, { headers: { 'Content-Type': 'multipart/form-data' } });
 }
 
-/* ---------------------------------------------------------------- Akuntansi P2P ---------------------------------------------------------------- */
+/* ------------------------------------------------- Posisi P2P per item PO (hak: menu Faktur Pembelian) ------------------------------------------------- */
 
 export function useP2pAccountingAccess() {
   const { rows, loading, error } = useRows(endpoints.accountingAccess);
   return { permissions: rows || {}, loading, error };
 }
 
-export const useP2pSettings = (enabled = true) => useRows(endpoints.settings, enabled);
-export const useP2pSettingsHistories = (bisnisId) => useRows(bisnisId ? endpoints.settingsHistories(bisnisId) : null, Boolean(bisnisId));
-export const updateP2pSettings = (bisnisId, values) => request('put', endpoints.settingsUpdate(bisnisId), values);
-
 export const useP2pPoItems = (params, enabled = true) => useRows(`${endpoints.poItems}${buildQuery(params)}`, enabled);
 export const useP2pPoItemLedger = (poitemId) => useRows(poitemId ? endpoints.poItemLedger(poitemId) : null, Boolean(poitemId));
-export const useP2pReport = (name, params, enabled = true) => useRows(`${endpoints.report(name)}${buildQuery(params)}`, enabled && Boolean(name));
-
-export async function downloadP2pReport(name, params = {}) {
-  try {
-    const response = await axiosServices.get(`${endpoints.reportExport(name)}${buildQuery(params)}`, { responseType: 'blob', skipOfflineQueue: true, skipRetry: true, timeout: 120000 });
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `p2p-${name}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(url);
-  } catch (error) {
-    throw p2pError(error, 'Gagal mengunduh laporan');
-  }
-}
-
 /* ---------------------------------------------------------------- format ---------------------------------------------------------------- */
 
 export function money(value) {
