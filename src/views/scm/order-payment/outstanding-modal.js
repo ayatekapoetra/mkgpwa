@@ -544,6 +544,16 @@ export default function OutstandingModal({
                               "& .MuiChip-label": { px: 1, fontSize: 11 },
                             }}
                           />
+                          {row.recognition_mode === "ACCRUAL_DO" ? (
+                            <Chip
+                              size="small"
+                              color={row.invoice_required ? "warning" : "primary"}
+                              variant="outlined"
+                              title={`Perkiraan: utang usaha ${money(row.settlement_preview?.ap)} · belum ditagih ${money(row.settlement_preview?.accrual)} · uang muka ${money(row.settlement_preview?.advance)}`}
+                              label={row.invoice_required ? "Utang saat DO · belum ada invoice" : "Utang saat DO"}
+                              sx={{ mt: 0.5, ml: 0.5, height: 20, "& .MuiChip-label": { px: 1, fontSize: 11 } }}
+                            />
+                          ) : null}
                         </td>
                         <td>
                           <Stack direction="column" spacing={0.5}>

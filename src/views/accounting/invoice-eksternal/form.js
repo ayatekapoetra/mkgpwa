@@ -21,6 +21,7 @@ import PurchaseSection from "./purchase-section";
 import PoSearch from "./po-search";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
+import JournalPreview from "./journal-preview";
 
 const EMPTY = {
   jenis: "SEWA_DT", bisnis_id: "", division_code: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
@@ -373,7 +374,9 @@ export default function InvoiceEksternalForm() {
               <TotalRow label="Total tagihan" value={money(preview?.grandtotal)} bold />
               <TotalRow label={`PPh dipotong ${preview?.pph_type && preview.pph_type !== "NONE" ? `${preview.pph_type} ${preview.pph_rate}%` : ""}${preview?.pph_tanpa_npwp === "Y" ? " (tanpa NPWP)" : ""}`} value={`− ${money(preview?.pph_rp)}`} />
               <Divider sx={{ my: 1 }} />
+              {Number(preview?.dp_applied) > 0 ? <TotalRow label="Potong uang muka (DP)" value={`− ${money(preview?.dp_applied)}`} /> : null}
               <TotalRow label={purchase ? "Netto dibayar ke pemasok" : "Netto dibayar ke mitra"} value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              {preview?.recognition_mode === "ACCRUAL_DO" ? <JournalPreview rows={preview?.journal_preview} dpApplied={preview?.dp_applied} /> : null}
             </Box>
           </Grid>
         </Grid>

@@ -6,11 +6,13 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   Divider,
+  FormControlLabel,
   Grid,
   InputAdornment,
   Stack,
@@ -43,6 +45,8 @@ export default function AddItemDialog({
   const [hargaStn, setHargaStn] = useState('');
   const [description, setDescription] = useState('');
   const [faktur, setFaktur] = useState(null);
+  // PRD-P2PAP-001 FR-2.8: tandai DP (faktur kredit yang utangnya diakui saat DO; divalidasi server).
+  const [isDownPayment, setIsDownPayment] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -64,6 +68,7 @@ export default function AddItemDialog({
     setHargaStn('');
     setDescription('');
     setFaktur(null);
+    setIsDownPayment(false);
     setError('');
   };
 
@@ -97,6 +102,7 @@ export default function AddItemDialog({
         harga_stn: Number(hargaStn),
         description: description ? description.trim() : (itemType === 'expense' ? 'Biaya transfer admin bank' : undefined),
         trx_beli: itemType === 'invoice' && faktur ? Number(faktur.trx_beli || faktur.id) : undefined,
+        ...(itemType === 'invoice' && isDownPayment ? { is_down_payment: 'Y' } : {}),
       };
 
       if (onAddLocal) {
@@ -121,11 +127,12 @@ export default function AddItemDialog({
       }
 
       const updated = await addOrderPaymentItem(paymentId, payload);
+      const warnings = Array.isArray(updated?.warnings) ? updated.warnings : [];
       openNotification({
         open: true,
         title: 'Berhasil',
-        message: 'Item pembayaran berhasil ditambahkan',
-        alert: { color: 'success' },
+        message: warnings.length ? `Item ditambahkan. Perhatian: ${warnings.map((w) => w.message).join(' ')}` : 'Item pembayaran berhasil ditambahkan',
+        alert: { color: warnings.length ? 'warning' : 'success' },
       });
       reset();
       onClose();
@@ -398,6 +405,12 @@ export default function AddItemDialog({
                   noOptionsText="Belum ada faktur pada transaksi ini"
                 />
               )}
+              {itemType === 'invoice' && !onAddLocal ? (
+                <FormControlLabel
+                  control={<Checkbox size="small" checked={isDownPayment} onChange={(e) => setIsDownPayment(e.target.checked)} />}
+                  label="Pembayaran DP (hanya faktur kredit yang utangnya diakui saat DO)"
+                />
+              ) : null}
             </Stack>
           </Box>
 

@@ -136,7 +136,7 @@ export default function FormCreateScreen() {
         }))
       };
 
-      await axiosServices.post('/scm/delivery-order/create', payload, {
+      const response = await axiosServices.post('/scm/delivery-order/create', payload, {
         skipOfflineQueue: true,
         headers: {
           'Idempotency-Key': submissionKey.current,
@@ -144,7 +144,18 @@ export default function FormCreateScreen() {
         }
       });
       submissionKey.current = uuidv4();
-      openNotification(msgSuccess);
+      // PRD-P2PAP-001 FR-2.3: DO atas PO mode baru langsung dicatat sebagai utang belum ditagih / uang muka terpakai.
+      const accounting = response?.data?.rows?.accounting;
+      if (accounting?.status === 'ENQUEUED') {
+        const rp = (v) => Number(v || 0).toLocaleString('id-ID');
+        openNotification({
+          ...msgSuccess,
+          message: `Delivery Order dibuat dan dicatat ke akuntansi (tgl jurnal ${accounting.posting_date}${accounting.posting_date_shifted ? ', digeser ke periode terbuka' : ''}): `
+            + `dalam perjalanan Rp ${rp(accounting.transit_amount)}, utang belum ditagih Rp ${rp(accounting.accrual_amount)}, uang muka terpakai Rp ${rp(accounting.advance_applied)}.`
+        });
+      } else {
+        openNotification(msgSuccess);
+      }
       router.push('/delivery-order');
     } catch (error) {
       // PRD-P2PAP-001 FR-0.5: server meminta alasan (mundur > batas hari bisnis / sebelum PO close).

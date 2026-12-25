@@ -23,6 +23,7 @@ import FormikFormCreate from './form';
 import AlertNotification from 'components/@extended/AlertNotification';
 import { openNotification } from 'api/notification';
 import { useShowDeliveryOrder } from 'api/delivery-order';
+import Alert from '@mui/material/Alert';
 
 const breadcrumbLinks = [
   { title: 'Home', to: APP_DEFAULT_PATH },
@@ -75,17 +76,47 @@ export default function FormShowScreen() {
     // }
   };
 
+  // PRD-P2PAP-001 FR-2.4: DO yang sudah dicatat sebagai utang/uang muka wajib diberi alasan pembatalan.
+  const accounting = initialValues?.accounting || null;
+  const accountingActive = accounting?.accounting_status === 'ENQUEUED' && !accounting?.cancelled_at;
+
+  const askReason = () => {
+    const text = window.prompt('DO ini sudah dicatat ke akuntansi (utang belum ditagih / uang muka). Tulis alasan pembatalan (minimal 10 karakter):', '');
+    if (text === null) return null;
+    if (text.trim().length < 10) {
+      window.alert('Alasan minimal 10 karakter.');
+      return null;
+    }
+    return text.trim();
+  };
+
   const onDeleteHandle = async () => {
-    const confirmed = window.confirm('Hapus delivery order ini?');
-    if (!confirmed || isDeleting) return;
+    if (isDeleting) return;
+    let reason;
+    if (accountingActive) {
+      reason = askReason();
+      if (!reason) return;
+    } else if (!window.confirm('Hapus delivery order ini?')) {
+      return;
+    }
 
     setIsDeleting(true);
     try {
-      await axiosServices.post(`/scm/delivery-order/${id}/destroy`);
+      let response;
+      try {
+        response = await axiosServices.post(`/scm/delivery-order/${id}/destroy`, reason ? { reason } : {});
+      } catch (error) {
+        const code = error?.diagnostic?.code || error?.response?.data?.diagnostic?.code;
+        if (code !== 'DO_CANCEL_REASON_REQUIRED' || reason) throw error;
+        reason = askReason();
+        if (!reason) return;
+        response = await axiosServices.post(`/scm/delivery-order/${id}/destroy`, { reason });
+      }
+      const cancelled = response?.data?.rows?.accounting;
       openNotification({
         open: true,
         title: 'success',
-        message: 'Delivery Order berhasil dihapus...',
+        message: cancelled ? 'Delivery Order dibatalkan; jurnal pembalik dikirim ke akunting.' : 'Delivery Order berhasil dihapus...',
         alert: { color: 'success' }
       });
       router.push('/delivery-order');
@@ -93,7 +124,7 @@ export default function FormShowScreen() {
       openNotification({
         open: true,
         title: 'error',
-        message: error?.diagnostic?.error || error?.message || 'Delivery Order gagal dihapus...',
+        message: error?.diagnostic?.error || error?.response?.data?.diagnostic?.error || error?.message || 'Delivery Order gagal dihapus...',
         alert: { color: 'error' }
       });
     } finally {
@@ -106,6 +137,13 @@ export default function FormShowScreen() {
       <Breadcrumbs custom heading={'Detail Delivery Order'} links={breadcrumbLinks} />
       <MainCard title={<BtnBack href={'/delivery-order'} />} content={true}>
         <AlertNotification />
+        {accounting && accounting.accounting_status && accounting.accounting_status !== 'NOT_APPLICABLE' ? (
+          <Alert severity={accounting.cancelled_at ? 'warning' : 'info'} sx={{ mb: 2 }}>
+            {accounting.cancelled_at
+              ? `DO dibatalkan ${String(accounting.cancelled_at).slice(0, 10)}: ${accounting.cancel_reason || '-'}. Jurnal pembalik dikirim ke akunting.`
+              : `Dicatat ke akuntansi (utang diakui saat DO) — tanggal jurnal ${accounting.posting_date || '-'}: barang dalam perjalanan Rp ${Number(accounting.transit_amount || 0).toLocaleString('id-ID')}, utang belum ditagih Rp ${Number(accounting.accrual_amount || 0).toLocaleString('id-ID')}, uang muka terpakai Rp ${Number(accounting.advance_applied || 0).toLocaleString('id-ID')}.`}
+          </Alert>
+        ) : null}
         <Formik initialValues={initialValues} validationSchema={validationSchema} enableReinitialize={true} onSubmit={onSubmitHandle}>
           {(formikProps) => {
             return !dataLoading && <FormikFormCreate {...formikProps} onDelete={onDeleteHandle} isDeleting={isDeleting} />;

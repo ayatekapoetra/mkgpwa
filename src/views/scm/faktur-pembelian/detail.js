@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import DetailActions from "./DetailActions";
+import P2pPanel from "./P2pPanel";
 import { useParams } from "next/navigation";
 import {
   Alert,
@@ -486,6 +487,7 @@ export default function FakturPembelianDetailPage() {
             </Card>
           </Grid>
         </Grid>
+        <P2pPanel poId={header.reff_po} fakturId={header.id || id} />
       </MainCard>
 
       <CorrectionFormDialog

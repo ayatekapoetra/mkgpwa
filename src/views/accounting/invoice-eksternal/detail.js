@@ -20,6 +20,7 @@ import {
 } from "api/invoice-eksternal";
 import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, STATUS_META, formatDate, formatDateTime, isPurchaseJenis, money } from "./utils";
 import AttachmentGallery from "./attachments";
+import JournalPreview from "./journal-preview";
 
 const ACTIONS = {
   submit: { label: "Ajukan", needsReason: false, color: "primary", confirm: "Ajukan invoice ini untuk disetujui? Lampiran wajib harus sudah lengkap." },
@@ -214,6 +215,7 @@ export default function InvoiceEksternalDetail() {
                   <Divider />
                   <Stack direction="row" justifyContent="space-between"><Typography variant="subtitle1" color="primary.main">Netto dibayar</Typography><Typography variant="subtitle1" color="primary.main">Rp {money(inv.netto_bayar)}</Typography></Stack>
                 </Stack>
+                {purchase ? <JournalPreview rows={inv.journal_preview} dpApplied={inv.dp_applied} /> : null}
               </Box>
               {inv.faktur ? (
                 <Alert severity="success" sx={{ mt: 2 }}>
