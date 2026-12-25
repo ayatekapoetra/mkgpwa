@@ -24,7 +24,7 @@ import JournalPreview from "./journal-preview";
 
 const ACTIONS = {
   submit: { label: "Ajukan", needsReason: false, color: "primary", confirm: "Ajukan invoice ini untuk disetujui? Lampiran wajib harus sudah lengkap." },
-  approve: { label: "Setujui", needsReason: false, color: "success", confirm: "Setujui invoice? Faktur hutang akan terbentuk dan dikirim ke akuntansi." },
+  approve: { label: "Setujui", needsReason: false, color: "success", confirm: "Setujui invoice? Faktur hutang akan terbentuk, dikirim ke akuntansi, dan rencana pembayaran (draft) dibuat otomatis untuk kasir." },
   return: { label: "Kembalikan ke draf", needsReason: true, color: "warning" },
   reject: { label: "Tolak", needsReason: true, color: "error" },
   cancel: { label: "Batalkan", needsReason: true, color: "error" },
@@ -66,8 +66,15 @@ export default function InvoiceEksternalDetail() {
     setBusy(true);
     setErrors([]);
     try {
-      await invoiceEksternalAction(id, dialog, { expected_revision: inv.revision, ...(def.needsReason ? { reason: reason.trim() } : {}) });
-      openNotification({ open: true, title: "Berhasil", message: `${def.label} berhasil`, alert: { color: "success" } });
+      const res = await invoiceEksternalAction(id, dialog, { expected_revision: inv.revision, ...(def.needsReason ? { reason: reason.trim() } : {}) });
+      const plan = dialog === "approve" ? res?.payment_plan : null;
+      if (plan?.status === "FAILED") {
+        openNotification({ open: true, title: "Disetujui", message: `Invoice disetujui, tetapi rencana pembayaran gagal dibuat otomatis: ${plan.message}. Buat manual dari Faktur Pembelian.`, alert: { color: "warning" } });
+      } else {
+        const planText = plan?.status === "CREATED" ? ` Rencana pembayaran ${plan.kdbayar || ""} (draft) dibuat untuk kasir.`
+          : plan?.status === "SKIPPED" ? ` ${plan.message}.` : "";
+        openNotification({ open: true, title: "Berhasil", message: `${def.label} berhasil.${planText}`, alert: { color: "success" } });
+      }
       setDialog(null);
       setReason("");
       reload();
@@ -246,7 +253,7 @@ export default function InvoiceEksternalDetail() {
         <DialogTitle>{dialog ? ACTIONS[dialog].label : ""}</DialogTitle>
         <DialogContent>
           {dialog === "approve" && purchase ? (
-            <Typography mb={2}>Setujui invoice? Faktur PO {inv.faktur?.kdfb || ""} akan dilengkapi (no invoice, tanggal, jatuh tempo) dan detailnya dikirim ke akuntansi. Tidak ada jurnal baru — jurnal hutang sudah terbentuk saat PO close.</Typography>
+            <Typography mb={2}>Setujui invoice? Faktur PO {inv.faktur?.kdfb || ""} akan dilengkapi (no invoice, tanggal, jatuh tempo) dan detailnya dikirim ke akuntansi. {inv.recognition_mode === "ACCRUAL_DO" ? "Utang usaha diakui dari utang belum ditagih (jurnal Invoice Masukan)." : "Tidak ada jurnal baru — jurnal hutang sudah terbentuk saat PO close."} Rencana pembayaran (draft) untuk sisa faktur dibuat otomatis untuk kasir.</Typography>
           ) : dialog && ACTIONS[dialog].confirm ? <Typography mb={2}>{ACTIONS[dialog].confirm}</Typography> : null}
           {dialog === "approve" && a.approve_is_override ? (
             <Alert severity="warning" sx={{ mb: 2 }}>

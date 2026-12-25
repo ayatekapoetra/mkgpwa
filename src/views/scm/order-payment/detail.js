@@ -7,7 +7,6 @@ import moment from "moment";
 import "moment/locale/id";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
-import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import {
   Alert,
   Autocomplete,
@@ -64,6 +63,8 @@ import MainCard from "components/MainCard";
 import BtnBack from "components/BtnBack";
 import { APP_DEFAULT_PATH } from "config";
 import PaymentProofManager from './PaymentProofManager';
+import PostSuccessDialog from './PostSuccessDialog';
+import { PreviousFilesPanel } from './document-tiles';
 import AddItemDialog from './AddItemDialog';
 import { paymentProofStorageKey, applyPaymentAttachmentChange } from './payment-proofs';
 import { canRescheduleDueDate } from "./rescheduleDueDateHelpers";
@@ -113,19 +114,6 @@ const attachmentUrl = (attachment) =>
   attachment?.download_url ||
   attachment?.path ||
   "";
-
-const attachmentName = (attachment, index) =>
-  attachment?.name ||
-  attachment?.filename ||
-  attachment?.original_name ||
-  attachment?.file_name ||
-  `Berkas ${index + 1}`;
-
-const isImageAttachment = (attachment) => {
-  const type = String(attachment?.datatype || attachment?.mime_type || attachment?.type || "").toLowerCase();
-  const url = attachmentUrl(attachment).toLowerCase();
-  return type.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|heic)(\?|$)/i.test(url);
-};
 
 function Field({ label, value, inverse = false, fill = false, children }) {
   return (
@@ -351,57 +339,6 @@ function ReferenceLink({ href, children, inverse = false }) {
   );
 }
 
-function AttachmentGallery({ attachments = [], empty = "Belum ada dokumen", accent = "divider" }) {
-  const visible = attachments.filter((attachment) => attachmentUrl(attachment));
-  if (!visible.length) {
-    return <Typography variant="caption" color="text.secondary">{empty}</Typography>;
-  }
-
-  return (
-    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-      {visible.map((attachment, index) => {
-        const url = attachmentUrl(attachment);
-        const name = attachmentName(attachment, index);
-        return isImageAttachment(attachment) ? (
-          <Tooltip key={`${url}-${index}`} title={`${name} · Buka berkas`}>
-            <Box
-              component="a"
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{
-                display: "block",
-                width: 86,
-                height: 64,
-                borderRadius: 1.5,
-                overflow: "hidden",
-                border: "1px solid",
-                borderColor: accent,
-                "&:hover img": { transform: "scale(1.05)" },
-              }}
-            >
-              <Box component="img" src={url} alt={name} sx={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform .2s ease" }} />
-            </Box>
-          </Tooltip>
-        ) : (
-          <Box
-            key={`${url}-${index}`}
-            component="a"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            sx={{ display: "flex", alignItems: "center", gap: 0.75, p: 0.85, border: "1px solid", borderColor: accent, borderRadius: 1.5, color: "text.primary", textDecoration: "none", maxWidth: "100%" }}
-          >
-            <Gallery size={17} />
-            <Typography variant="caption" noWrap>{name}</Typography>
-            <OpenInNewOutlinedIcon sx={{ fontSize: 15, color: "text.secondary" }} />
-          </Box>
-        );
-      })}
-    </Stack>
-  );
-}
-
 export default function OrderPaymentDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -420,6 +357,7 @@ export default function OrderPaymentDetailPage() {
   const [trxDate, setTrxDate] = useState(() => moment().utcOffset(PAYMENT_UTC_OFFSET).format("YYYY-MM-DD"));
   const [narasi, setNarasi] = useState("");
   const [posting, setPosting] = useState(false);
+  const [postResult, setPostResult] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [rollbackChecking, setRollbackChecking] = useState(false);
@@ -797,12 +735,16 @@ export default function OrderPaymentDetailPage() {
       const body = { trx_date: trxDate, narasi };
       if (walletType === "bank") body.bank_id = Number(walletId);
       else body.kas_id = Number(walletId);
-      await postOrderPayment(id, body);
-      openNotification({
-        open: true,
-        title: "Berhasil",
-        message: "Pembayaran berhasil diposting",
-        alert: { color: "success" },
+      const posted = await postOrderPayment(id, body);
+      const source = posted && typeof posted === "object" && !Array.isArray(posted) ? { ...row, ...posted } : row;
+      setPostResult({
+        kdbayar: source?.kdbayar || row?.kdbayar || "",
+        amount: source?.roundtotal || source?.total || row?.roundtotal || row?.total || 0,
+        dateLabel: `${dateId(trxDate)} (WITA)`,
+        walletLabel: [selectedWallet?.label || selectedWallet?.name, selectedWallet?.coa_kode].filter(Boolean).join(" · "),
+        party: source?.party_name || row?.party_name || source?.penerima || "",
+        invoices: paymentFakturCodes(source?.items ? source : row),
+        proofCount: (row?.payment_attachments || []).length,
       });
       await refresh();
     } catch (err) {
@@ -1036,20 +978,21 @@ export default function OrderPaymentDetailPage() {
           </Grid>
         </Box>
 
+        <PostSuccessDialog result={postResult} printing={printing} onClose={() => setPostResult(null)} onPrint={() => { void handlePrint(); }} />
+
         <Card variant="outlined" sx={{ mt: 2, borderRadius: 2.5 }}>
           <CardContent sx={{ p: { xs: 1.5, sm: 2 }, "&:last-child": { pb: { xs: 1.5, sm: 2 } } }}>
             <Stack direction="row" spacing={1} alignItems="center" mb={1.5}>
               <Gallery size={21} />
               <Box>
                 <Typography variant="subtitle1" fontWeight={800}>Dokumen Pembayaran</Typography>
-                <Typography variant="caption" color="text.secondary">Semua berkas pendukung pembayaran dalam satu header dokumen</Typography>
+                <Typography variant="caption" color="text.secondary">Berkas pendukung dari proses sebelumnya dan bukti pembayaran kasir</Typography>
               </Box>
             </Stack>
             <Divider sx={{ mb: 2 }} />
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6} md={4}>
-                <Typography variant="caption" color="text.secondary" fontWeight={800} display="block" mb={1}>Berkas dari proses sebelumnya</Typography>
-                <AttachmentGallery attachments={previousAttachments} empty="Tidak ada berkas sebelumnya" />
+            <Grid container spacing={3}>
+              <Grid item xs={12} md={6} sx={{ borderRight: { md: "1px solid" }, borderColor: { md: "divider" } }}>
+                <Box sx={{ pr: { md: 1 } }}><PreviousFilesPanel attachments={previousAttachments} /></Box>
               </Grid>
               <PaymentProofManager key={id} paymentId={id} attachments={row.payment_attachments || []} permissions={permissions}
                 busy={busy} mutationLock={mutationLock} onBusyChange={setAttachmentBusy} onChanged={updatePaymentAttachments} />
@@ -1129,11 +1072,11 @@ export default function OrderPaymentDetailPage() {
                   <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
                     <Grid container spacing={1.5}>
                       <Grid item xs={12} sm={6} md={(itemPoNumber(it) || it.po_narasi) ? 3 : 4}>
-                        <Field label="Barang / deskripsi" value={it.barang_nama || it.description || it.barang_kode || "—"} />
+                        <Field fill label="Barang / deskripsi" value={it.barang_nama || it.description || it.barang_kode || "—"} />
                       </Grid>
                       {(itemPoNumber(it) || it.po_narasi) ? (
                         <Grid item xs={12} sm={6} md={3}>
-                          <Field label="PO & Keterangan">
+                          <Field fill label="PO & Keterangan">
                             <Stack spacing={0.25}>
                               <Typography variant="body2" fontWeight={800} color="text.primary">
                                 {itemPoNumber(it) || "—"}
@@ -1156,7 +1099,7 @@ export default function OrderPaymentDetailPage() {
                         </Grid>
                       ) : null}
                       <Grid item xs={12} sm={6} md={(itemPoNumber(it) || it.po_narasi) ? 2 : 3}>
-                        <Field label="Akun debit">
+                        <Field fill label="Akun debit">
                           {it.debit_kode ? (
                             <Stack spacing={0}>
                               <Typography variant="caption" color="error.main" fontWeight={700} sx={{ lineHeight: 1.2, overflowWrap: "anywhere", wordBreak: "break-word" }}>
@@ -1171,9 +1114,9 @@ export default function OrderPaymentDetailPage() {
                           )}
                         </Field>
                       </Grid>
-                      <Grid item xs={6} sm={3} md={1}><Field label="Qty" value={it.qty} /></Grid>
-                      <Grid item xs={6} sm={3} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field label="Harga satuan" value={`Rp ${money(it.harga_stn)}`} /></Grid>
-                      <Grid item xs={12} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field label="Subtotal" value={`Rp ${money(it.subtotal)}`} /></Grid>
+                      <Grid item xs={6} sm={3} md={1}><Field fill label="Qty" value={it.qty} /></Grid>
+                      <Grid item xs={6} sm={3} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field fill label="Harga satuan" value={`Rp ${money(it.harga_stn)}`} /></Grid>
+                      <Grid item xs={12} md={(itemPoNumber(it) || it.po_narasi) ? 1.5 : 2}><Field fill label="Subtotal" value={`Rp ${money(it.subtotal)}`} /></Grid>
                     </Grid>
                     <FakturLines item={it} />
                   </CardContent>

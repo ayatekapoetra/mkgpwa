@@ -47,7 +47,7 @@ export default function P2pPanel({ poId, fakturId }) {
         </Box>
       ) : null}
       <Typography variant="caption" color="text.secondary">
-        Utang usaha baru terbentuk saat Invoice Masukan disetujui. Rekonsiliasi buku besar ada di mkgkeu (Buku Bantu › Pembelian (Utang saat DO)).
+        Utang usaha baru terbentuk saat Invoice Masukan disetujui. Rekonsiliasi buku besar ada di mkgkeu (Buku Bantu › Hutang Pemasok & Mitra › tab Utang saat DO (P2P)).
       </Typography>
     </Box>
   );

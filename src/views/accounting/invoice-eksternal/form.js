@@ -376,6 +376,11 @@ export default function InvoiceEksternalForm() {
               <Divider sx={{ my: 1 }} />
               {Number(preview?.dp_applied) > 0 ? <TotalRow label="Potong uang muka (DP)" value={`− ${money(preview?.dp_applied)}`} /> : null}
               <TotalRow label={purchase ? "Netto dibayar ke pemasok" : "Netto dibayar ke mitra"} value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              {preview?.recognition_mode === "ACCRUAL_DO" && Number(preview?.p2p_unmatched_lines) > 0 ? (
+                <Alert severity="info" sx={{ mt: 2 }}>
+                  {preview.p2p_unmatched_lines} baris belum bisa ditagih: qty melebihi qty yang sudah DO. Buat DO dulu untuk item itu, atau kurangi qty. Pratinjau jurnal tampil setelah semua baris valid.
+                </Alert>
+              ) : null}
               {preview?.recognition_mode === "ACCRUAL_DO" ? <JournalPreview rows={preview?.journal_preview} dpApplied={preview?.dp_applied} /> : null}
             </Box>
           </Grid>

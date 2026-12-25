@@ -10,6 +10,8 @@ const base = 'src/views/scm/order-payment/';
 const paths = [
   base + 'payment-proofs.js',
   base + 'PaymentProofManager.js',
+  base + 'document-tiles.js',
+  base + 'PostSuccessDialog.js',
   base + 'detail.js',
   'src/api/order-payments.js',
   base + 'rescheduleDueDateHelpers.js',
