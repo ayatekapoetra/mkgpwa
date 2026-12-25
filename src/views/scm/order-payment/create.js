@@ -49,6 +49,7 @@ import AddItemDialog from "./AddItemDialog";
 import OutstandingModal from "./outstanding-modal";
 import { canRescheduleDueDate } from "./rescheduleDueDateHelpers";
 import RescheduleDueDateModal from "./RescheduleDueDateModal";
+import P2pAllocationPanel, { p2pAllocationFields } from "./P2pAllocationPanel";
 
 const money = (v) =>
   new Intl.NumberFormat("id-ID", {
@@ -391,6 +392,7 @@ export default function OrderPaymentCreatePage() {
           narasi: a.narasi ? String(a.narasi).trim() : "",
           pemasok_id: a.pemasok_id,
           paymentProof: a.paymentProof,
+          p2p: p2pAllocationFields(a),
         }))
         .filter((a) => a.amount > 0),
     [allocations],
@@ -469,6 +471,7 @@ export default function OrderPaymentCreatePage() {
           narasi: a.narasi || "",
           description: a.narasi || "",
           bukti_pembayaran: a.paymentProof?.dataUrl || undefined,
+          ...a.p2p,
         })),
         post: manualItems.length > 0 ? false : Boolean(post),
       };
@@ -520,13 +523,15 @@ export default function OrderPaymentCreatePage() {
           // The payment is already saved; storage limits should not block navigation.
         }
       }
+      // PRD-P2PAP-001 FR-2.9: peringatan (mis. faktur kredit dibayar sebelum Invoice Masukan).
+      const p2pWarnings = Array.isArray(data?.warnings) ? data.warnings : [];
       openNotification({
         open: true,
         title: "Berhasil",
-        message: post
+        message: (post
           ? "Pembayaran dibuat & diposting"
-          : "Draft pembayaran dibuat",
-        alert: { color: "success" },
+          : "Draft pembayaran dibuat") + (p2pWarnings.length ? `. Perhatian: ${p2pWarnings.map((w) => w.message).join(" ")}` : ""),
+        alert: { color: p2pWarnings.length ? "warning" : "success" },
       });
       router.push(`/orders-payments/${data?.id}`);
     } catch (err) {
@@ -626,10 +631,10 @@ export default function OrderPaymentCreatePage() {
                 setPartnerRekeningId("");
                 setAllocations([]);
               }}
-              helperText={isMitra ? "Invoice eksternal (sewa alat / hutang lain-lain)" : "Faktur PO / Pengajuan Dana"}
+              helperText={isMitra ? "Invoice Masukan mitra (sewa alat / hutang lain-lain)" : "Faktur PO / Pengajuan Dana"}
             >
               <MenuItem value="pemasok">Pemasok / PD</MenuItem>
-              <MenuItem value="mitra">Mitra (invoice eksternal)</MenuItem>
+              <MenuItem value="mitra">Mitra (Invoice Masukan)</MenuItem>
             </TextField>
           </Grid>
           {isMitra ? (
@@ -958,6 +963,19 @@ export default function OrderPaymentCreatePage() {
                           </Typography>
                         </Box>
                       </Grid>
+
+                      {row.recognition_mode === "ACCRUAL_DO" ? (
+                        <Grid item xs={12}>
+                          <P2pAllocationPanel
+                            row={row}
+                            onChange={(patch) =>
+                              setAllocations((prev) =>
+                                prev.map((a) => (String(a.id) === String(row.id) ? { ...a, ...patch } : a)),
+                              )
+                            }
+                          />
+                        </Grid>
+                      ) : null}
 
                       <Grid item xs={12}>
                         <TextField

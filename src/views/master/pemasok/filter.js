@@ -13,6 +13,9 @@ import MainCard from "components/MainCard";
 
 import { Add, User } from "iconsax-react";
 import InputSearch from "components/InputSearch";
+import TextField from "@mui/material/TextField";
+import MenuItem from "@mui/material/MenuItem";
+import { PEMASOK_KATEGORI } from "./kategori";
 
 export default function FilterPemasok({ count, open, onClose, data, setData, onReset, anchor = "right" }) {
   const onResetFilterHandle = () => {
@@ -24,6 +27,7 @@ export default function FilterPemasok({ count, open, onClose, data, setData, onR
         perPages: 25,
         nama_pemasok: "",
         kode: "",
+        kategori: "",
       });
     }
   };
@@ -61,6 +65,20 @@ export default function FilterPemasok({ count, open, onClose, data, setData, onR
                     </InputAdornment>
                   }
                 />
+              </Grid>
+              <Grid item xs={12} sm={12} lg={12}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Kategori"
+                  value={data["kategori"] || ""}
+                  onChange={(e) => setData({ ...data, page: 1, kategori: e.target.value })}
+                >
+                  <MenuItem value="">Semua kategori</MenuItem>
+                  {PEMASOK_KATEGORI.map((k) => (
+                    <MenuItem key={k.key} value={k.key}>{k.label} — akun hutang {k.akun.kode}</MenuItem>
+                  ))}
+                </TextField>
               </Grid>
             </Grid>
           </MainCard>

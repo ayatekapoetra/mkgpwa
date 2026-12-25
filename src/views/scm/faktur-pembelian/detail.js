@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import DetailActions from "./DetailActions";
+import P2pPanel from "./P2pPanel";
 import { useParams } from "next/navigation";
 import {
   Alert,
@@ -210,7 +211,7 @@ export default function FakturPembelianDetailPage() {
                           : header.source_type === "pd"
                             ? `PD ${header.nopd || ""}`.trim()
                             : header.source_type === "manual_ext"
-                              ? `Invoice Eksternal${header.partner?.nama ? ` — ${header.partner.nama}` : ""}`
+                              ? `Invoice Masukan${header.partner?.nama ? ` — ${header.partner.nama}` : ""}`
                               : "Manual"
                       }
                     />
@@ -486,6 +487,7 @@ export default function FakturPembelianDetailPage() {
             </Card>
           </Grid>
         </Grid>
+        <P2pPanel poId={header.reff_po} fakturId={header.id || id} />
       </MainCard>
 
       <CorrectionFormDialog

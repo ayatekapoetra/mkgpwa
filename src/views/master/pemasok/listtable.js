@@ -15,6 +15,8 @@ import Typography from "@mui/material/Typography";
 
 import { Edit } from "iconsax-react";
 
+import { KategoriChip } from "./kategori";
+
 export default function ListTablePemasok({ data }) {
   return (
     <TableContainer sx={{ maxWidth: '100%', overflowX: 'auto' }}>
@@ -24,6 +26,7 @@ export default function ListTablePemasok({ data }) {
             <TableCell width={80}>Action</TableCell>
             <TableCell>Pemasok</TableCell>
             <TableCell>Bisnis</TableCell>
+            <TableCell>Kategori</TableCell>
             <TableCell>Email</TableCell>
             <TableCell>Phone</TableCell>
             <TableCell>Alamat</TableCell>
@@ -48,6 +51,7 @@ export default function ListTablePemasok({ data }) {
                 </Stack>
               </TableCell>
               <TableCell>{row.bisnis?.initial || "-"}</TableCell>
+              <TableCell><KategoriChip value={row.kategori} /></TableCell>
               <TableCell>
                 <Typography variant="subtitle2">{row.email || "-"}</Typography>
               </TableCell>
@@ -61,7 +65,7 @@ export default function ListTablePemasok({ data }) {
           ))}
           {(!data?.data || data.data.length === 0) && (
             <TableRow>
-              <TableCell colSpan={6} align="center">
+              <TableCell colSpan={7} align="center">
                 Tidak ada data pemasok
               </TableCell>
             </TableRow>

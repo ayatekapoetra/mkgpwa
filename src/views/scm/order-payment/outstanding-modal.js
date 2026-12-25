@@ -246,7 +246,7 @@ export default function OutstandingModal({
         Pilih faktur outstanding
         <Typography variant="caption" color="text.secondary" display="block">
           {isMitra
-            ? "Faktur invoice eksternal milik mitra terpilih (nilai = netto setelah PPh)"
+            ? "Faktur Invoice Masukan milik mitra terpilih (nilai = netto setelah PPh)"
             : "Centang faktur (boleh beda pemasok, bisnis sama) lalu tambah ke alokasi"}
         </Typography>
         <Typography variant="body2" color="text.secondary" mt={0.5}>
@@ -514,7 +514,7 @@ export default function OutstandingModal({
                           </Typography>
                           {row.source_type === "MANUAL_EXT" ? (
                             <Typography variant="caption" color="primary" noWrap display="block">
-                              Invoice eksternal · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
+                              Invoice Masukan · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
                             </Typography>
                           ) : null}
                           <Typography
@@ -544,6 +544,16 @@ export default function OutstandingModal({
                               "& .MuiChip-label": { px: 1, fontSize: 11 },
                             }}
                           />
+                          {row.recognition_mode === "ACCRUAL_DO" ? (
+                            <Chip
+                              size="small"
+                              color={row.invoice_required ? "warning" : "primary"}
+                              variant="outlined"
+                              title={`Perkiraan: utang usaha ${money(row.settlement_preview?.ap)} · belum ditagih ${money(row.settlement_preview?.accrual)} · uang muka ${money(row.settlement_preview?.advance)}`}
+                              label={row.invoice_required ? "Utang saat DO · belum ada invoice" : "Utang saat DO"}
+                              sx={{ mt: 0.5, ml: 0.5, height: 20, "& .MuiChip-label": { px: 1, fontSize: 11 } }}
+                            />
+                          ) : null}
                         </td>
                         <td>
                           <Stack direction="column" spacing={0.5}>

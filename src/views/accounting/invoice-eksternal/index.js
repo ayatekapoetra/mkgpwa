@@ -39,7 +39,7 @@ export default function InvoiceEksternalScreen() {
 
   return (
     <>
-      <Breadcrumbs custom heading="Invoice Eksternal" links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Chasier" }, { title: "Invoice Eksternal" }]} />
+      <Breadcrumbs custom heading="Invoice Masukan" links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Chasier" }, { title: "Invoice Masukan" }]} />
 
       {canRead ? (
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} mb={2}>
@@ -57,7 +57,7 @@ export default function InvoiceEksternalScreen() {
         {accessLoading ? (
           <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>
         ) : !canRead ? (
-          <Alert severity="warning">Anda tidak memiliki akses Invoice Eksternal.{usertype ? ` (usertype: ${usertype}, source: ${source || "—"})` : ""}</Alert>
+          <Alert severity="warning">Anda tidak memiliki akses Invoice Masukan.{usertype ? ` (usertype: ${usertype}, source: ${source || "—"})` : ""}</Alert>
         ) : (
           <Stack spacing={2}>
             <Tabs value={params.status} onChange={(_, v) => set({ status: v })} variant="scrollable">
@@ -88,7 +88,7 @@ export default function InvoiceEksternalScreen() {
                 <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& th": { ...cellSx, textAlign: "left", fontWeight: 700, bgcolor: "action.hover" } }}>
                   <Box component="thead">
                     <Box component="tr">
-                      {["Aksi", "Kode", "Mitra", "No invoice mitra", "Jenis", "Tgl invoice", "Jatuh tempo", "Total", "PPh", "Netto", "Sisa", "Status"].map((h) => (
+                      {["Aksi", "Kode", "Mitra / Pemasok", "No invoice", "Jenis", "Tgl invoice", "Jatuh tempo", "Total", "PPh", "Netto", "Sisa", "Status"].map((h) => (
                         <Box component="th" key={h} sx={["Total", "PPh", "Netto", "Sisa"].includes(h) ? { textAlign: "right !important" } : undefined}>{h}</Box>
                       ))}
                     </Box>
@@ -98,7 +98,7 @@ export default function InvoiceEksternalScreen() {
                       <Box component="tr" key={r.id}>
                         <Box component="td" sx={cellSx}><Button size="small" variant="outlined" startIcon={<Eye size={15} />} component={Link} href={`/invoice-eksternal/${r.id}`}>Detail</Button></Box>
                         <Box component="td" sx={cellSx}><Typography variant="body2" fontWeight={700}>{r.kode}</Typography></Box>
-                        <Box component="td" sx={cellSx}>{r.partner?.nama}<Typography variant="caption" color="text.secondary" display="block">{r.partner?.kode}</Typography></Box>
+                        <Box component="td" sx={cellSx}>{(r.counterparty || r.partner)?.nama}<Typography variant="caption" color="text.secondary" display="block">{(r.counterparty || r.partner)?.kode}{r.counterparty?.type === "PEMASOK" ? " · pemasok" : ""}</Typography></Box>
                         <Box component="td" sx={cellSx}>{r.no_invoice_vendor}</Box>
                         <Box component="td" sx={cellSx}>{r.jenis_label}</Box>
                         <Box component="td" sx={cellSx}>{formatDate(r.tgl_invoice)}</Box>

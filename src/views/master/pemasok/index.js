@@ -23,6 +23,7 @@ const defaultParams = {
   page: 1,
   perPages: 25,
   nama_pemasok: "",
+  kategori: "",
   kode: "",
 };
 

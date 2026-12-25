@@ -10,6 +10,8 @@ export const endpoints = {
   options: '/ap-ext/invoices/options',
   summary: '/ap-ext/invoices/summary',
   preview: '/ap-ext/invoices/preview',
+  // PRD-P2PAP-001 Tahap 1: PO pemasok yang fakturnya belum punya Invoice Masukan aktif.
+  poCandidates: '/ap-ext/invoices/po-candidates',
   detail: (id) => `/ap-ext/invoices/${id}`,
   action: (id, action) => `/ap-ext/invoices/${id}/${action}`,
   attachments: (id) => `/ap-ext/invoices/${id}/attachments`,
@@ -38,7 +40,7 @@ function buildQuery(params = {}) {
 }
 
 /** Error API → Error dengan `.code` dan `.errors` (daftar pelanggaran validasi dari server). */
-export function invoiceEksternalError(error, fallback = 'Gagal memproses invoice eksternal') {
+export function invoiceEksternalError(error, fallback = 'Gagal memproses Invoice Masukan') {
   const body = error?.response?.data || error;
   const diagnostic = body?.diagnostic;
   const result = new Error((typeof diagnostic?.error === 'string' && diagnostic.error) || error?.message || fallback);
@@ -83,6 +85,7 @@ export function useInvoiceEksternalOptions(bisnisId, enabled = true) {
   return useMemo(() => ({ options: data?.rows || null, loading: isLoading, error }), [data, error, isLoading]);
 }
 
+/** Kandidat PO untuk Invoice Masukan (jenis PEMBELIAN_PO). params: { bisnis_id, pemasok_id, search, po_id } */
 export function useInvoiceEksternalList(params = {}, enabled = true) {
   const { data, error, isLoading, mutate } = useSWR(enabled ? endpoints.key + buildQuery(params) : null, fetcher, swrOptions);
   return useMemo(
@@ -113,6 +116,20 @@ export function useInvoiceEksternalHistories(id) {
 }
 
 // --- Aksi ------------------------------------------------------------------
+
+/**
+ * PRD-P2PAP-001 Tahap 1 — cari PO untuk Invoice Masukan PEMBELIAN_PO (tombol Cari / Enter).
+ * `search` = no PO (juga no faktur, pemasok, nama/kode/part number barang); PT & pemasok opsional.
+ */
+export async function searchInvoiceMasukanPo(params = {}) {
+  try {
+    const response = await axiosServices.get(endpoints.poCandidates + buildQuery(params), { skipOfflineQueue: true, skipRetry: true, timeout: 60000 });
+    if (response?.data?.diagnostic?.error) throw response.data;
+    return response?.data?.rows || [];
+  } catch (error) {
+    throw invoiceEksternalError(error);
+  }
+}
 
 export const previewInvoiceEksternal = (values) => request('post', endpoints.preview, values);
 export const saveInvoiceEksternal = (id, values) => (id ? request('put', endpoints.detail(id), values) : request('post', endpoints.key, values));

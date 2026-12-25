@@ -131,6 +131,24 @@ const loadingMenu = {
   ]
 };
 
+// Dokumentasi fitur: halaman statis di /dokumentasi/*, tidak diatur lewat sys_menu.
+const staticDocsMenu = {
+  id: 'dokumentasi',
+  title: 'Dokumentasi',
+  type: 'collapse',
+  icon: Book1,
+  children: [
+    {
+      id: 'dokumentasi-invoice-masukan',
+      title: 'Inv. Masukan',
+      type: 'item',
+      url: '/dokumentasi/invoice-masukan',
+      icon: DocumentText,
+      breadcrumbs: false
+    }
+  ]
+};
+
 // ==============================|| MENU ITEMS - API ||============================== //
 
 export const MenuFromAPI = ({ menu, menuLoading, messages }) => {
@@ -156,7 +174,8 @@ export const MenuFromAPI = ({ menu, menuLoading, messages }) => {
     return itemList(subList);
   });
 
-  let menuList = fillItem(menu, childrenList, messages);
+  // Menu statis (bukan dari backend), selalu paling bawah dan terlihat untuk semua user yang login.
+  let menuList = fillItem(menu, [...(childrenList || []), staticDocsMenu], messages);
   return menuList;
 };
 

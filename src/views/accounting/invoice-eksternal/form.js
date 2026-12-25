@@ -16,15 +16,20 @@ import { useMitraBisnis, useMitraEquipments } from "api/mitra-bisnis";
 import {
   previewInvoiceEksternal, saveInvoiceEksternal, useInvoiceEksternalAccess, useInvoiceEksternalDetail, useInvoiceEksternalOptions
 } from "api/invoice-eksternal";
-import { emptyLine, formFromInvoice, money, payloadFromForm, today } from "./utils";
+import { emptyLine, formFromInvoice, isPurchaseJenis, money, payloadFromForm, purchaseHeaderFromCandidate, today } from "./utils";
+import PurchaseSection from "./purchase-section";
+import PoSearch from "./po-search";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
+import JournalPreview from "./journal-preview";
 
 const EMPTY = {
   jenis: "SEWA_DT", bisnis_id: "", division_code: "", cabang_id: "", partner_id: "", partner_rekening_id: "", no_invoice_vendor: "",
   tgl_invoice: today(), tgl_terima: today(), periode_awal: "", periode_akhir: "", top_hari: "", due_date: "", ap_coa_id: "", uraian: "",
   is_ppn: "N", ppn_rate: "11.00", no_faktur_pajak: "", tgl_faktur_pajak: "", ppn_rp_override: "", ppn_override_reason: "",
   pph_type: "NONE", pph_rate: "", pph_none_reason: "", lines: [emptyLine()],
+  // PRD-P2PAP-001 Tahap 1 (jenis PEMBELIAN_PO)
+  pemasok_id: "", po_id: "", faktur_id: "", variance_reason: "", purchase_lines: [],
 };
 
 function TotalRow({ label, value, bold, color }) {
@@ -36,7 +41,11 @@ function TotalRow({ label, value, bold, color }) {
   );
 }
 
-/** Form buat/ubah draf Invoice Eksternal. Nilai total hanya pratinjau dari server (POST /preview). */
+/**
+ * Form buat/ubah draf Invoice Masukan. Nilai total hanya pratinjau dari server (POST /preview).
+ * Jenis Pembelian (PO): langkah 1 cari PO (Cari / Enter) → PT, cabang, pemasok, akun hutang terisi dari PO;
+ * langkah 2 lengkapi data invoice pemasok, item yang ditagih, dan pajak.
+ */
 export default function InvoiceEksternalForm() {
   const router = useRouter();
   const { id } = useParams() || {};
@@ -46,6 +55,7 @@ export default function InvoiceEksternalForm() {
   const [preview, setPreview] = useState(null);
   const [saving, setSaving] = useState(false);
   const [serverErrors, setServerErrors] = useState([]);
+  const [candidate, setCandidate] = useState(null);
   const loadedRef = useRef(false);
 
   const { options } = useInvoiceEksternalOptions(values.bisnis_id, true);
@@ -68,6 +78,7 @@ export default function InvoiceEksternalForm() {
   }, [invoice]);
 
   const jenis = useMemo(() => (options?.jenis || []).find((j) => j.value === values.jenis) || null, [options, values.jenis]);
+  const purchase = isPurchaseJenis(values.jenis);
   const lineCoas = options?.line_coas || [];
   const apCoaOptions = options?.ap_coas || [];
   // Unit = milik mitra (mas_partner_equipment aktif), group external, milik PT terpilih / tanpa PT (FR-I05 no.5).
@@ -83,7 +94,7 @@ export default function InvoiceEksternalForm() {
 
   // Default akun saat PT/jenis dipilih (saran — user bebas mengubah).
   useEffect(() => {
-    if (!options || !jenis) return;
+    if (!options || !jenis || isPurchaseJenis(jenis.value)) return; // PEMBELIAN_PO: akun dari server
     setValues((prev) => {
       const next = { ...prev };
       if (!prev.ap_coa_id) {
@@ -97,6 +108,24 @@ export default function InvoiceEksternalForm() {
       return next;
     });
   }, [options, jenis]);
+
+  const pickJenis = (e) => {
+    const next = e.target.value;
+    setCandidate(null);
+    setPreview(null);
+    // Ganti jenis = mulai ulang; PT dipertahankan untuk jenis mitra (Pembelian PO mengambil PT dari PO).
+    setValues((prev) => ({ ...EMPTY, jenis: next, bisnis_id: isPurchaseJenis(next) ? "" : prev.bisnis_id }));
+  };
+  const pickCandidate = (c) => {
+    setCandidate(c);
+    setServerErrors([]);
+    setValues((prev) => purchaseHeaderFromCandidate({ ...prev, top_hari: "", due_date: "" }, c));
+  };
+  const changePo = () => {
+    setCandidate(null);
+    setPreview(null);
+    setValues((prev) => ({ ...prev, ...purchaseHeaderFromCandidate(prev, null), bisnis_id: "", cabang_id: "", pemasok_id: "", top_hari: "", due_date: "", variance_reason: "" }));
+  };
 
   const setDivisionValue = useCallback((name, value) => setValues((prev) => (prev[name] === value ? prev : { ...prev, [name]: value })), []);
 
@@ -115,8 +144,10 @@ export default function InvoiceEksternalForm() {
     });
   };
 
-  // Pratinjau server (debounce)
+  // Pratinjau server (debounce). Pembelian PO: baru dihitung setelah PO dipilih.
+  const waitingPo = purchase && !values.po_id;
   useEffect(() => {
+    if (waitingPo) return undefined;
     const timer = setTimeout(async () => {
       try {
         setPreview(await previewInvoiceEksternal({ ...payloadFromForm(values), id: id || undefined }));
@@ -125,7 +156,7 @@ export default function InvoiceEksternalForm() {
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [values, id]);
+  }, [values, id, waitingPo]);
 
   const submit = async () => {
     setSaving(true);
@@ -150,18 +181,20 @@ export default function InvoiceEksternalForm() {
   const errors = preview?.errors || [];
   const fieldError = (field) => errors.find((e) => e.field === field && !e.line_no)?.message;
   const lineError = (lineNo) => errors.filter((e) => e.line_no === lineNo).map((e) => e.message).join("; ");
+  const lineFieldError = (lineNo, field) => errors.filter((e) => e.line_no === lineNo && e.field === field).map((e) => e.message).join("; ");
 
   return (
     <>
-      <Breadcrumbs custom heading={id ? `Ubah ${invoice?.kode || "draf"}` : "Buat Invoice Eksternal"} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Invoice Eksternal", to: "/invoice-eksternal" }, { title: id ? "Ubah" : "Buat" }]} />
+      <Breadcrumbs custom heading={id ? `Ubah ${invoice?.kode || "draf"}` : "Buat Invoice Masukan"} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Invoice Masukan", to: "/invoice-eksternal" }, { title: id ? "Ubah" : "Buat" }]} />
       <MainCard title={<BtnBack href={id ? `/invoice-eksternal/${id}` : "/invoice-eksternal"} />}>
-        {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah invoice eksternal.</Alert> : null}
+        {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah Invoice Masukan.</Alert> : null}
         <Grid container spacing={2}>
-          <Grid item xs={12} md={3}>
-            <TextField select fullWidth size="small" label="Jenis invoice *" value={values.jenis} onChange={set("jenis")}>
+          <Grid item xs={12} md={purchase ? 4 : 3}>
+            <TextField select fullWidth size="small" label="Jenis invoice *" value={values.jenis} onChange={pickJenis} disabled={Boolean(id)}>
               {(options?.jenis || []).map((j) => <MenuItem key={j.value} value={j.value}>{j.label}</MenuItem>)}
             </TextField>
           </Grid>
+          {!purchase ? (<>
           <Grid item xs={12} md={4}>
             <TextField select fullWidth size="small" label="PT *" value={values.bisnis_id} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
               onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, division_code: "", cabang_id: "", ap_coa_id: "", lines: prev.lines.map((l) => ({ ...l, coa_id: "", equipment_id: "" })) }))}>
@@ -209,15 +242,38 @@ export default function InvoiceEksternalForm() {
           <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label={`Periode awal${jenis?.requires_equipment ? " *" : ""}`} InputLabelProps={{ shrink: true }} value={values.periode_awal} onChange={set("periode_awal")} /></Grid>
           <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label={`Periode akhir${jenis?.requires_equipment ? " *" : ""}`} InputLabelProps={{ shrink: true }} value={values.periode_akhir} onChange={set("periode_akhir")} error={Boolean(fieldError("periode_akhir") || fieldError("periode_awal"))} helperText={fieldError("periode_akhir") || fieldError("periode_awal")} /></Grid>
           <Grid item xs={6} md={2}><TextField fullWidth size="small" type="number" label="TOP (hari)" value={values.top_hari} onChange={set("top_hari")} /></Grid>
-          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Jatuh tempo" InputLabelProps={{ shrink: true }} value={values.due_date || preview?.due_date || ""} onChange={set("due_date")} helperText={values.due_date ? "" : "Otomatis tgl invoice + TOP"} /></Grid>
+          <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Jatuh tempo" InputLabelProps={{ shrink: true }} value={values.due_date || preview?.due_date || ""} onChange={set("due_date")} error={Boolean(fieldError("due_date"))} helperText={fieldError("due_date") || (values.due_date ? "" : "Otomatis tgl invoice + TOP")} /></Grid>
           <Grid item xs={12} md={4}>
             <TextField select fullWidth size="small" label="Akun hutang (kredit) *" value={values.ap_coa_id} onChange={set("ap_coa_id")} disabled={!values.bisnis_id} error={Boolean(fieldError("ap_coa_id"))} helperText={fieldError("ap_coa_id")}>
               {apCoaOptions.map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.alias} — {c.nama}</MenuItem>)}
             </TextField>
           </Grid>
           <Grid item xs={12} md={8}><TextField fullWidth size="small" label="Uraian" value={values.uraian} onChange={set("uraian")} /></Grid>
+          </>) : null}
         </Grid>
 
+        {purchase && waitingPo ? (
+          <Box sx={{ mt: 3 }}><PoSearch onPick={pickCandidate} disabled={!allowed} /></Box>
+        ) : null}
+
+        {purchase && !waitingPo ? (
+          <Box sx={{ mt: 2 }}>
+            <PurchaseSection values={values} setValues={setValues} preview={preview} fieldError={fieldError} lineError={lineError} lineFieldError={lineFieldError}
+              candidate={candidate} editing={Boolean(id)} onChangePo={changePo}>
+              <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Data invoice pemasok</Typography></Divider>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={4}><TextField fullWidth size="small" autoFocus={!id} label="No invoice pemasok *" value={values.no_invoice_vendor} onChange={set("no_invoice_vendor")} error={Boolean(fieldError("no_invoice_vendor"))} helperText={fieldError("no_invoice_vendor") || "Sesuai dokumen invoice dari pemasok"} /></Grid>
+                <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl invoice *" InputLabelProps={{ shrink: true }} value={values.tgl_invoice} onChange={set("tgl_invoice")} error={Boolean(fieldError("tgl_invoice"))} helperText={fieldError("tgl_invoice")} /></Grid>
+                <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl terima" InputLabelProps={{ shrink: true }} value={values.tgl_terima} onChange={set("tgl_terima")} /></Grid>
+                <Grid item xs={6} md={2}><TextField fullWidth size="small" type="number" label="TOP (hari)" value={values.top_hari} onChange={set("top_hari")} helperText={values.top_hari === "" ? "Default pemasok" : ""} /></Grid>
+                <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Jatuh tempo" InputLabelProps={{ shrink: true }} value={values.due_date || preview?.due_date || ""} onChange={set("due_date")} error={Boolean(fieldError("due_date"))} helperText={fieldError("due_date") || (values.due_date ? "" : "Otomatis tgl invoice + TOP")} /></Grid>
+                <Grid item xs={12}><TextField fullWidth size="small" label="Uraian" value={values.uraian} onChange={set("uraian")} /></Grid>
+              </Grid>
+            </PurchaseSection>
+          </Box>
+        ) : null}
+
+        {!purchase ? (<>
         <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Baris tagihan</Typography></Divider>
         {partner && values.bisnis_id && !unitsLoading && (unitsError || !(units || []).length) ? (
           <Alert severity={unitsError ? "error" : "warning"} sx={{ mb: 2 }}>
@@ -275,13 +331,15 @@ export default function InvoiceEksternalForm() {
             })}>Tambah baris</Button>
           </Box>
         </Stack>
+        </>) : null}
 
+        {!waitingPo ? (<>
         <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Pajak</Typography></Divider>
         <Grid container spacing={2}>
           <Grid item xs={12} md={7}>
             <Grid container spacing={2}>
               <Grid item xs={6} md={4}>
-                <TextField select fullWidth size="small" label="PPN" value={values.is_ppn} onChange={set("is_ppn")} disabled={partner?.is_pkp !== "Y"} helperText={partner && partner.is_pkp !== "Y" ? "Mitra bukan PKP" : ""}>
+                <TextField select fullWidth size="small" label="PPN" value={values.is_ppn} onChange={set("is_ppn")} disabled={!purchase && partner?.is_pkp !== "Y"} helperText={!purchase && partner && partner.is_pkp !== "Y" ? "Mitra bukan PKP" : ""}>
                   <MenuItem value="N">Tanpa PPN</MenuItem>
                   <MenuItem value="Y">Dengan PPN</MenuItem>
                 </TextField>
@@ -316,7 +374,9 @@ export default function InvoiceEksternalForm() {
               <TotalRow label="Total tagihan" value={money(preview?.grandtotal)} bold />
               <TotalRow label={`PPh dipotong ${preview?.pph_type && preview.pph_type !== "NONE" ? `${preview.pph_type} ${preview.pph_rate}%` : ""}${preview?.pph_tanpa_npwp === "Y" ? " (tanpa NPWP)" : ""}`} value={`− ${money(preview?.pph_rp)}`} />
               <Divider sx={{ my: 1 }} />
-              <TotalRow label="Netto dibayar ke mitra" value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              {Number(preview?.dp_applied) > 0 ? <TotalRow label="Potong uang muka (DP)" value={`− ${money(preview?.dp_applied)}`} /> : null}
+              <TotalRow label={purchase ? "Netto dibayar ke pemasok" : "Netto dibayar ke mitra"} value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              {preview?.recognition_mode === "ACCRUAL_DO" ? <JournalPreview rows={preview?.journal_preview} dpApplied={preview?.dp_applied} /> : null}
             </Box>
           </Grid>
         </Grid>
@@ -330,10 +390,11 @@ export default function InvoiceEksternalForm() {
           </Alert>
         ) : null}
         {(preview?.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ mt: 1 }}>{w.message}</Alert>)}
+        </>) : null}
 
         <Stack direction="row" spacing={1.5} justifyContent="flex-end" mt={3}>
           <Button variant="outlined" color="secondary" onClick={() => router.push(id ? `/invoice-eksternal/${id}` : "/invoice-eksternal")}>Batal</Button>
-          <Button variant="contained" startIcon={<Send2 />} onClick={submit} disabled={!allowed || saving}>{saving ? "Menyimpan…" : "Simpan draf"}</Button>
+          {!waitingPo ? <Button variant="contained" startIcon={<Send2 />} onClick={submit} disabled={!allowed || saving}>{saving ? "Menyimpan…" : "Simpan draf"}</Button> : null}
         </Stack>
       </MainCard>
     </>

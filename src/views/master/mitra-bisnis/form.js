@@ -138,7 +138,7 @@ export default function MitraBisnisForm({ id = null }) {
           <UnitsTab id={id} />
         ) : (
           <Stack spacing={3}>
-            {mitra?.is_internal === "Y" ? <Alert severity="warning">Mitra ini ditandai perusahaan group (internal) dan tidak dapat dipakai di invoice eksternal.</Alert> : null}
+            {mitra?.is_internal === "Y" ? <Alert severity="warning">Mitra ini ditandai perusahaan group (internal) dan tidak dapat dipakai di Invoice Masukan.</Alert> : null}
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>{field("nama", "Nama mitra *")}</Grid>
               <Grid item xs={6} md={2}>{field("initial", "Singkatan")}</Grid>
