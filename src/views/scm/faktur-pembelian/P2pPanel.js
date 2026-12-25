@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { Alert, Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 
 import { money, qty, useP2pAccountingAccess, useP2pPoItems } from "api/p2p";
 
 /**
  * PRD-P2PAP-001 Tahap 2 — posisi item PO faktur ini bila utangnya diakui saat DO (trx_p2p_po_items).
- * Hanya tampil untuk pengguna dengan akses Rekonsiliasi Pembelian dan PO mode baru.
+ * Tampil untuk pengguna dengan akses Faktur Pembelian dan PO mode baru.
  */
 export default function P2pPanel({ poId, fakturId }) {
   const { permissions } = useP2pAccountingAccess();
@@ -48,7 +47,7 @@ export default function P2pPanel({ poId, fakturId }) {
         </Box>
       ) : null}
       <Typography variant="caption" color="text.secondary">
-        Utang usaha baru terbentuk saat Invoice Masukan disetujui. Rincian mutasi di <Link href="/akuntansi/rekonsiliasi-pembelian">Rekonsiliasi Pembelian</Link>.
+        Utang usaha baru terbentuk saat Invoice Masukan disetujui. Rekonsiliasi buku besar ada di mkgkeu (Buku Bantu › Pembelian (Utang saat DO)).
       </Typography>
     </Box>
   );
