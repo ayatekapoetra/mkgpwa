@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Alert, Autocomplete, Box, Button, CircularProgress, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, AlertTitle, Autocomplete, Box, Button, CircularProgress, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { Add, Trash } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
@@ -14,7 +14,7 @@ import { usePublicBisnis } from "api/bisnis-unit";
 import { savePettyCash, usePettyCashAccess, usePettyCashDetail, usePettyCashOptions } from "api/petty-cash";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
-import { emptyLine, formFromDoc, lineSubtotal, money, payloadFromForm, today } from "./utils";
+import { balanceStatus, emptyLine, formFromDoc, lineSubtotal, money, payloadFromForm, saldoAvailable, today } from "./utils";
 
 const EMPTY = { bisnis_id: "", kas_id: "", cabang_id: "", division_code: "", trx_date: today(), penerima: "", uraian: "", lines: [emptyLine()] };
 
@@ -47,6 +47,7 @@ export default function PettyCashForm() {
   const satuanOptions = options?.satuan || [];
   const kas = (options?.kas || []).find((k) => String(k.id) === String(values.kas_id)) || null;
   const coaOptions = options?.coas || [];
+  const saldoCheck = balanceStatus(kas, total);
   const fieldError = (field) => errors.find((e) => e.field === field && !e.line_no)?.message;
   const lineError = (lineNo, field) => errors.filter((e) => e.line_no === lineNo && (!field || e.field === field)).map((e) => e.message).join("; ");
 
@@ -89,10 +90,10 @@ export default function PettyCashForm() {
           <Grid item xs={12} md={4}>
             <TextField select fullWidth size="small" label="Kas kecil *" value={values.kas_id} onChange={set("kas_id")} disabled={!values.bisnis_id}
               error={Boolean(fieldError("kas_id"))}
-              helperText={fieldError("kas_id") || (kas?.saldo ? `Saldo mkgkeu: Rp ${money(kas.saldo.projected)}` : kas && !kas.submittable ? "Kas belum dipetakan di mkgkeu — belum bisa diajukan" : undefined)}>
+              helperText={fieldError("kas_id") || (kas?.saldo ? `Saldo tersedia: Rp ${money(saldoAvailable(kas.saldo))}` : kas && !kas.submittable ? "Kas belum dipetakan di mkgkeu — belum bisa diajukan" : undefined)}>
               {(options?.kas || []).map((k) => (
                 <MenuItem key={k.id} value={String(k.id)}>
-                  {k.name}{k.saldo ? ` — saldo Rp ${money(k.saldo.projected)}` : ""}{k.submittable ? "" : " (belum dipetakan)"}
+                  {k.name}{k.saldo ? ` — saldo Rp ${money(saldoAvailable(k.saldo))}` : ""}{k.submittable ? "" : " (belum dipetakan)"}
                 </MenuItem>
               ))}
             </TextField>
@@ -162,10 +163,17 @@ export default function PettyCashForm() {
         </Stack>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mt={1.5}>
           <Button startIcon={<Add />} onClick={() => setValues((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))} disabled={values.lines.length >= 50}>Tambah baris</Button>
-          <Typography variant="h5" data-testid="pcx-total">Total Rp {money(total)}</Typography>
+          <Typography variant="h5" data-testid="pcx-total" color={saldoCheck.insufficient ? "error.main" : undefined}>Total Rp {money(total)}</Typography>
         </Stack>
-        {kas?.saldo && Number(kas.saldo.projected) < total ? (
-          <Alert severity="warning" sx={{ mt: 2 }}>Saldo kas kecil di mkgkeu (Rp {money(kas.saldo.projected)}) lebih kecil dari total pengeluaran. Tetap bisa disimpan dan diajukan; pastikan kas kecil sudah diisi.</Alert>
+        {saldoCheck.insufficient ? (
+          <Alert severity="error" sx={{ mt: 2 }} data-testid="pcx-saldo-error">
+            <AlertTitle>Total pengeluaran melebihi saldo kas kecil</AlertTitle>
+            Total Rp {money(total)}, saldo tersedia Rp {money(saldoCheck.available)}, <b>kurang Rp {money(saldoCheck.shortfall)}</b>.
+            {saldoCheck.inFlight > 0 ? ` Saldo sudah dikurangi Rp ${money(saldoCheck.inFlight)} pengeluaran lain yang sudah diajukan tetapi belum diterima akuntansi.` : ""}
+            {" "}Draf tetap bisa disimpan, tetapi <b>tidak bisa diajukan</b> sampai kas kecil diisi lewat Cashier › Transfer Bank-Kas.
+          </Alert>
+        ) : kas && kas.submittable && !kas.saldo && total > 0 ? (
+          <Alert severity="warning" sx={{ mt: 2 }}>Saldo kas kecil dari mkgkeu tidak terbaca saat ini. Pengajuan tetap bisa dilakukan tanpa pemeriksaan saldo.</Alert>
         ) : null}
 
         <Stack direction="row" justifyContent="flex-end" spacing={1.5} mt={3}>

@@ -29,6 +29,25 @@ export const OUTBOX_LABELS = {
   DEAD: "Gagal permanen — hubungi akunting"
 };
 
+/** Saldo yang dipakai pemeriksaan Ajukan: `available` (projected − pengajuan belum diterima mkgkeu); be lama → projected. */
+export function saldoAvailable(saldo) {
+  if (!saldo) return null;
+  const v = saldo.available ?? saldo.projected;
+  return Number.isFinite(Number(v)) ? Number(v) : null;
+}
+
+/**
+ * Pemeriksaan saldo di form (sama dengan be PettyCashRules.balanceCheck): total > saldo tersedia → Ajukan ditolak.
+ * Saldo tidak terbaca → tidak dianggap kurang (be hanya memberi peringatan).
+ */
+export function balanceStatus(kas, total) {
+  const available = saldoAvailable(kas?.saldo);
+  if (available === null) return { insufficient: false, available: null, shortfall: 0, inFlight: 0 };
+  const cents = (v) => Math.round(Number(v || 0) * 100);
+  const shortfall = (cents(total) - cents(available)) / 100;
+  return { insufficient: shortfall > 0, available, shortfall: Math.max(shortfall, 0), inFlight: Number(kas.saldo.in_flight || 0) };
+}
+
 /** Satuan = sys_options group 'satuan' (disimpan `nilai`, mis. "pcs"; ditampilkan `teks`). */
 export const DEFAULT_SATUAN = "unit";
 
