@@ -46,6 +46,8 @@ import {
   ClipboardText,
   ShieldTick,
   DocumentText,
+  BoxRemove,
+  EmptyWallet,
   FingerScan,
   Health,
 } from 'iconsax-react';
@@ -144,6 +146,22 @@ const staticDocsMenu = {
       type: 'item',
       url: '/dokumentasi/invoice-masukan',
       icon: DocumentText,
+      breadcrumbs: false
+    },
+    {
+      id: 'dokumentasi-tutup-selisih-kirim',
+      title: 'Tutup Selisih Kirim',
+      type: 'item',
+      url: '/dokumentasi/sparepart-selisih-kirim',
+      icon: BoxRemove,
+      breadcrumbs: false
+    },
+    {
+      id: 'dokumentasi-petty-cash-expenses',
+      title: 'Petty Cash Expenses',
+      type: 'item',
+      url: '/dokumentasi/petty-cash-expenses',
+      icon: EmptyWallet,
       breadcrumbs: false
     }
   ]

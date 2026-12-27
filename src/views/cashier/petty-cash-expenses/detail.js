@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Stack, TextField, Typography } from "@mui/material";
+import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Stack, TextField, Typography } from "@mui/material";
 import { DocumentText, DocumentUpload, Edit, Send2, Trash } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
@@ -13,7 +13,7 @@ import { APP_DEFAULT_PATH } from "config";
 import { openNotification } from "api/notification";
 import { deletePettyCashDraft, pettyCashAction, removePettyCashAttachment, uploadPettyCashAttachments, usePettyCashDetail } from "api/petty-cash";
 import { pdDivisionLabel } from "views/accounting/pengajuan-dana/division-field";
-import { OUTBOX_LABELS, STATUS_META, formatDate, formatDateTime, money } from "./utils";
+import { OUTBOX_LABELS, STATUS_META, formatDate, formatDateTime, money, saldoAvailable } from "./utils";
 
 function Info({ label, value }) {
   return (
@@ -80,6 +80,8 @@ export default function PettyCashDetail() {
     } catch (err) {
       const detail = err.errors?.length ? err.errors.map((e) => e.message).join("; ") : err.message;
       openNotification({ open: true, title: "Gagal", message: detail, alert: { color: "error" } });
+      // Muat ulang agar pesan saldo (balance_errors) di halaman memakai angka terbaru.
+      if (err.code === "BALANCE_INSUFFICIENT" || err.errors?.some((e) => e.code === "BALANCE_INSUFFICIENT")) refresh();
       return false;
     } finally {
       setBusy(false);
@@ -115,6 +117,12 @@ export default function PettyCashDetail() {
             <Typography variant="h4">{doc.kode}</Typography>
             <Chip color={STATUS_META[doc.status]?.color || "default"} label={doc.status_label} data-testid="pcx-status" />
           </Stack>
+          {(doc.balance_errors || []).map((e) => (
+            <Alert key={e.code} severity="error" data-testid="pcx-saldo-error">
+              <AlertTitle>Belum bisa diajukan: saldo kas kecil tidak cukup</AlertTitle>
+              {e.message}
+            </Alert>
+          ))}
           {(doc.warnings || []).map((w) => <Alert key={w.code} severity="warning">{w.message}</Alert>)}
           {a.can_submit && !doc.files?.length ? <Alert severity="info">Lampirkan foto nota terlebih dahulu sebelum mengajukan.</Alert> : null}
           {doc.status === "DIBATALKAN" && doc.cancel_reason ? <Alert severity="error">Dibatalkan: {doc.cancel_reason}</Alert> : null}
@@ -125,7 +133,7 @@ export default function PettyCashDetail() {
             <Grid item xs={6} md={3}><Info label="Divisi" value={pdDivisionLabel(doc.division_code)} /></Grid>
             <Grid item xs={6} md={3}><Info label="Cabang" value={doc.cabang?.nama} /></Grid>
             <Grid item xs={6} md={3}><Info label="Kas kecil" value={doc.kas?.name} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Saldo kas (mkgkeu)" value={doc.saldo ? `Rp ${money(doc.saldo.projected)}` : "Tidak tersedia"} /></Grid>
+            <Grid item xs={6} md={3}><Info label={doc.status === "DRAFT" ? "Saldo kas tersedia" : "Saldo kas (mkgkeu)"} value={doc.saldo ? `Rp ${money(doc.status === "DRAFT" ? saldoAvailable(doc.saldo) : doc.saldo.projected)}` : "Tidak tersedia"} /></Grid>
             <Grid item xs={6} md={3}><Info label="Penerima" value={doc.penerima} /></Grid>
             <Grid item xs={12} md={3}><Info label="Uraian" value={doc.uraian} /></Grid>
           </Grid>

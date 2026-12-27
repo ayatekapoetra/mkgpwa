@@ -39,6 +39,24 @@ test('PCX utils: qty × harga = subtotal, payload qty/satuan/harga, form dari de
   assert.equal(payload.cabang_id, null);
 });
 
+test('PCX saldo: total > saldo tersedia → tidak bisa diajukan; saldo tidak terbaca tidak dianggap kurang', async () => {
+  const u = await load('src/views/cashier/petty-cash-expenses/utils.js');
+  const kas = (saldo) => ({ id: 15, saldo });
+  assert.deepEqual(u.balanceStatus(kas({ projected: 100000, in_flight: 0, available: 100000 }), 150000),
+    { insufficient: true, available: 100000, shortfall: 50000, inFlight: 0 });
+  assert.equal(u.balanceStatus(kas({ projected: 150000, available: 150000 }), 150000).insufficient, false);
+  // pengajuan lain yang belum diterima mkgkeu mengurangi saldo tersedia
+  const r = u.balanceStatus(kas({ projected: 200000, in_flight: 100000, available: 100000 }), 150000);
+  assert.deepEqual([r.insufficient, r.shortfall, r.inFlight], [true, 50000, 100000]);
+  // be lama tanpa `available` → projected
+  assert.equal(u.saldoAvailable({ projected: 5000 }), 5000);
+  assert.equal(u.balanceStatus(kas({ projected: -494500 }), 1).shortfall, 494501);
+  // pecahan sen tidak membuat selisih semu
+  assert.equal(u.balanceStatus(kas({ available: 0.3 }), 0.1 + 0.2).insufficient, false);
+  assert.equal(u.balanceStatus(kas(null), 999999).insufficient, false);
+  assert.equal(u.balanceStatus(null, 999999).insufficient, false);
+});
+
 test('PCX layar (daftar, tabel, filter drawer, form, detail) dapat dikompilasi', async () => {
   for (const f of ['index.js', 'list.js', 'filter.js', 'form.js', 'detail.js']) {
     const { code } = await compile(`src/views/cashier/petty-cash-expenses/${f}`, true);
