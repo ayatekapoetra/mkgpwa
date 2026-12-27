@@ -12,6 +12,8 @@ export const endpoints = {
   preview: '/ap-ext/invoices/preview',
   // PRD-P2PAP-001 Tahap 1: PO pemasok yang fakturnya belum punya Invoice Masukan aktif.
   poCandidates: '/ap-ext/invoices/po-candidates',
+  // PRD-APEXT-002: faktur Pengajuan Dana metode kredit (pemasok) yang menunggu invoice resmi.
+  pdCandidates: '/ap-ext/invoices/pd-candidates',
   detail: (id) => `/ap-ext/invoices/${id}`,
   action: (id, action) => `/ap-ext/invoices/${id}/${action}`,
   attachments: (id) => `/ap-ext/invoices/${id}/attachments`,
@@ -124,6 +126,20 @@ export function useInvoiceEksternalHistories(id) {
 export async function searchInvoiceMasukanPo(params = {}) {
   try {
     const response = await axiosServices.get(endpoints.poCandidates + buildQuery(params), { skipOfflineQueue: true, skipRetry: true, timeout: 60000 });
+    if (response?.data?.diagnostic?.error) throw response.data;
+    return response?.data?.rows || [];
+  } catch (error) {
+    throw invoiceEksternalError(error);
+  }
+}
+
+/**
+ * PRD-APEXT-002 — cari faktur Pengajuan Dana metode kredit untuk Invoice Masukan PENGAJUAN_DANA.
+ * `search` = no PD, no faktur, narasi PD, atau nama/kode pemasok.
+ */
+export async function searchInvoiceMasukanPd(params = {}) {
+  try {
+    const response = await axiosServices.get(endpoints.pdCandidates + buildQuery(params), { skipOfflineQueue: true, skipRetry: true, timeout: 60000 });
     if (response?.data?.diagnostic?.error) throw response.data;
     return response?.data?.rows || [];
   } catch (error) {

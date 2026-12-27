@@ -63,7 +63,7 @@ export default function SecHitung() {
         Saat dibayar, sistem mengurangi akun hutang yang sama dengan jurnal fakturnya.
       </Callout>
       <P>Bentuk jurnal saat Invoice Masukan <b>PO cara baru</b> disetujui (kredit, PT MKG):</P>
-      <Journal lines={[
+      <Journal fullWidth lines={[
         ["21022 Utang Belum Ditagih (nilai barang dengan harga PO)", "DPP PO", ""],
         ["11040 Persediaan — selisih harga (bila invoice lebih mahal; lebih murah = kredit)", "selisih", ""],
         ["11033 PPN Masukan (ada no faktur pajak) / 11030 PPN Masukan Pending", "PPN", ""],
@@ -90,6 +90,11 @@ export default function SecHitung() {
         PPh 4(2) tidak punya akun bawaan. Akuntan perlu memetakan akun Utang PPh 4(2) di mkgkeu. Sebelum dipetakan, jurnal invoice ber-PPh 4(2)
         tertahan di halaman Integrasi mkgkeu dengan status perlu mapping; invoice di mkgapp tetap Disetujui.
       </Callout>
+      <P>
+        Invoice jenis <b>Pengajuan Dana</b> memakai bentuk jurnal yang sama, dengan lawan pemasok: debit akun tiap baris (dari item PD),
+        PPN Masukan, kredit Utang PPh bila dipotong, dan kredit akun hutang di header (kategori pemasok, atau 21018 Utang Pihak Ke-3).
+        Jurnal ini terbentuk saat invoice disetujui; saat PD diverifikasi tidak ada jurnal untuk item kredit ke pemasok.
+      </P>
       <Journal title="Jurnal saat faktur mitra dibayar"
         lines={[
           ["Akun hutang (mis. 21006 Utang Sewa DT)", "netto", ""],

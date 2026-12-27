@@ -193,12 +193,12 @@ export function Calc({ rows }) {
   );
 }
 
-/** Jurnal: lines = [[akun, debit, kredit]]. */
-export function Journal({ title, lines, note }) {
+/** Jurnal: lines = [[akun, debit, kredit]]. fullWidth = selebar konten (untuk nama akun yang panjang). */
+export function Journal({ title, lines, note, fullWidth = false }) {
   return (
     <Box sx={{ mb: 2 }}>
       {title ? <Typography variant="subtitle2" sx={{ mb: 0.75 }}>{title}</Typography> : null}
-      <DocTable dense maxWidth={720}
+      <DocTable dense maxWidth={fullWidth ? "100%" : 720}
         columns={[{ key: "akun", label: "Akun" }, { key: "d", label: "Debit", align: "right", mono: true }, { key: "k", label: "Kredit", align: "right", mono: true }]}
         rows={lines.map(([akun, d, k, bold]) => ({ akun: bold ? <b>{akun}</b> : akun, d: bold ? <b>{d}</b> : d, k: bold ? <b>{k}</b> : k, _sx: bold ? { bgcolor: "action.hover" } : undefined }))} />
       {note ? <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: -1.5, mb: 1 }}>{note}</Typography> : null}

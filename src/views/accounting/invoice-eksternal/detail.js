@@ -18,7 +18,7 @@ import { openNotification } from "api/notification";
 import {
   invoiceEksternalAction, removeInvoiceEksternalAttachment, uploadInvoiceEksternalAttachments, useInvoiceEksternalDetail, useInvoiceEksternalHistories
 } from "api/invoice-eksternal";
-import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, STATUS_META, formatDate, formatDateTime, isPurchaseJenis, money } from "./utils";
+import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, PEMASOK_JENIS, STATUS_META, formatDate, formatDateTime, isFundJenis, isPurchaseJenis, money } from "./utils";
 import AttachmentGallery from "./attachments";
 import JournalPreview from "./journal-preview";
 
@@ -54,6 +54,8 @@ export default function InvoiceEksternalDetail() {
   if (error || !inv) return <Alert severity="error">Invoice tidak dapat dimuat: {error?.message || "tidak ditemukan"}</Alert>;
   const a = inv.actions || {};
   const purchase = isPurchaseJenis(inv.jenis);
+  const fund = isFundJenis(inv.jenis);
+  const pajak = inv.pemasok_pajak || {};
 
   const reload = () => { refresh(); refreshHistories(); };
 
@@ -150,6 +152,13 @@ export default function InvoiceEksternalDetail() {
               <Grid item xs={6} md={3}><Info label="Pemasok" value={`${inv.pemasok?.kode || ""} ${inv.pemasok?.nama || ""}`} /></Grid>
               <Grid item xs={6} md={3}><Info label="PO" value={inv.po ? `${inv.po.kdpo} (close ${formatDate(inv.po.close_date)})` : "—"} /></Grid>
               <Grid item xs={6} md={3}><Info label="No invoice pemasok" value={inv.no_invoice_vendor} /></Grid>
+            </>) : fund ? (<>
+              {/* PRD-APEXT-002: Invoice Masukan atas Pengajuan Dana metode kredit — utang diakui saat disetujui. */}
+              <Grid item xs={6} md={3}><Info label="Pemasok" value={`${inv.pemasok?.kode || ""} ${inv.pemasok?.nama || ""}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="Pengajuan Dana" value={inv.pd ? `${inv.pd.kode} (${formatDate(inv.pd.tanggal)})` : "—"} /></Grid>
+              <Grid item xs={6} md={3}><Info label="Jenis WP / NPWP / NIK" value={`${PEMASOK_JENIS.find((j) => j.value === pajak.jenis)?.label || "—"} · ${pajak.npwp || pajak.nik || "Tanpa NPWP"}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="Rekening tujuan (dari PD)" value={inv.rekening?.no_rekening ? `${inv.rekening.nm_bank || ""} ${inv.rekening.no_rekening} a.n ${inv.rekening.an || "-"}` : "—"} /></Grid>
+              <Grid item xs={6} md={3}><Info label="No invoice pemasok" value={inv.no_invoice_vendor} /></Grid>
             </>) : (<>
             <Grid item xs={6} md={3}><Info label="Mitra" value={`${inv.partner?.kode || ""} ${inv.partner?.nama || ""}`} /></Grid>
             <Grid item xs={6} md={3}><Info label="NPWP / NIK" value={inv.partner?.npwp || inv.partner?.nik || "Tanpa NPWP"} /></Grid>
@@ -157,7 +166,7 @@ export default function InvoiceEksternalDetail() {
             <Grid item xs={6} md={3}><Info label="No invoice mitra" value={inv.no_invoice_vendor} /></Grid>
             </>)}
             <Grid item xs={6} md={3}><Info label="Tgl invoice / terima" value={`${formatDate(inv.tgl_invoice)} / ${formatDate(inv.tgl_terima)}`} /></Grid>
-            {!purchase ? <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid> : null}
+            {!purchase && !fund ? <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid> : null}
             <Grid item xs={6} md={3}><Info label="Jatuh tempo" value={`${formatDate(inv.due_date)} (TOP ${inv.top_hari} hari)`} /></Grid>
             <Grid item xs={6} md={3}><Info label="Akun hutang" value={inv.ap_coa ? `${inv.ap_coa.alias} — ${inv.ap_coa.nama}` : "—"} /></Grid>
             <Grid item xs={12} md={9}><Info label="Uraian" value={inv.uraian} /></Grid>
@@ -165,6 +174,11 @@ export default function InvoiceEksternalDetail() {
               <Grid item xs={6} md={3}><Info label="DPP PO (qty ditagih)" value={`Rp ${money(inv.dpp_po_matched)}`} /></Grid>
               <Grid item xs={6} md={3}><Info label="Selisih invoice vs PO" value={`Rp ${money(inv.price_variance)}${inv.variance_within_tolerance ? " (dalam toleransi)" : ""}`} /></Grid>
               {inv.variance_reason ? <Grid item xs={12} md={6}><Info label="Alasan selisih" value={inv.variance_reason} /></Grid> : null}
+            </>) : null}
+            {fund && inv.pd ? (<>
+              {inv.pd.dpp != null ? <Grid item xs={6} md={3}><Info label="Nilai PD (DPP)" value={`Rp ${money(inv.pd.dpp)}`} /></Grid> : null}
+              {inv.pd.gross != null ? <Grid item xs={6} md={3}><Info label={inv.status === "DISETUJUI" ? "Nilai faktur PD sebelum invoice" : "Nilai PD (termasuk PPN)"} value={`Rp ${money(inv.pd.gross)}`} /></Grid> : null}
+              {inv.pd.narasi ? <Grid item xs={12} md={6}><Info label="Narasi PD" value={inv.pd.narasi} /></Grid> : null}
             </>) : null}
           </Grid>
 
@@ -179,7 +193,7 @@ export default function InvoiceEksternalDetail() {
                     <td>{l.line_no}</td>
                     {purchase ? <td>{l.kode_barang || "—"}</td> : <>
                     <td>{l.coa?.alias} — {l.coa?.nama}</td>
-                    <td>{l.equipment ? l.equipment.kode : "—"}</td>
+                    <td>{fund ? "—" : l.equipment ? l.equipment.kode : "—"}</td>
                     </>}
                     <td>{l.uraian}{l.hm_awal ? <Typography variant="caption" color="text.secondary" display="block">HM {l.hm_awal} → {l.hm_akhir}</Typography> : null}</td>
                     <td>{l.satuan}</td>
@@ -226,7 +240,8 @@ export default function InvoiceEksternalDetail() {
               </Box>
               {inv.faktur ? (
                 <Alert severity="success" sx={{ mt: 2 }}>
-                  {purchase ? (inv.status === "DISETUJUI" ? "Melengkapi faktur PO " : "Akan melengkapi faktur PO ") : "Faktur "}<Link href={`/faktur-pembelian/${inv.faktur.id}`}>{inv.faktur.kdfb}</Link> · sisa Rp {money(inv.faktur.sisa)} ({inv.faktur.sts_paid}){inv.faktur.aktif === "N" ? " · nonaktif" : ""}
+                  {purchase ? (inv.status === "DISETUJUI" ? "Melengkapi faktur PO " : "Akan melengkapi faktur PO ")
+                    : fund ? (inv.status === "DISETUJUI" ? "Melengkapi faktur PD " : "Akan melengkapi faktur PD ") : "Faktur "}<Link href={`/faktur-pembelian/${inv.faktur.id}`}>{inv.faktur.kdfb}</Link> · sisa Rp {money(inv.faktur.sisa)} ({inv.faktur.sts_paid}){inv.faktur.aktif === "N" ? " · nonaktif" : ""}
                 </Alert>
               ) : null}
               {inv.accounting ? (
@@ -254,6 +269,10 @@ export default function InvoiceEksternalDetail() {
         <DialogContent>
           {dialog === "approve" && purchase ? (
             <Typography mb={2}>Setujui invoice? Faktur PO {inv.faktur?.kdfb || ""} akan dilengkapi (no invoice, tanggal, jatuh tempo) dan detailnya dikirim ke akuntansi. {inv.recognition_mode === "ACCRUAL_DO" ? "Utang usaha diakui dari utang belum ditagih (jurnal Invoice Masukan)." : "Tidak ada jurnal baru — jurnal hutang sudah terbentuk saat PO close."} Rencana pembayaran (draft) untuk sisa faktur dibuat otomatis untuk kasir.</Typography>
+          ) : dialog === "approve" && fund ? (
+            <Typography mb={2}>Setujui invoice? Faktur Pengajuan Dana {inv.faktur?.kdfb || ""} akan diperbarui sesuai invoice (nilai, item, jatuh tempo) dan utang ke pemasok diakui di akuntansi (jurnal hutang dibuat di mkgkeu). Rencana pembayaran (draft) dibuat otomatis untuk kasir.</Typography>
+          ) : dialog === "cancel" && fund && inv.status === "DISETUJUI" ? (
+            <Typography mb={2}>Batalkan invoice yang sudah disetujui? Faktur Pengajuan Dana {inv.faktur?.kdfb || ""} dikembalikan ke nilai PD semula dan jurnal hutang dibalik. Hanya bisa bila belum ada pembayaran.</Typography>
           ) : dialog && ACTIONS[dialog].confirm ? <Typography mb={2}>{ACTIONS[dialog].confirm}</Typography> : null}
           {dialog === "approve" && a.approve_is_override ? (
             <Alert severity="warning" sx={{ mb: 2 }}>

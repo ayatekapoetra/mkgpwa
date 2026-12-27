@@ -7,11 +7,11 @@ export default function SecKasus() {
     <DocSection id="kasus" number="7" title="Contoh kasus"
       intro="Nama perusahaan, mitra, nomor dokumen, dan angka di bawah ini fiktif, dibuat untuk latihan. Alurnya mengikuti cara kerja sistem yang sebenarnya.">
 
-      <CaseCard id="kasus-1" number={1} title="Invoice pemasok sesuai PO" tags={["Pembelian (PO)", "PPN"]}
+      <CaseCard id="kasus-1" number={1} title="Invoice pemasok sesuai PO" tags={["Purchase Order", "PPN"]}
         situation={<>PT MKG memesan 20 pail oli mesin dari <b>CV Sinar Pelumas</b> (kategori Sparepart) lewat PO 65042-2612015 seharga Rp400.000 per pail. Barang sudah diterima dan PO sudah di-close. Seminggu kemudian datang invoice no <b>SP/INV/1207</b> tanggal 10 Des 2026, TOP 30 hari, total Rp8.880.000 termasuk PPN.</>}>
         <Label>Yang diisi</Label>
         <Bullets items={[
-          <>Jenis <b>Pembelian (PO)</b>, cari <code>2612015</code>, pilih PO-nya.</>,
+          <>Jenis <b>Purchase Order</b>, cari <code>2612015</code>, pilih PO-nya.</>,
           <>No invoice pemasok <code>SP/INV/1207</code>, Tgl invoice 10/12/2026, TOP kosong (pemasok sudah 30 hari). Jatuh tempo muncul 09/01/2027.</>,
           <>Item oli tercentang, qty 20, harga 400.000. Kolom Selisih 0.</>,
           <>PPN: Dengan PPN 11%, no faktur pajak diisi. PPh: Tanpa PPh.</>,
@@ -42,7 +42,7 @@ export default function SecKasus() {
         ]} note="PPN masuk 11033 karena no faktur pajak diisi; tanpa no faktur pajak masuk 11030 PPN Masukan Pending." />
       </CaseCard>
 
-      <CaseCard id="kasus-2" number={2} title="Harga di invoice beda dengan PO" tags={["Pembelian (PO)", "Selisih"]}
+      <CaseCard id="kasus-2" number={2} title="Harga di invoice beda dengan PO" tags={["Purchase Order", "Selisih"]}
         situation={<>Sama seperti kasus 1, tapi invoice CV Sinar Pelumas menulis harga <b>Rp405.000</b> per pail. Kata pemasok, harga naik sejak awal Desember.</>}>
         <Label>Yang terjadi di form</Label>
         <Bullets items={[
@@ -69,7 +69,7 @@ export default function SecKasus() {
         <P>Kalau perusahaan tidak setuju dengan harga baru, kembalikan invoice ke draf dan minta pemasok merevisi invoicenya, sama seperti cara lama.</P>
       </CaseCard>
 
-      <CaseCard id="kasus-3" number={3} title="Pemasok hanya menagih sebagian item" tags={["Pembelian (PO)"]}
+      <CaseCard id="kasus-3" number={3} title="Pemasok hanya menagih sebagian item" tags={["Purchase Order"]}
         situation={<>PO berisi 3 item: ban 4 buah, oli 20 pail, filter 10 buah. Filter tidak jadi dikirim dan tidak ditagih. Invoice pemasok hanya berisi ban dan oli.</>}>
         <Bullets items={[
           <>Di tabel item, centang ban dan oli saja. Hilangkan centang filter.</>,
@@ -179,9 +179,39 @@ export default function SecKasus() {
           <>Buat Invoice Masukan baru dari invoice revisi. Nomor invoice yang sama boleh dipakai lagi karena invoice lama sudah berstatus Dibatalkan.</>,
         ]} />
         <Callout type="info">
-          Untuk invoice jenis Pembelian (PO), pembatalan tidak menghapus faktur PO. Faktur kembali ke kode, tanggal, dan jatuh tempo sebelum Invoice Masukan disetujui,
+          Untuk invoice jenis Purchase Order, pembatalan tidak menghapus faktur PO. Faktur kembali ke kode, tanggal, dan jatuh tempo sebelum Invoice Masukan disetujui,
           lalu bisa dibuatkan Invoice Masukan yang baru.
         </Callout>
+      </CaseCard>
+
+      <CaseCard id="kasus-9" number={9} title="Invoice pemasok atas Pengajuan Dana kredit" tags={["Pengajuan Dana", "PPN"]}
+        situation={<>Site TBM PT MKG mengajukan PD-2612015 untuk membeli 10 karton sarung tangan kerja dari <b>CV Aman Safety</b> (pemasok tanpa kategori) seharga Rp820.000 per karton + PPN, metode <b>Kredit</b>. PD sudah diverifikasi. Dua minggu kemudian datang invoice no <b>AS/INV/2612/044</b> tanggal 20 Des 2026, TOP 30 hari: 10 karton × Rp800.000 (pemasok memberi potongan), total Rp8.880.000 termasuk PPN.</>}>
+        <Label>Sebelum invoice datang</Label>
+        <P>
+          Saat PD diverifikasi, faktur pembelian untuk CV Aman Safety terbentuk senilai Rp9.102.000 (8.200.000 + PPN 902.000), tetapi belum ada jurnal hutang
+          dan faktur itu belum muncul di daftar bayar kasir.
+        </P>
+        <Label>Yang diisi</Label>
+        <Bullets items={[
+          <>Jenis <b>Pengajuan Dana</b>, klik kartu <code>PD-2612015</code>. PT, cabang, divisi, pemasok, dan rekening terisi dari PD. Akun hutang terisi <b>21018 Utang Pihak Ke-3</b> karena pemasok tanpa kategori.</>,
+          <>No invoice pemasok <code>AS/INV/2612/044</code>, Tgl invoice 20/12/2026, TOP 30. Jatuh tempo muncul 19/01/2027.</>,
+          <>Baris dari PD: 10 UNIT (PD: karton) × 820.000. Harga diubah menjadi <b>800.000</b> sesuai invoice. Muncul peringatan subtotal lebih kecil dari PD; itu wajar.</>,
+          <>PPN: Dengan PPN 11%, no faktur pajak diisi. PPh: Tanpa PPh (pembelian barang). Data pajak pemasok boleh dikosongkan karena tidak memotong PPh.</>,
+        ]} />
+        <Calc rows={[
+          ["Nilai PD (DPP, batas)", "8.200.000"],
+          ["Subtotal (10 × 800.000)", "8.000.000"],
+          ["PPN 11%", "880.000"],
+          ["Total tagihan", "8.880.000", { bold: true }],
+          ["Netto dibayar ke pemasok", "8.880.000", { bold: true }],
+        ]} />
+        <Label>Setelah disetujui</Label>
+        <P>Faktur PD berganti kode menjadi <code>AS/INV/2612/044</code>, nilainya menjadi Rp8.880.000, jatuh tempo 19/01/2027, dan siap dibayar kasir. mkgkeu membuat jurnal:</P>
+        <Journal lines={[
+          ["Akun beban dari item PD (mis. 71101 Biaya Lainnya)", "8.000.000", ""],
+          ["11033 PPN Masukan", "880.000", ""],
+          ["21018 Utang Pihak Ke-3", "", "8.880.000"],
+        ]} note="Selisih Rp200.000 dari nilai PD tidak menjadi utang. Bila invoice ternyata lebih besar dari PD, invoice ditolak sistem; revisi PD terlebih dahulu." />
       </CaseCard>
     </DocSection>
   );

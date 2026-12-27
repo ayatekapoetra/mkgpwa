@@ -51,13 +51,21 @@ export default function SecAlur() {
       <SubTitle id="alur-setuju">3.2 Apa yang terjadi saat invoice disetujui</SubTitle>
       <Grid container spacing={2} sx={{ mb: 2.5, maxWidth: 1000 }}>
         <Grid item xs={12} md={6}>
-          <OutcomeCard title="Pembelian (PO)" items={[
+          <OutcomeCard title="Purchase Order" items={[
             <>Faktur PO yang sudah ada dilengkapi: <b>kode faktur</b> berisi no invoice pemasok, <b>tanggal faktur</b> = tanggal invoice, <b>jatuh tempo</b> dihitung ulang dari tanggal invoice + TOP.</>,
             <>Jadwal termin faktur kredit ikut menyesuaikan jatuh tempo baru. Faktur tunai tidak diubah.</>,
             <>Lampiran tertaut ke faktur, jadi bisa dilihat dari <Ui>Faktur Pembelian</Ui>.</>,
             <><b>PO cara lama:</b> data dikirim ke mkgkeu untuk memperbarui buku bantu hutang (no invoice dan jatuh tempo). <b>Tidak ada jurnal baru</b>, karena hutangnya sudah dijurnal saat PO di-close.</>,
             <><b>PO cara baru (utang saat DO):</b> mkgkeu membuat jurnal hutang pemasok berstatus Disetujui, lalu di-post akuntan: Utang Belum Ditagih yang terbentuk saat DO dipindah ke akun hutang kategori pemasok, ditambah PPN dan selisih harga. Uang muka (DP) yang sudah dibayar dipotong. Nilai faktur PO disesuaikan menjadi nilai tagihan.</>,
             <>Faktur PO terkunci: tidak bisa diubah, di-rollback, atau di-void sebelum Invoice Masukan dibatalkan. Koreksi Faktur tetap bisa.</>,
+          ]} />
+        </Grid>
+        <Grid item xs={12} md={6}>
+          <OutcomeCard title="Pengajuan Dana (pemasok)" items={[
+            <>Faktur PD yang dibuat saat Verify diperbarui: <b>kode faktur</b> berisi no invoice pemasok, nilai dan item mengikuti invoice, <b>jatuh tempo</b> = tanggal invoice + TOP.</>,
+            <>Nilai yang harus dibayar = <b>netto</b> (total tagihan dikurangi PPh). Termin faktur disesuaikan menjadi satu termin sebesar netto.</>,
+            <>Data dikirim ke mkgkeu dan menjadi jurnal hutang pemasok berstatus Disetujui (beban per baris, PPN, PPh, akun hutang). Akuntan mem-post jurnal itu.</>,
+            <>Faktur baru bisa dibayar kasir di <Ui>Orders Payments</Ui> (penerima pemasok). Sebelum invoice disetujui, faktur PD kredit tidak bisa dibayar.</>,
           ]} />
         </Grid>
         <Grid item xs={12} md={6}>
@@ -76,7 +84,8 @@ export default function SecAlur() {
       <DocTable
         columns={[{ key: "jenis", label: "Jenis", width: 200 }, { key: "efek", label: "Yang terjadi saat dibatalkan" }]}
         rows={[
-          { jenis: "Pembelian (PO)", efek: "Kode faktur, tanggal, jatuh tempo, dan termin dikembalikan ke nilai sebelum invoice disetujui. mkgkeu menerima data lama itu lagi. Faktur PO tidak terkunci lagi. Pada PO cara baru, jurnal hutang pemasok dibalik dan penyesuaian nilai faktur dikembalikan; barangnya kembali tercatat sebagai Utang Belum Ditagih." },
+          { jenis: "Purchase Order", efek: "Kode faktur, tanggal, jatuh tempo, dan termin dikembalikan ke nilai sebelum invoice disetujui. mkgkeu menerima data lama itu lagi. Faktur PO tidak terkunci lagi. Pada PO cara baru, jurnal hutang pemasok dibalik dan penyesuaian nilai faktur dikembalikan; barangnya kembali tercatat sebagai Utang Belum Ditagih." },
+          { jenis: "Pengajuan Dana", efek: "Nilai, item, termin, dan jatuh tempo faktur PD dikembalikan ke nilai PD semula. Faktur kembali menunggu invoice (tidak bisa dibayar). Di mkgkeu jurnal hutang pemasok ditolak (belum di-post) atau dibalik (sudah di-post). Setelah itu buat Invoice Masukan baru untuk PD yang sama." },
           { jenis: "Mitra", efek: "Faktur dinonaktifkan dan termin dibatalkan. Di mkgkeu: jurnal yang belum di-post ditolak; jurnal yang sudah di-post dibalik (jurnal balik), dan catatan PPh dipotong ikut dibalik." },
         ]}
       />
@@ -84,7 +93,7 @@ export default function SecAlur() {
       <SubTitle id="alur-ujung">3.4 Gambaran ujung ke ujung</SubTitle>
       <Box sx={{ maxWidth: 1000, mb: 2 }}>
         <DocTable dense
-          columns={[{ key: "no", label: "#", width: 40 }, { key: "tahap", label: "Tahap", width: 220 }, { key: "po", label: "Pembelian (PO)" }, { key: "mitra", label: "Mitra" }]}
+          columns={[{ key: "no", label: "#", width: 40 }, { key: "tahap", label: "Tahap", width: 220 }, { key: "po", label: "Purchase Order" }, { key: "mitra", label: "Mitra" }]}
           rows={[
             { no: 1, tahap: "Sebelum invoice datang", po: "PO dibuat dan di-close; faktur PO terbentuk. Cara lama: jurnal hutang terbentuk saat close. Cara baru: jurnal terbentuk saat DO (Persediaan Dalam Perjalanan / Utang Belum Ditagih).", mitra: "Unit mitra bekerja; timesheet tercatat. Belum ada hutang di sistem." },
             { no: 2, tahap: "Invoice diterima", po: "Finance mencari PO, mencocokkan item, mengisi no invoice pemasok.", mitra: "Finance mengisi invoice: unit, jam/ritase, harga, pajak." },

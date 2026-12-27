@@ -9,7 +9,7 @@ export default function SecEntry() {
 
       <SubTitle id="entry-po">5.1 Invoice pembelian dari pemasok (PO)</SubTitle>
       <Steps steps={[
-        { title: "Buka form", body: <>Masuk ke <Ui>Chasier › Invoice Masukan</Ui>, klik <Ui>Buat Invoice</Ui>. Pada <b>Jenis invoice</b> pilih <b>Pembelian (PO)</b>.</> },
+        { title: "Buka form", body: <>Masuk ke <Ui>Chasier › Invoice Masukan</Ui>, klik <Ui>Buat Invoice</Ui>. Pada <b>Jenis invoice</b> pilih <b>Purchase Order</b>.</> },
         { title: "Cari PO", body: <>Ketik no PO yang tertulis di invoice pemasok. Kalau invoice tidak mencantumkan no PO, cari pakai nama pemasok atau nama barang. Klik PO yang benar. Bila PO tidak ketemu, cek apakah PO sudah di-close dan belum punya Invoice Masukan.</> },
         { title: "Isi data invoice pemasok", body: <>Ketik <b>No invoice pemasok</b> persis seperti di dokumen, lalu <b>Tgl invoice</b>. Biarkan TOP kosong agar memakai TOP pemasok, kecuali invoice menyebut tempo lain. Periksa <b>Jatuh tempo</b> yang muncul.</> },
         { title: "Cocokkan item", body: <>Di tabel <b>Item yang ditagih</b>, centang hanya item yang ada di invoice. Klik angka di kolom <b>Qty ditagih</b> atau <b>Harga ditagih</b> bila berbeda dengan invoice. Harga yang diketik adalah harga satuan <b>sebelum PPN</b>. Lihat kolom Selisih: kalau semuanya 0, harga cocok.</> },
@@ -31,6 +31,12 @@ export default function SecEntry() {
       <Callout type="tip" title="Hutang Lain-lain">
         Langkahnya sama dengan sewa, dengan tiga perbedaan: periode tidak wajib, unit tidak wajib, dan akun debit dipilih sendiri
         sesuai jenis biaya (misalnya 51138 untuk sewa gudang). Lampiran wajib hanya scan invoice.
+      </Callout>
+
+      <Callout type="tip" title="Invoice pemasok atas Pengajuan Dana kredit">
+        Pilih jenis <b>Pengajuan Dana</b>, klik faktur PD yang sesuai (atau cari no PD), lalu isi no invoice pemasok dan tanggalnya. Sesuaikan
+        baris dengan invoice (qty dan harga sebelum PPN), isi data pajak pemasok bila memotong PPh, simpan draf, unggah <b>Scan invoice</b>,
+        dan ajukan. Keterangan field ada di bagian 4.6.
       </Callout>
 
       <SubTitle id="entry-setuju">5.3 Memeriksa dan menyetujui</SubTitle>
