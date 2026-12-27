@@ -41,6 +41,8 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
   const voidDisabled = disabled || loading || validating || Boolean(error);
   // APEXT-001: faktur hasil Invoice Eksternal dibatalkan lewat menu Invoice Eksternal (server menolak 409 USE_EXT_INVOICE_CANCEL).
   const isExternal = header?.source_type === "manual_ext";
+  // PRD-APEXT-002: faktur PD kredit menunggu Invoice Masukan — server menonaktifkan can_send_payment dan memberi alasan.
+  const paymentBlock = header?.payment_block || null;
   const canSend = isOn(permissions.can_send_payment) && !planned;
   const canRollback = isOn(permissions.can_rollback) && !isExternal;
   const canVoid = isOn(permissions.can_request_void) && !pending && !isExternal;
@@ -125,6 +127,12 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
         <Stack spacing={1.5}>
           {message && <Alert severity={message.severity}>{message.text}</Alert>}
           {isExternal && <Alert severity="info">Faktur ini berasal dari Invoice Masukan. Rollback, void, dan koreksi tidak tersedia — batalkan lewat <a href={`/invoice-eksternal/${header.ap_ext_invoice_id}`}>Invoice Masukan</a> lalu buat invoice baru.</Alert>}
+          {paymentBlock && <Alert severity="warning">
+            {paymentBlock.message}{" "}
+            {paymentBlock.invoice
+              ? <a href={`/invoice-eksternal/${paymentBlock.invoice.id}`}>Buka {paymentBlock.invoice.kode}</a>
+              : <a href={`/invoice-eksternal/create?jenis=PENGAJUAN_DANA&faktur_id=${id}`}>Buat Invoice Masukan</a>}
+          </Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} flexWrap="wrap">
             <Button variant="contained" disabled={disabled || !canSend} onClick={() => submit("payment")}>Kirim Ke Pembayaran</Button>
             {canEditNote && <Button variant="outlined" disabled={disabled} onClick={() => openDialog("edit")}>{canEditDueDate ? "Edit Jatuh Tempo / Catatan" : "Edit Catatan"}</Button>}
@@ -136,7 +144,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
             </>}
             <Button disabled={busy || validating} onClick={reload}>Muat ulang detail</Button>
           </Stack>
-          {!canSend && <Typography variant="caption">Kirim pembayaran tidak tersedia berdasarkan izin/status server atau aksi yang baru dilakukan.</Typography>}
+          {!canSend && !paymentBlock && <Typography variant="caption">Kirim pembayaran tidak tersedia berdasarkan izin/status server atau aksi yang baru dilakukan.</Typography>}
         </Stack>
       </Box>
       <Dialog open={Boolean(dialog)} onClose={() => { if (!busy) setDialog(""); }} fullWidth maxWidth="sm" aria-labelledby="faktur-action-title">

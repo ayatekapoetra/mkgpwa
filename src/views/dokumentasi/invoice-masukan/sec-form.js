@@ -14,12 +14,12 @@ export default function SecForm() {
 
       <SubTitle id="form-umum">4.1 Jenis invoice (semua jenis)</SubTitle>
       <DocTable columns={COLS} rows={[
-        { field: <b>Jenis invoice *</b>, isi: "Field pertama di form. Pilih salah satu dari lima jenis; isi form di bawahnya menyesuaikan. Jenis tidak bisa diganti setelah draf disimpan. Kalau salah jenis, batalkan draf lalu buat baru." },
+        { field: <b>Jenis invoice *</b>, isi: "Field pertama di form. Pilih salah satu dari enam jenis; isi form di bawahnya menyesuaikan. Jenis tidak bisa diganti setelah draf disimpan. Kalau salah jenis, batalkan draf lalu buat baru. Perbedaan empat jenis mitra dirangkum di bagian 1.3." },
       ]} />
 
-      <SubTitle id="form-po">4.2 Jenis Pembelian (PO)</SubTitle>
+      <SubTitle id="form-po">4.2 Jenis Purchase Order</SubTitle>
       <P>
-        Setelah memilih jenis Pembelian (PO), form menampilkan kotak pencarian PO. Data invoice baru bisa diisi setelah PO dipilih.
+        Setelah memilih jenis Purchase Order, form menampilkan kotak pencarian PO. Data invoice baru bisa diisi setelah PO dipilih.
         PT, divisi, cabang, dan pemasok tidak perlu diisi karena diambil dari PO.
       </P>
       <DocTable columns={COLS} rows={[
@@ -66,14 +66,14 @@ export default function SecForm() {
         { field: <b>Periode awal / akhir</b>, isi: "Masa sewa yang ditagih. Wajib untuk tiga jenis Sewa, paling panjang 93 hari dalam satu invoice. Opsional untuk Hutang Lain-lain." },
         { field: <b>TOP (hari)</b>, isi: "0–365 hari. Terisi dari data mitra; boleh diubah." },
         { field: <b>Jatuh tempo</b>, isi: "Otomatis tgl invoice + TOP, boleh diubah, tidak boleh sebelum tgl invoice." },
-        { field: <b>Akun hutang (kredit) *</b>, isi: "Terisi sesuai jenis (21006 / 21007 / 21008 / 21018). Bisa diganti, tapi harus akun kewajiban dan bukan akun pajak." },
+        { field: <b>Akun hutang (kredit) *</b>, isi: "Terisi sesuai jenis (21006 / 21007 / 21008 / 21018, lihat bagian 1.3). Bisa diganti, tapi harus akun kewajiban dan bukan akun pajak." },
         { field: <b>Uraian</b>, isi: "Ringkasan tagihan, misalnya \"Sewa DT periode 1–30 Nov 2026\"." },
       ]} />
 
       <P sx={{ mt: 1 }}><b>Baris tagihan</b> (tombol <Ui>Tambah baris</Ui> untuk menambah)</P>
       <DocTable dense columns={[{ key: "kolom", label: "Field", width: 210 }, { key: "arti", label: "Isi / aturan" }]} rows={[
-        { kolom: <b>Akun debit *</b>, arti: "Akun beban. Jenis Sewa DT dan Sewa Alat Berat terisi 51109 Beban Sewa Peralatan, Sewa Kendaraan terisi 51110 Beban Sewa Kendaraan. Tidak boleh akun kas/bank dan tidak boleh sama dengan akun hutang." },
-        { kolom: <b>Unit</b>, arti: "Unit mitra yang ditagih. Wajib untuk jenis Sewa, opsional untuk Hutang Lain-lain. Yang muncul hanya unit milik mitra itu, berstatus external, dan terdaftar di PT yang sama." },
+        { kolom: <b>Akun debit *</b>, arti: "Akun beban. Jenis Sewa DT dan Sewa Alat Berat terisi 51109 Beban Sewa Peralatan, Sewa Kendaraan terisi 51110 Beban Sewa Kendaraan. Hutang Lain-lain tidak punya bawaan, pilih sendiri. Bisa diganti. Tidak boleh akun kas/bank dan tidak boleh sama dengan akun hutang." },
+        { kolom: <b>Unit</b>, arti: "Unit mitra yang ditagih. Wajib untuk jenis Sewa, opsional untuk Hutang Lain-lain. Yang muncul hanya unit milik mitra itu, berstatus external, dan terdaftar di PT yang sama. Daftar ini tidak disaring per jenis invoice, jadi pastikan unit sesuai jenisnya." },
         { kolom: <b>Uraian *</b>, arti: "Keterangan baris, misalnya \"Sewa DT-EXT-01 November 2026\"." },
         { kolom: "Satuan", arti: "JAM, HARI, BULAN, RIT, UNIT, atau LS (lumpsum)." },
         { kolom: <b>Qty *</b>, arti: "Jumlah jam / hari / ritase sesuai timesheet." },
@@ -84,7 +84,7 @@ export default function SecForm() {
       ]} />
 
       <SubTitle id="form-pajak">4.4 Bagian pajak</SubTitle>
-      <P>Bagian ini muncul untuk semua jenis, termasuk Pembelian (PO).</P>
+      <P>Bagian ini muncul untuk semua jenis, termasuk Purchase Order.</P>
       <DocTable columns={COLS} rows={[
         { field: <b>PPN</b>, isi: "Tanpa PPN atau Dengan PPN. Untuk mitra, Dengan PPN hanya bisa dipilih bila mitra PKP. Untuk PO, hanya bila item PO memang ber-PPN." },
         { field: <b>Tarif %</b>, isi: "Default 11." },
@@ -108,6 +108,27 @@ export default function SecForm() {
         Selama Draft, pembuat bebas menambah dan menghapus lampiran apa pun. Selama Menunggu Persetujuan, penyetuju masih bisa
         menambah lampiran. Sesudah diajukan, yang masih bisa diunggah oleh pembuat hanya <b>faktur pajak</b> (sampai invoice
         Disetujui). Faktur pajak yang diunggah sesudah pengajuan boleh dihapus atau diganti; lampiran lain sudah terkunci.
+      </Callout>
+
+      <SubTitle id="form-pd">4.6 Jenis Pengajuan Dana</SubTitle>
+      <P>
+        Langkah pertama: pilih faktur Pengajuan Dana yang ditagih. Daftar 50 faktur terbaru yang menunggu invoice langsung tampil; ketik no PD,
+        no faktur, narasi, atau nama pemasok lalu <Ui>Cari</Ui> / Enter untuk menyaring. Setelah dipilih, kartu PD tampil di atas form
+        (PT, divisi, cabang, pemasok, rekening, faktur, dan nilai PD). Tombol <Ui>Ganti PD</Ui> mengulang pilihan selama draf belum disimpan.
+      </P>
+      <DocTable columns={COLS} rows={[
+        { field: <b>No invoice pemasok *</b>, isi: "Sesuai dokumen invoice pemasok. Nomor yang sama tidak boleh dipakai dua kali untuk pemasok yang sama di PT yang sama." },
+        { field: <b>Tgl invoice *</b>, isi: "Tanggal di invoice pemasok. Tidak boleh di masa depan." },
+        { field: "TOP (hari) / Jatuh tempo", isi: "TOP terisi dari master pemasok. Jatuh tempo otomatis tgl invoice + TOP, boleh diketik manual." },
+        { field: <b>Akun hutang (kredit) *</b>, isi: "Terisi dari kategori pemasok (tabel 6.3); pemasok tanpa kategori memakai 21018 Utang Pihak Ke-3. Boleh diganti dengan akun hutang lain." },
+        { field: "Uraian", isi: "Terisi dari narasi PD. Boleh diubah." },
+        { field: <b>Baris tagihan</b>, isi: "Disalin dari item PD tanpa baris PPN. Satuan PD yang tidak ada di daftar (misal karton, pax) menjadi UNIT; satuan asalnya tampil di bawah field. Akun debit, qty, dan harga boleh diubah sesuai invoice. Subtotal semua baris tidak boleh melebihi nilai PD (DPP)." },
+        { field: "PPN", isi: "Terisi Dengan PPN bila PD ber-PPN. Invoice ber-PPN berarti pemasok dianggap PKP." },
+        { field: "Jenis WP pemasok", isi: "Badan atau Perseorangan. Wajib bila memotong PPh." },
+        { field: "NPWP / NIK pemasok", isi: "NPWP 15 atau 16 digit; NIK 16 digit (muncul untuk Perseorangan). Tanpa NPWP dan NIK, tarif PPh 23 menjadi 4%." },
+      ]} />
+      <Callout type="info" title="Yang tidak bisa diubah">
+        PT, cabang, divisi, pemasok, dan rekening tujuan mengikuti PD. Bila salah, perbaiki lewat Pengajuan Dana, bukan di Invoice Masukan.
       </Callout>
     </DocSection>
   );

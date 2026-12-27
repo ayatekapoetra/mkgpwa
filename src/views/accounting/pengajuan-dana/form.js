@@ -119,6 +119,10 @@ const validationSchema = Yup.object({
         satuan: Yup.string().required('Satuan wajib diisi'),
         prioritas: Yup.string().required('Prioritas wajib diisi'),
         penerima: Yup.string().required('Penerima wajib diisi'),
+        // PRD-APEXT-002 K4: Kredit hanya untuk pemasok (utang diakui lewat Invoice Masukan jenis Pengajuan Dana).
+        metode: Yup.string().test('kredit-pemasok', 'Metode Kredit hanya untuk penerima Pemasok', function (value) {
+          return String(value || '').toLowerCase() !== 'kredit' || this.parent.penerima === 'pemasok';
+        }),
         type_bayar: Yup.string().required('Type bayar wajib diisi'),
         // PRD R4.5: gudang diisi → barang wajib (item tanpa master barang tidak bisa menjadi persediaan).
         barang_id: Yup.string().when('gudang_id', {
@@ -837,9 +841,21 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
 
                                 <FieldGroup title="Pembayaran & Penerima" description="Field penerima dan bank menyesuaikan pilihan kategori/type bayar.">
                                   <Grid item xs={12} md={3}>
-                                    <TextField select fullWidth label="Metode" name={`items.${index}.metode`} value={item.metode} onChange={handleChange}>
+                                    <TextField
+                                      select
+                                      fullWidth
+                                      label="Metode"
+                                      name={`items.${index}.metode`}
+                                      value={item.metode}
+                                      onChange={handleChange}
+                                      error={Boolean(itemErrors.metode)}
+                                      helperText={
+                                        itemErrors.metode ||
+                                        (item.metode === 'kredit' ? 'Utang diakui saat Invoice Masukan pemasok disetujui' : 'Kredit hanya untuk penerima Pemasok')
+                                      }
+                                    >
                                       {metodeOptions.map((option) => (
-                                        <MenuItem key={option.value} value={option.value}>
+                                        <MenuItem key={option.value} value={option.value} disabled={option.value === 'kredit' && item.penerima !== 'pemasok'}>
                                           {option.label}
                                         </MenuItem>
                                       ))}
@@ -864,6 +880,8 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                                       onChange={(event) => {
                                         const nextPenerima = event.target.value;
                                         setFieldValue(`items.${index}.penerima`, nextPenerima);
+                                        // PRD-APEXT-002 K4: Kredit hanya untuk pemasok.
+                                        if (nextPenerima !== 'pemasok' && item.metode === 'kredit') setFieldValue(`items.${index}.metode`, 'tunai');
 
                                         if (nextPenerima === 'lainnya') {
                                           setFieldValue(`items.${index}.karyawan_id`, '');

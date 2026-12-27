@@ -30,13 +30,71 @@ export const JENIS_LABELS = {
   SEWA_ALAT_BERAT: "Sewa Alat Berat",
   SEWA_KENDARAAN: "Sewa Kendaraan",
   HUTANG_LAIN: "Hutang Lain-lain",
-  PEMBELIAN_PO: "Pembelian (PO)",
+  PEMBELIAN_PO: "Purchase Order",
+  PENGAJUAN_DANA: "Pengajuan Dana",
 };
 
 // PRD-P2PAP-001 Tahap 1: Invoice Masukan pemasok atas PO (lawan pemasok, baris dari item PO, tanpa jurnal baru).
 export const PURCHASE_JENIS = "PEMBELIAN_PO";
 export const isPurchaseJenis = (jenis) => jenis === PURCHASE_JENIS;
 export const PRICE_TOLERANCE = 5; // Rp (K-03); server penentu akhir
+
+// PRD-APEXT-002: Invoice Masukan pemasok atas Pengajuan Dana metode kredit (utang diakui saat invoice disetujui).
+export const FUND_JENIS = "PENGAJUAN_DANA";
+export const isFundJenis = (jenis) => jenis === FUND_JENIS;
+export const PEMASOK_JENIS = [
+  { value: "BADAN", label: "Badan" },
+  { value: "PERSEORANGAN", label: "Perseorangan" },
+];
+
+/** Ringkasan PD/faktur/pemasok untuk kartu info (dari kandidat pencarian atau detail invoice). Tidak dikirim ke server. */
+export function fundInfoFromCandidate(c, bisnisLabel = "") {
+  if (!c) return null;
+  return {
+    pd: c.pd || null,
+    faktur: c.faktur || null,
+    pemasok: c.pemasok || null,
+    rekening: c.rekening || null,
+    bisnis_label: bisnisLabel,
+    cabang_label: c.cabang?.nama || "",
+    dpp: c.dpp ?? null,
+    ppn: c.ppn ?? null,
+    gross: c.gross ?? null,
+  };
+}
+
+/** Header + baris form saat faktur PD dipilih: PT/cabang/pemasok dari faktur, baris dari item PD (bisa diubah). */
+export function fundHeaderFromCandidate(prev, c, bisnisLabel = "") {
+  if (!c) {
+    return { ...prev, faktur_id: "", bisnis_id: "", cabang_id: "", ap_coa_id: "", top_hari: "", due_date: "", fund_info: null, lines: [emptyLine()] };
+  }
+  const ppn = Number(c.ppn_rate) > 0;
+  const lines = (c.lines || []).map((l) => ({
+    ...emptyLine(l.coa_id ? String(l.coa_id) : ""),
+    uraian: l.uraian || "",
+    satuan: l.satuan || "UNIT",
+    satuan_asal: l.satuan_asal || "",
+    qty: l.qty != null ? String(Number(l.qty)) : "",
+    harga: l.harga != null ? String(Number(l.harga)) : "",
+    kena_ppn: ppn ? "Y" : "N",
+    kena_pph: l.kena_pph || "Y",
+  }));
+  return {
+    ...prev,
+    faktur_id: String(c.faktur.id),
+    bisnis_id: c.bisnis_id ? String(c.bisnis_id) : "",
+    cabang_id: c.cabang_id ? String(c.cabang_id) : "",
+    division_code: "",
+    ap_coa_id: c.ap_coa?.id ? String(c.ap_coa.id) : "",
+    top_hari: c.pemasok?.top_hari != null ? String(c.pemasok.top_hari) : "",
+    due_date: "",
+    is_ppn: ppn ? "Y" : "N",
+    ppn_rate: ppn ? c.ppn_rate : prev.ppn_rate,
+    uraian: prev.uraian || c.pd?.narasi || `Invoice ${c.pd?.kode || ""}`.trim(),
+    fund_info: fundInfoFromCandidate(c, bisnisLabel),
+    lines: lines.length ? lines : [emptyLine()],
+  };
+}
 
 /** Baris form dari item kandidat PO: semua item dipilih, qty = sisa yang bisa ditagih, harga = harga PO. */
 export function purchaseLinesFromCandidate(candidate) {
@@ -215,6 +273,20 @@ export function formFromInvoice(inv) {
     cabang_label: inv.cabang?.nama || "",
     pemasok_label: inv.pemasok ? `${inv.pemasok.kode || ""} ${inv.pemasok.nama || ""}`.trim() : "",
     variance_reason: inv.variance_reason || "",
+    // PRD-APEXT-002: data pajak pemasok diisi di invoice (K3).
+    pemasok_jenis: inv.pemasok_pajak?.jenis || "",
+    pemasok_npwp: inv.pemasok_pajak?.npwp || "",
+    pemasok_nik: inv.pemasok_pajak?.nik || "",
+    fund_info: isFundJenis(inv.jenis) ? {
+      pd: inv.pd || null,
+      faktur: inv.faktur || null,
+      pemasok: inv.pemasok || null,
+      rekening: inv.rekening || null,
+      bisnis_label: inv.bisnis ? `${inv.bisnis.kode || ""} — ${inv.bisnis.nama || ""}` : "",
+      cabang_label: inv.cabang?.nama || "",
+      dpp: inv.pd?.dpp ?? null,
+      gross: inv.pd?.gross ?? null,
+    } : null,
     purchase_lines: purchase
       ? (inv.lines || []).map((l) => ({
           poitem_id: String(l.poitem_id),
@@ -269,6 +341,35 @@ export function formFromInvoice(inv) {
 /** Payload request (angka total tidak dikirim — server menghitung ulang). */
 export function payloadFromForm(v) {
   const n = (x) => (x === "" || x === null || x === undefined ? null : x);
+  if (isFundJenis(v.jenis)) {
+    // PT, cabang, pemasok, PD, rekening dikunci server dari faktur PD; divisi ikut PD.
+    return {
+      jenis: v.jenis,
+      faktur_id: n(v.faktur_id),
+      bisnis_id: n(v.bisnis_id),
+      ...(v.division_code ? { division_code: v.division_code } : {}),
+      no_invoice_vendor: v.no_invoice_vendor,
+      tgl_invoice: v.tgl_invoice,
+      tgl_terima: n(v.tgl_terima),
+      top_hari: v.top_hari === "" ? null : Number(v.top_hari),
+      due_date: n(v.due_date),
+      ap_coa_id: n(v.ap_coa_id),
+      uraian: v.uraian,
+      is_ppn: v.is_ppn,
+      ppn_rate: v.ppn_rate,
+      no_faktur_pajak: v.no_faktur_pajak,
+      tgl_faktur_pajak: n(v.tgl_faktur_pajak),
+      ppn_rp_override: n(v.ppn_rp_override),
+      ppn_override_reason: v.ppn_override_reason,
+      pph_type: v.pph_type,
+      pph_rate: n(v.pph_rate),
+      pph_none_reason: v.pph_none_reason,
+      pemasok_jenis: n(v.pemasok_jenis),
+      pemasok_npwp: n(v.pemasok_npwp),
+      pemasok_nik: n(v.pemasok_nik),
+      lines: v.lines.map((l) => ({ coa_id: n(l.coa_id), uraian: l.uraian, satuan: l.satuan, qty: n(l.qty), harga: n(l.harga), kena_ppn: l.kena_ppn, kena_pph: l.kena_pph })),
+    };
+  }
   if (isPurchaseJenis(v.jenis)) {
     // Lawan pemasok; akun hutang (Hutang Dagang) & akun baris ditentukan server.
     return {
@@ -299,7 +400,7 @@ export function payloadFromForm(v) {
       lines: (v.purchase_lines || []).filter((l) => l.selected).map((l) => ({ poitem_id: n(l.poitem_id), qty: n(l.qty), harga: n(l.harga) })),
     };
   }
-  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, bisnis_label, cabang_label, pemasok_label, ...rest } = v; // eslint-disable-line no-unused-vars
+  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, bisnis_label, cabang_label, pemasok_label, pemasok_jenis, pemasok_npwp, pemasok_nik, fund_info, ...rest } = v; // eslint-disable-line no-unused-vars
   return {
     ...rest,
     bisnis_id: n(v.bisnis_id),
