@@ -4,10 +4,14 @@
 // 28 Des 2026). Header "EM" + eyebrow + filter Area/Pit/Start-Stop Date + ViewModeSwitcher (TV/
 // Desktop/Mobile), tema dark, target 1920x1080. 4 kartu KPI neon glow + 4 kartu konten (kolom kiri
 // 1/4: Profit/Loss per Jenis Muatan & per Lokasi Pit; kolom kanan 3/4: tabel SR + Diagram Harian).
-// Memakai FIXTURE (api/evaluasi-mining.js) sampai BE t_6e5862ed selesai — lihat TODO di hook itu.
+// EVALMINING-001-FE-2: wire-up ke endpoint NYATA GET /panel/evaluasi-mining/summary (lihat
+// api/evaluasi-mining.js) — fallback error/loading state fail-closed (data null saat error).
 
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -15,7 +19,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { useLayoutEffect, useState } from 'react';
 import { useViewMode } from 'contexts/ViewModeContext';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
-import { useEvaluasiMiningFilterOptions, useEvaluasiMiningSummary } from 'api/evaluasi-mining';
+import { useEvaluasiMiningFilterOptions, useEvaluasiMiningSummary, evaluasiMiningErrorMessage } from 'api/evaluasi-mining';
 
 import KpiCard from './components/KpiCard';
 import ProfitLossBarCard from './components/ProfitLossBarCard';
@@ -35,7 +39,8 @@ export default function EvaluasiMiningScreen() {
   const filterOptions = useEvaluasiMiningFilterOptions();
   const [filters, setFilters] = useState(defaultEvaluasiMiningFilters);
   const summary = useEvaluasiMiningSummary(filters);
-  const data = summary.data;
+  // Fail closed on query/permission failure: never show stale authorized data as current.
+  const data = summary.error ? null : summary.data;
 
   const [pageHeight, setPageHeight] = useState(null);
   useLayoutEffect(() => {
@@ -189,18 +194,29 @@ export default function EvaluasiMiningScreen() {
     >
       <Box sx={{ maxWidth: 1920, mx: 'auto', width: '100%', height: mobile ? 'auto' : '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {header}
-        {kpiRow}
-
-        {mobile ? (
-          <Stack spacing={1}>
-            {leftColumn}
-            {rightColumn}
-          </Stack>
+        {summary.error && (
+          <Alert severity="error" action={<Button color="inherit" onClick={() => summary.mutate && summary.mutate()}>Coba lagi</Button>} sx={{ mb: 1, flexShrink: 0 }}>
+            {evaluasiMiningErrorMessage(summary.error)}
+          </Alert>
+        )}
+        {!data && summary.loading ? (
+          <Skeleton variant="rounded" height={650} aria-label="Memuat Dashboard Evaluasi Mining" />
         ) : (
-          <Box sx={{ flex: '1 1 auto', minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 3fr', gap: 1 }}>
-            {leftColumn}
-            {rightColumn}
-          </Box>
+          <>
+            {kpiRow}
+
+            {mobile ? (
+              <Stack spacing={1}>
+                {leftColumn}
+                {rightColumn}
+              </Stack>
+            ) : (
+              <Box sx={{ flex: '1 1 auto', minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 3fr', gap: 1 }}>
+                {leftColumn}
+                {rightColumn}
+              </Box>
+            )}
+          </>
         )}
       </Box>
     </Box>

@@ -1,49 +1,123 @@
-// EVALMINING-001: adapter data Dashboard Evaluasi Mining.
-// KONTRAK TARGET (belum ada — BE kartu t_6e5862ed): GET /panel/evaluasi-mining/summary?area&pit&start_date&stop_date.
-// Sampai endpoint itu selesai, hook ini mengembalikan FIXTURE (lihat fixtures.js, angka PRD §9
-// AC-03..07) TANPA memanggil jaringan sama sekali — ini sengaja (menghindari 404 palsu/noise di
-// console & smoke test). Begitu BE selesai: ganti badan useEvaluasiMiningSummary() untuk
-// memanggil useSWR([url, opts], fetcher, ...) persis pola useMiningDashboard (api/mining-dashboard.js),
-// dan hapus isFixture dari hasil. Komponen pemanggil (index.js) SUDAH disusun menerima bentuk
-// { data, loading, error, isFixture } yang sama persis dari kedua mode, supaya swap ini tidak
-// mengubah JSX sama sekali.
+// EVALMINING-001-FE-2: adapter data Dashboard Evaluasi Mining — wired ke endpoint NYATA
+// GET /api/panel/evaluasi-mining/summary?area&pit&start_date&stop_date (BE commit c04e97a8,
+// kartu t_6e5862ed). Pola sama useMiningDashboard (api/mining-dashboard.js): useSWR + fetcher +
+// decoder yang memvalidasi amplop { diagnostic, rows } sebelum dipakai komponen.
+//
+// Kontrak BE (EvaluasiMiningCalc.assemble): rows.kpi.{total_hasil_rp,total_biaya_rp,
+// profit_loss_rp,volume_produksi_mt,target_produksi_mt,pct_capaian}, rows.profit_loss_per_jenis_muatan
+// [{grade,volume_mt,hasil_rp,biaya_rp,profit_loss_rp}], rows.profit_loss_per_pit
+// [{pit,hasil_rp,biaya_rp,profit_loss_rp}], rows.stripping_ratio.{rows,total} (OB/Ore mt + sr +
+// pct_saprolit/pct_limonit + hasil/biaya/profit_loss_rp), rows.diagram_harian
+// [{date,income_rp,outcome_rp,profit_loss_rp}], rows.biaya_per_grade_pending (R5 — flag BE: biaya
+// per grade belum ada mapping kegiatan->BLOK, SEMENTARA selalu "-").
+//
+// R10 (pembagi 0/data kosong -> "-"): BE mengirim string literal '-' untuk nilai yang belum/tidak
+// bisa dihitung (bukan 0/null). decodeEvaluasiMiningSummary() MENORMALKAN semua nilai '-' tsb jadi
+// `null` sebelum diteruskan ke komponen (ProfitLossBarCard/KpiCard sudah dibangun menerima `null`
+// sbg "tidak ada nilai" dan merender "-" tanpa bar/crash — lihat fixtures lama yang juga memakai
+// `null` utk Ore Low/Ore V.Low). JANGAN biarkan string '-' lolos ke komponen: beberapa helper (mis.
+// fmtRp) memperlakukan string non-numerik sbg 0 lewat Number(), bukan "-".
+//
+// Area/Pit filter OPTIONS (dropdown) TETAP fixture untuk sementara — BE endpoint ini hanya
+// mengembalikan ringkasan, bukan master cabang/pit aktif; lihat TODO di
+// useEvaluasiMiningFilterOptions() bila nanti ada endpoint master yang sesuai pola
+// useMiningDashboardFilterOptions (api/mining-dashboard.js, /public/cabang/list).
 
-import { useMemo } from 'react';
-import {
-  FIXTURE_KPI,
-  FIXTURE_GRADE_PROFIT_LOSS,
-  FIXTURE_PIT_PROFIT_LOSS,
-  FIXTURE_SR_ROWS,
-  FIXTURE_SR_TOTAL,
-  FIXTURE_FILTER_OPTIONS,
-  buildFixtureDailySeries
-} from 'views/signages/evaluasi-mining/fixtures';
-import { dateRange } from 'views/signages/evaluasi-mining/transform';
+import useSWR from 'swr';
+import { fetcher } from 'utils/axios';
+import { FIXTURE_FILTER_OPTIONS } from 'views/signages/evaluasi-mining/fixtures';
 
 export function useEvaluasiMiningFilterOptions() {
   // TODO wire-up: ganti dgn /public/cabang/list (area) + master pit aktif, pola sama
-  // useMiningDashboardFilterOptions (api/mining-dashboard.js).
+  // useMiningDashboardFilterOptions (api/mining-dashboard.js). BE t_6e5862ed tidak menyediakan
+  // master ini (hanya endpoint ringkasan) — di luar scope kartu wire-up ini.
   return { areas: FIXTURE_FILTER_OPTIONS.areas, pits: FIXTURE_FILTER_OPTIONS.pits, loading: false, error: null };
 }
 
-export function useEvaluasiMiningSummary(filters) {
-  const dailySeries = useMemo(() => buildFixtureDailySeries(dateRange(filters.start_date, filters.stop_date)), [filters.start_date, filters.stop_date]);
+/** R10: samakan sentinel BE ('-' / non-angka) jadi `null` supaya komponen tidak perlu tahu bentuk mentah BE. */
+function nullableNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
 
-  return useMemo(
-    () => ({
-      data: {
-        period: { start_date: filters.start_date, stop_date: filters.stop_date },
-        kpi: FIXTURE_KPI,
-        grade_profit_loss: FIXTURE_GRADE_PROFIT_LOSS,
-        pit_profit_loss: FIXTURE_PIT_PROFIT_LOSS,
-        sr_rows: FIXTURE_SR_ROWS,
-        sr_total: FIXTURE_SR_TOTAL,
-        daily: dailySeries
-      },
-      loading: false,
-      error: null,
-      isFixture: true
-    }),
-    [filters.start_date, filters.stop_date, dailySeries]
-  );
+function mapSrRow(row) {
+  if (!row) return null;
+  return {
+    pit: row.pit,
+    ob: nullableNumber(row.ob_mt) ?? 0,
+    ore_high: nullableNumber(row.ore_high_mt) ?? 0,
+    ore_low: nullableNumber(row.ore_low_mt) ?? 0,
+    limonit: nullableNumber(row.limonit_mt) ?? 0,
+    ore_vlow: nullableNumber(row.ore_vlow_mt) ?? 0,
+    // sr/saprolit_pct/limonit_pct dibiarkan apa adanya ('-' string ATAU number): fmtRatio/fmtPct
+    // (transform.js) sudah memperlakukan nilai non-finite (termasuk '-') sbg "-" dgn benar.
+    sr: row.sr,
+    saprolit_pct: row.pct_saprolit,
+    limonit_pct: row.pct_limonit
+  };
+}
+
+/** Memvalidasi amplop { diagnostic, rows } dan menormalkan bentuk BE -> bentuk yang dipakai komponen. */
+export function decodeEvaluasiMiningSummary(payload) {
+  if (payload?.diagnostic?.error) {
+    throw new Error(payload?.diagnostic?.message || 'Gagal memuat Dashboard Evaluasi Mining.');
+  }
+  const rows = payload?.rows;
+  if (!rows || rows.contract_version !== 1 || !rows.kpi || !rows.stripping_ratio || !rows.filters) {
+    throw new Error('Respons Dashboard Evaluasi Mining tidak sesuai kontrak.');
+  }
+  const kpi = rows.kpi || {};
+  return {
+    period: { start_date: rows.filters.start_date, stop_date: rows.filters.stop_date },
+    kpi: {
+      total_pendapatan: nullableNumber(kpi.total_hasil_rp),
+      total_biaya: nullableNumber(kpi.total_biaya_rp),
+      profit: nullableNumber(kpi.profit_loss_rp),
+      volume_produksi: nullableNumber(kpi.volume_produksi_mt),
+      volume_target: nullableNumber(kpi.target_produksi_mt),
+      volume_capaian_pct: nullableNumber(kpi.pct_capaian)
+    },
+    // R5: biaya_per_grade_pending:true dari BE -> profit_loss_rp per grade selalu '-' -> null di
+    // sini -> ProfitLossBarCard merender baris "-" tanpa bar (bukan error/crash).
+    grade_profit_loss: (rows.profit_loss_per_jenis_muatan || []).map((item) => ({ grade: item.grade, value: nullableNumber(item.profit_loss_rp) })),
+    pit_profit_loss: (rows.profit_loss_per_pit || []).map((item) => ({ pit: item.pit, value: nullableNumber(item.profit_loss_rp) })),
+    sr_rows: (rows.stripping_ratio.rows || []).map(mapSrRow),
+    sr_total: mapSrRow(rows.stripping_ratio.total),
+    daily: (rows.diagram_harian || []).map((item) => ({
+      date: item.date,
+      income: nullableNumber(item.income_rp),
+      outcome: nullableNumber(item.outcome_rp),
+      profit: nullableNumber(item.profit_loss_rp)
+    })),
+    biayaPerGradePending: !!rows.biaya_per_grade_pending,
+    biayaModelPending: !!rows.biaya_model_pending
+  };
+}
+
+export const evaluasiMiningErrorMessage = (error) =>
+  error?.diagnostic?.message || error?.response?.data?.diagnostic?.message || error?.message || 'Gagal memuat Dashboard Evaluasi Mining. Periksa koneksi dan izin akses.';
+
+async function evaluasiMiningFetcher(args) {
+  return decodeEvaluasiMiningSummary(await fetcher(args));
+}
+
+function buildQuery(filters) {
+  const params = new URLSearchParams();
+  if (filters.area) params.set('area', filters.area);
+  if (filters.pit) params.set('pit', filters.pit);
+  if (filters.start_date) params.set('start_date', filters.start_date);
+  if (filters.stop_date) params.set('stop_date', filters.stop_date);
+  return params.toString();
+}
+
+export function useEvaluasiMiningSummary(filters) {
+  const query = buildQuery(filters);
+  const url = `/api/panel/evaluasi-mining/summary${query ? `?${query}` : ''}`;
+  const ready = Boolean(filters?.start_date && filters?.stop_date);
+  const swr = useSWR(ready ? [url, { skipOfflineQueue: true, timeout: 30000 }] : null, evaluasiMiningFetcher, {
+    revalidateOnFocus: false,
+    keepPreviousData: false,
+    shouldRetryOnError: false
+  });
+
+  return { data: swr.data, loading: swr.isLoading, error: swr.error, isFixture: false };
 }
