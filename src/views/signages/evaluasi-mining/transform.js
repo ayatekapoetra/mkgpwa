@@ -1,0 +1,92 @@
+// EVALMINING-001: transformasi murni (tanpa React) untuk panel Dashboard Evaluasi Mining.
+// Kontrak data target: GET /panel/evaluasi-mining/summary?area&pit&start_date&stop_date (BE kartu
+// t_6e5862ed). FE memakai fixture (lihat fixtures.js) sampai endpoint tsb selesai — lihat
+// api/evaluasi-mining.js untuk titik wire-up.
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Format angka Indonesia: 2812 -> "2.812" (pemisah ribuan titik), 2 desimal opsional. */
+export function fmtNum(value, digits = 0) {
+  if (value === null || value === undefined) return '-';
+  const n = num(value);
+  const fixed = Math.abs(n).toFixed(digits);
+  const [int, dec] = fixed.split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${n < 0 && Number(fixed) !== 0 ? '-' : ''}${grouped}${dec ? `,${dec}` : ''}`;
+}
+
+/** Rupiah penuh: "Rp 933.383.364" (tanpa desimal) / "-Rp 492.028.521" bila negatif. */
+export function fmtRp(value, digits = 0) {
+  if (value === null || value === undefined) return '-';
+  const n = num(value);
+  const sign = n < 0 ? '-' : '';
+  return `${sign}Rp ${fmtNum(Math.abs(n), digits)}`;
+}
+
+/** Rupiah ringkas untuk kartu KPI besar: "Rp 14,62 M" / "Rp 441 Jt" / "-Rp 492 Jt". */
+export function fmtRpShort(value) {
+  if (value === null || value === undefined) return '-';
+  const n = num(value);
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (abs >= 1e9) return `${sign}Rp ${fmtNum(abs / 1e9, 2)} M`;
+  if (abs >= 1e6) return `${sign}Rp ${fmtNum(abs / 1e6, 0)} Jt`;
+  return fmtRp(n);
+}
+
+/** R10: pembagi 0 / data kosong -> "-", 2 desimal format Indonesia. */
+export function fmtRatio(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '-';
+  return fmtNum(value, 3).replace(/0+$/, '').replace(/,$/, '') || '0';
+}
+
+export function fmtPct(value, digits = 1) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '-';
+  return `${fmtNum(value, digits)}%`;
+}
+
+/** Tanggal WITA (Asia/Makassar) format YYYY-MM-DD, dipakai utk default filter (R11). */
+export function todayWita() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+export function firstDayOfMonthWita() {
+  return `${todayWita().slice(0, 7)}-01`;
+}
+
+export function defaultEvaluasiMiningFilters() {
+  return { area: '', pit: '', start_date: firstDayOfMonthWita(), stop_date: todayWita() };
+}
+
+/** Rentang tanggal [start,stop] inklusif -> daftar string YYYY-MM-DD. Dibatasi 366 hari (guard). */
+export function dateRange(start, stop) {
+  const out = [];
+  const from = new Date(`${start}T00:00:00Z`);
+  const to = new Date(`${stop}T00:00:00Z`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return out;
+  for (let d = new Date(from); d <= to && out.length < 366; d.setUTCDate(d.getUTCDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+export function fmtDateShort(isoDate) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.getUTCMonth()];
+  return `${dd} ${bulan}`;
+}
+
+/** Skala sumbu "bagus" dgn dukungan rentang negatif (R9: ymin = min(data,0)*margin, jangan clip di 0). */
+export function niceAxisRange(values, { ticks = 5, margin = 1.15 } = {}) {
+  const nums = (values || []).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);
+  const rawMax = nums.length ? Math.max(...nums) : 0;
+  const rawMin = nums.length ? Math.min(...nums) : 0;
+  const max = Math.max(rawMax, 0) * margin || 1;
+  const min = Math.min(rawMin, 0) * margin;
+  return { min, max };
+}

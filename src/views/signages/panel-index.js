@@ -26,6 +26,15 @@ import {
 
 const PANELS = [
   {
+    slug: 'evaluasi-mining',
+    href: '/panel/evaluasi-mining',
+    title: 'Dashboard Evaluasi Mining',
+    description: 'Profit/Loss per jenis muatan & pit, Stripping Ratio, dan diagram harian pemasukan vs pengeluaran.',
+    category: 'Produksi',
+    color: 'info',
+    icon: PresentionChart
+  },
+  {
     slug: 'mining-dashboard',
     href: '/panel/mining-dashboard',
     title: 'Mining Dashboard',
