@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import moment from "moment";
 import { useSession } from "next-auth/react";
 import {
   Alert,
@@ -57,6 +58,7 @@ import {
   optionLabel,
   serializeBatch,
   sumFuelEstimates,
+  toInputDateTime,
   uniqueOperatorsByKtp,
 } from "./utils";
 import { convertDailyActivityPlan, getLastDailyActivityPlan, saveDailyActivityPlan } from "api/daily-activity-plan";
@@ -230,24 +232,21 @@ function BatchCard({
     });
 
   const patchClock = (field, clock) => {
-    const startDate = String(
-      batch.start_time || `${header.date_ops}T00:00`,
+    const startDate = (
+      toInputDateTime(batch.start_time) || `${header.date_ops}T00:00`
     ).slice(0, 10);
     const startClock =
       field === "start_time"
         ? clock
-        : String(batch.start_time || "").slice(11, 16);
+        : toInputDateTime(batch.start_time).slice(11, 16);
     const finishClock =
       field === "finish_time"
         ? clock
-        : String(batch.finish_time || "").slice(11, 16);
-    const finishDate = new Date(`${startDate}T00:00:00`);
+        : toInputDateTime(batch.finish_time).slice(11, 16);
+    const finishDate = moment(startDate, "YYYY-MM-DD");
     if (finishClock && startClock && finishClock <= startClock)
-      finishDate.setDate(finishDate.getDate() + 1);
-    const offset = finishDate.getTimezoneOffset() * 60000;
-    const localFinishDate = new Date(finishDate.getTime() - offset)
-      .toISOString()
-      .slice(0, 10);
+      finishDate.add(1, "day");
+    const localFinishDate = finishDate.format("YYYY-MM-DD");
     onChange({
       start_time: `${startDate}T${startClock}`,
       finish_time: `${localFinishDate}T${finishClock}`,

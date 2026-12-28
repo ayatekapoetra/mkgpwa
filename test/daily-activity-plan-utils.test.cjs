@@ -3,7 +3,21 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const utils = import(`data:text/javascript;base64,${fs.readFileSync(path.resolve(__dirname, '../src/views/operational/daily-activity/utils.js')).toString('base64')}`);
+const { transform } = require('next/dist/build/swc');
+
+// Jam di test = WITA (zona produksi); harus diset sebelum moment/Date dipakai.
+process.env.TZ = 'Asia/Makassar';
+
+// utils.js meng-import moment → dimuat lewat swc + require (pola sama dengan daily-activity-unique-operator).
+const utils = (async () => {
+  const file = path.resolve(__dirname, '../src/views/operational/daily-activity/utils.js');
+  const { code } = await transform(fs.readFileSync(file, 'utf8'), {
+    filename: file, jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' }, module: { type: 'commonjs' }
+  });
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, require);
+  return mod.exports;
+})();
 
 test('grouping and serialization preserve source item IDs for in-place realization', async () => {
   const { groupItemsIntoBatches, serializeBatch } = await utils;
@@ -63,4 +77,57 @@ test('fuel validation permits zero/empty, rejects negatives/excess precision and
   assert.equal(formatFuelEstimate('0.00'), '0,00');
   assert.equal(formatFuelEstimate('35.50'), '35,50');
   assert.equal(formatFuelEstimate(null), '-');
+});
+
+// Bug 28 Des 2026 (header 9843): LIST_BY_HEADER mengirim jam sebagai ISO UTC. Form edit dulu memotong teks
+// (slice 0..16) → 07:00 WITA terbaca 23:00, lalu Simpan menyimpan 23:00 s.d. 10:00 hari berikutnya.
+test('form edit membaca jam ISO UTC dari API sebagai jam WITA', async () => {
+  const { groupItemsIntoBatches, alignBatchToOperation, serializeBatch } = await utils;
+  const [batch] = groupItemsIntoBatches([{
+    id: 1, equipment_id: '10', status: 'beroperasi',
+    start_time: '2026-12-27T23:00:00.000Z', finish_time: '2026-12-28T10:00:00.000Z'
+  }]);
+  assert.equal(batch.start_time, '2026-12-28T07:00');
+  assert.equal(batch.finish_time, '2026-12-28T18:00');
+
+  const saved = serializeBatch(alignBatchToOperation(batch, '2026-12-28', '1'));
+  assert.equal(saved.start_time, '2026-12-28 07:00:00');
+  assert.equal(saved.finish_time, '2026-12-28 18:00:00');
+});
+
+test('shift malam dari ISO UTC tetap 18:00 s.d. 06:00 hari berikutnya', async () => {
+  const { groupItemsIntoBatches, alignBatchToOperation, serializeBatch } = await utils;
+  const [batch] = groupItemsIntoBatches([{
+    id: 2, equipment_id: '10', status: 'beroperasi',
+    start_time: '2026-12-28T10:00:00.000Z', finish_time: '2026-12-28T22:00:00.000Z'
+  }]);
+  const saved = serializeBatch(alignBatchToOperation(batch, '2026-12-28', '2'));
+  assert.equal(saved.start_time, '2026-12-28 18:00:00');
+  assert.equal(saved.finish_time, '2026-12-29 06:00:00');
+});
+
+test('jam tanpa zona (YYYY-MM-DD HH:mm:ss) tetap dibaca apa adanya', async () => {
+  const { toInputDateTime } = await utils;
+  assert.equal(toInputDateTime('2026-12-28 07:30:00'), '2026-12-28T07:30');
+  assert.equal(toInputDateTime('2026-12-28T07:30'), '2026-12-28T07:30');
+  assert.equal(toInputDateTime(''), '');
+  assert.equal(toInputDateTime('bukan tanggal'), '');
+});
+
+test('batch kosong shift malam selesai 06:00 hari berikutnya', async () => {
+  const { emptyBatch } = await utils;
+  const batch = emptyBatch('beroperasi', '2026-12-31', '2');
+  assert.equal(batch.start_time, '2026-12-31T18:00');
+  assert.equal(batch.finish_time, '2027-01-01T06:00');
+});
+
+test('muat rencana terakhir (ISO UTC) dipindah ke shift lain tanpa geser zona', async () => {
+  const { groupItemsIntoBatches, moveBatchToSchedule } = await utils;
+  const [batch] = groupItemsIntoBatches([{
+    id: 3, equipment_id: '10', status: 'beroperasi',
+    start_time: '2026-12-27T23:00:00.000Z', finish_time: '2026-12-28T10:00:00.000Z'
+  }]);
+  const moved = moveBatchToSchedule(batch, '2026-12-29', '1', '2');
+  assert.equal(moved.start_time, '2026-12-29T18:00');
+  assert.equal(moved.finish_time, '2026-12-30T05:00');
 });
