@@ -1,29 +1,48 @@
 'use client';
 
-// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Pengeluaran vs Profit/Loss" — border
-// tipis abu-abu DATAR (tanpa glow). Garis Pemasukan+Pengeluaran + bar Profit/Loss harian.
+// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Biaya (breakdown) vs Profit/Loss" —
+// border tipis abu-abu DATAR (tanpa glow).
 // R9: sumbu Y WAJIB render rentang negatif penuh (ymin = min(data,0)*margin, TIDAK clip di 0).
 // Sumbu X tanggal TANPA caption tambahan di bawah skala (area chart dimaksimalkan, lihat mockup).
+//
+// EVALMINING-001-FE-4 (kartu t_972dad18, owner 29 Des 2026 ±06.35 WITA): chart "Biaya Harian"
+// diubah dari garis "Pengeluaran" tunggal menjadi STACKED BAR per komponen biaya (BE kartu
+// t_e3b54a1c, field biaya_breakdown_harian: sewa/solar/standby/overhead/lainnya, lihat
+// api/evaluasi-mining.js#mergeDailyWithBiayaBreakdown). Bar lama (hijau/merah Profit/Loss)
+// dipindah jadi garis supaya ruang bar dipakai khusus utk breakdown biaya; Pemasukan tetap garis.
+// Tooltip hover (AC detail-teknis #4) menampilkan breakdown 5 komponen + total biaya hari itu,
+// diimplementasikan sbg overlay HTML (bukan SVG <title>) supaya formatnya bisa fmtRp penuh.
 
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import { useRef, useState } from 'react';
 import { fmtRp, fmtDateShort, niceAxisRange } from '../transform';
 
 const W = 1400;
+
+// Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
+const COST_COMPONENTS = [
+  { key: 'sewa', label: 'Sewa (alat)', color: '#4fc3f7' },
+  { key: 'solar', label: 'Solar', color: '#ffca28' },
+  { key: 'standby', label: 'Standby', color: '#ab47bc' },
+  { key: 'overhead', label: 'Overhead', color: '#ff7043' },
+  { key: 'lainnya', label: 'Lainnya', color: '#90a4ae' }
+];
 
 export default function DailyComboChart({ data }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const blue = theme.palette.info.main || '#29e0ff';
-  const pink = '#ff4ecb';
   const green = theme.palette.success.main || '#00e676';
   const red = theme.palette.error.main || '#ff1744';
   const muted = dark ? '#91a4b7' : theme.palette.text.secondary;
   const gridColor = dark ? 'rgba(145,164,183,0.16)' : theme.palette.divider;
-  const strong = dark ? '#f5f9fc' : theme.palette.text.primary;
+
+  const containerRef = useRef(null);
+  const [hover, setHover] = useState(null); // { index, left, top }
 
   const rows = data || [];
   const H = 380;
@@ -35,7 +54,9 @@ export default function DailyComboChart({ data }) {
   const slot = innerW / n;
   const barW = Math.min(slot * 0.5, 22);
 
-  const allValues = rows.flatMap((r) => [r.income, r.outcome, r.profit]);
+  // Skala gabungan: Pemasukan (garis), Profit/Loss (garis, bisa negatif) dan total Biaya
+  // (jumlah 5 komponen stacked bar) HARUS berbagi satu sumbu Y supaya overlay-nya proporsional.
+  const allValues = rows.flatMap((r) => [r.income, r.profit, r.biaya?.total]);
   const { min, max } = niceAxisRange(allValues, { margin: 1.15 });
   const range = max - min || 1;
   const y = (v) => pad.t + innerH - ((v - min) / range) * innerH;
@@ -47,18 +68,29 @@ export default function DailyComboChart({ data }) {
 
   const linePoints = (key) => rows.map((r, i) => `${x(i)},${y(r[key])}`).join(' ');
 
+  const showTooltip = (index, evt) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    setHover({ index, left: evt.clientX - box.left, top: evt.clientY - box.top });
+  };
+  const hideTooltip = () => setHover(null);
+
+  const hoveredRow = hover ? rows[hover.index] : null;
+
   return (
     <Paper
       variant="outlined"
       sx={{ borderColor: gridColor, boxShadow: 'none', bgcolor: dark ? '#0c1a29' : theme.palette.background.paper, borderRadius: 1.5, p: 1.25, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
       <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.5 }}>
-        <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800 }}>Diagram Harian — Pemasukan vs Pengeluaran vs Profit/Loss</Typography>
-        <Stack direction="row" spacing={1.5}>
-          <LegendDot color={blue} label="Pemasukan" />
-          <LegendDot color={pink} label="Pengeluaran" />
-          <LegendDot color={green} label="Profit" />
-          <LegendDot color={red} label="Loss" />
+        <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800 }}>Diagram Harian — Biaya (breakdown) vs Pemasukan vs Profit/Loss</Typography>
+        <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap rowGap={0.25}>
+          <LegendDot color={blue} label="Pemasukan" shape="line" />
+          <LegendDot color={muted} label="Profit/Loss" shape="line" />
+          {COST_COMPONENTS.map((c) => (
+            <LegendDot key={c.key} color={c.color} label={c.label} />
+          ))}
         </Stack>
       </Stack>
       {rows.length === 0 ? (
@@ -68,8 +100,15 @@ export default function DailyComboChart({ data }) {
           </Typography>
         </Stack>
       ) : (
-        <Box sx={{ flex: 1, minHeight: 0 }}>
-          <Box component="svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" sx={{ width: '100%', height: '100%', display: 'block' }} role="img" aria-label="Diagram harian pemasukan vs pengeluaran vs profit/loss">
+        <Box ref={containerRef} sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <Box
+            component="svg"
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            sx={{ width: '100%', height: '100%', display: 'block' }}
+            role="img"
+            aria-label="Diagram harian biaya breakdown vs pemasukan vs profit/loss"
+          >
             {tickVals.map((v, i) => (
               <g key={i}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke={gridColor} strokeWidth="1" />
@@ -82,14 +121,37 @@ export default function DailyComboChart({ data }) {
             <line x1={pad.l} x2={W - pad.r} y1={yZero} y2={yZero} stroke={muted} strokeWidth="1.5" />
 
             {rows.map((r, i) => {
-              const positive = r.profit >= 0;
-              const barY = positive ? y(r.profit) : yZero;
-              const barH = Math.abs(y(r.profit) - yZero);
-              return <rect key={`b${i}`} x={x(i) - barW / 2} y={barY} width={barW} height={Math.max(1, barH)} fill={positive ? green : red} rx={2} />;
+              const biaya = r.biaya || {};
+              let cum = 0;
+              const segments = COST_COMPONENTS.map((c) => {
+                const v = Number(biaya[c.key]) || 0;
+                const yTop = y(cum + v);
+                const yBottom = y(cum);
+                cum += v;
+                return { ...c, height: Math.max(0, yBottom - yTop), yTop };
+              }).filter((s) => s.height > 0);
+              return (
+                <g
+                  key={`b${i}`}
+                  onMouseEnter={(e) => showTooltip(i, e)}
+                  onMouseMove={(e) => showTooltip(i, e)}
+                  onMouseLeave={hideTooltip}
+                  style={{ cursor: 'pointer' }}
+                >
+                  {/* hit-area penuh tinggi chart supaya hover mudah walau biaya 0/kecil */}
+                  <rect x={x(i) - barW / 2} y={pad.t} width={barW} height={innerH} fill="transparent" />
+                  {segments.map((s) => (
+                    <rect key={s.key} x={x(i) - barW / 2} y={s.yTop} width={barW} height={s.height} fill={s.color} opacity={hover && hover.index !== i ? 0.45 : 1} />
+                  ))}
+                </g>
+              );
             })}
 
             <polyline points={linePoints('income')} fill="none" stroke={blue} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            <polyline points={linePoints('outcome')} fill="none" stroke={pink} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={linePoints('profit')} fill="none" stroke={muted} strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" strokeLinecap="round" />
+            {rows.map((r, i) => (
+              <circle key={`pdot${i}`} cx={x(i)} cy={y(r.profit)} r="2.75" fill={(r.profit ?? 0) >= 0 ? green : red} />
+            ))}
 
             {rows.map((r, i) =>
               i % labelEvery === 0 ? (
@@ -99,16 +161,70 @@ export default function DailyComboChart({ data }) {
               ) : null
             )}
           </Box>
+
+          {hoveredRow && (
+            <DailyTooltip row={hoveredRow} left={hover.left} top={hover.top} dark={dark} gridColor={gridColor} muted={muted} />
+          )}
         </Box>
       )}
     </Paper>
   );
 }
 
-function LegendDot({ color, label }) {
+function DailyTooltip({ row, left, top, dark, gridColor, muted }) {
+  const biaya = row.biaya || {};
+  return (
+    <Box
+      sx={{
+        position: 'absolute',
+        left: Math.max(left + 10, 4),
+        top: Math.max(top - 10, 4),
+        transform: left > 700 ? 'translateX(calc(-100% - 20px))' : 'none',
+        bgcolor: dark ? 'rgba(8,18,30,0.96)' : 'rgba(255,255,255,0.97)',
+        border: '1px solid',
+        borderColor: gridColor,
+        borderRadius: 1,
+        p: 1,
+        minWidth: 170,
+        pointerEvents: 'none',
+        boxShadow: '0 4px 18px rgba(0,0,0,0.35)',
+        zIndex: 5
+      }}
+    >
+      <Typography sx={{ fontSize: 11, fontWeight: 800, mb: 0.5 }}>{fmtDateShort(row.date)}</Typography>
+      {COST_COMPONENTS.map((c) => (
+        <Stack key={c.key} direction="row" justifyContent="space-between" spacing={2}>
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <Box sx={{ width: 8, height: 8, bgcolor: c.color, borderRadius: 0.5, flexShrink: 0 }} />
+            <Typography sx={{ fontSize: 10.5, color: muted }}>{c.label}</Typography>
+          </Stack>
+          <Typography sx={{ fontSize: 10.5 }}>{fmtRp(biaya[c.key] ?? 0)}</Typography>
+        </Stack>
+      ))}
+      <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ mt: 0.5, pt: 0.5, borderTop: '1px solid', borderColor: gridColor }}>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 800 }}>Total Biaya</Typography>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 800 }}>{fmtRp(biaya.total ?? 0)}</Typography>
+      </Stack>
+      <Stack direction="row" justifyContent="space-between" spacing={2}>
+        <Typography sx={{ fontSize: 10.5, color: muted }}>Pemasukan</Typography>
+        <Typography sx={{ fontSize: 10.5 }}>{row.income === null || row.income === undefined ? '-' : fmtRp(row.income)}</Typography>
+      </Stack>
+      <Stack direction="row" justifyContent="space-between" spacing={2}>
+        <Typography sx={{ fontSize: 10.5, color: muted }}>Profit/Loss</Typography>
+        <Typography sx={{ fontSize: 10.5 }}>{row.profit === null || row.profit === undefined ? '-' : fmtRp(row.profit)}</Typography>
+      </Stack>
+    </Box>
+  );
+}
+
+function LegendDot({ color, label, shape = 'dot' }) {
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
-      <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
+      {shape === 'line' ? (
+        <Box sx={{ width: 12, height: 2.5, bgcolor: color, borderRadius: 1, flexShrink: 0 }} />
+      ) : (
+        <Box sx={{ width: 9, height: 9, borderRadius: 0.5, bgcolor: color, flexShrink: 0 }} />
+      )}
       <Typography sx={{ fontSize: 11 }}>{label}</Typography>
     </Stack>
   );

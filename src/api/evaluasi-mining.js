@@ -81,6 +81,34 @@ function mapSrRow(row) {
   };
 }
 
+// EVALMINING-001-FE-4: gabungkan diagram_harian (income/outcome/profit, sudah ada) dengan
+// biaya_breakdown_harian (BE kartu t_e3b54a1c, field per hari: tanggal, sewa_rp, solar_rp,
+// standby_rp, overhead_rp, lainnya_rp, total_rp) by TANGGAL -> satu baris `daily` per tanggal
+// berisi { date, income, outcome, profit, biaya:{sewa,solar,standby,overhead,lainnya,total} }
+// dipakai DailyComboChart utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null —
+// lihat EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
+// dan tidak menyamarkan data hilang jadi "-" (beda dgn kpi/grade yang memang pakai sentinel '-').
+function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
+  const breakdownByDate = new Map((biayaBreakdownHarian || []).map((item) => [item.tanggal, item]));
+  return (diagramHarian || []).map((item) => {
+    const b = breakdownByDate.get(item.date);
+    return {
+      date: item.date,
+      income: nullableNumber(item.income_rp),
+      outcome: nullableNumber(item.outcome_rp),
+      profit: nullableNumber(item.profit_loss_rp),
+      biaya: {
+        sewa: nullableNumber(b?.sewa_rp) ?? 0,
+        solar: nullableNumber(b?.solar_rp) ?? 0,
+        standby: nullableNumber(b?.standby_rp) ?? 0,
+        overhead: nullableNumber(b?.overhead_rp) ?? 0,
+        lainnya: nullableNumber(b?.lainnya_rp) ?? 0,
+        total: nullableNumber(b?.total_rp) ?? 0
+      }
+    };
+  });
+}
+
 /** Memvalidasi amplop { diagnostic, rows } dan menormalkan bentuk BE -> bentuk yang dipakai komponen. */
 export function decodeEvaluasiMiningSummary(payload) {
   if (payload?.diagnostic?.error) {
@@ -107,14 +135,14 @@ export function decodeEvaluasiMiningSummary(payload) {
     pit_profit_loss: (rows.profit_loss_per_pit || []).map((item) => ({ pit: item.pit, value: nullableNumber(item.profit_loss_rp) })),
     sr_rows: (rows.stripping_ratio.rows || []).map(mapSrRow),
     sr_total: mapSrRow(rows.stripping_ratio.total),
-    daily: (rows.diagram_harian || []).map((item) => ({
-      date: item.date,
-      income: nullableNumber(item.income_rp),
-      outcome: nullableNumber(item.outcome_rp),
-      profit: nullableNumber(item.profit_loss_rp)
-    })),
+    daily: mergeDailyWithBiayaBreakdown(rows.diagram_harian, rows.biaya_breakdown_harian),
     biayaPerGradePending: !!rows.biaya_per_grade_pending,
-    biayaModelPending: !!rows.biaya_model_pending
+    biayaModelPending: !!rows.biaya_model_pending,
+    // EVALMINING-001-FE-4 (kartu t_972dad18): breakdown per komponen biaya/hari utk stacked bar
+    // chart "Biaya Harian" (BE kartu t_e3b54a1c, EvaluasiMiningCalc.assemble() field
+    // biaya_breakdown_harian/biaya_breakdown_model_pending). Komponen OPSIONAL -> 0 (BUKAN null)
+    // selama model-nya belum lengkap (lihat biayaBreakdownModelPending di bawah), konsisten dgn BE.
+    biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending
   };
 }
 
