@@ -1,3 +1,5 @@
+import moment from 'moment';
+
 export const STATUSES = [
   { id: 'beroperasi', label: 'Beroperasi', color: 'success' },
   { id: 'standby', label: 'Standby', color: 'warning' },
@@ -13,21 +15,42 @@ export const REQUIRED_EQUIPMENT_ACTIVITY_IDS = new Set([
   '77', '40', '41', '42', '43', '47', '66', '78', '79', '80', '81', '45', '68', '46', '65', '74', '1', '48', '67'
 ]);
 
-export const getLocalDate = (date = new Date()) => {
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+/** Format nilai input datetime-local (jam lokal perangkat = WITA). */
+export const INPUT_DATETIME_FORMAT = 'YYYY-MM-DDTHH:mm';
+/** Format jam yang dikirim ke API (jam lokal, tanpa zona). */
+export const API_DATETIME_FORMAT = 'YYYY-MM-DD HH:mm:ss';
+
+export const getLocalDate = (date = new Date()) => moment(date).format('YYYY-MM-DD');
+
+/**
+ * Jam dari API/form → nilai input datetime-local jam lokal. Menerima ISO UTC (`2026-12-27T23:00:00.000Z`, bentuk
+ * yang dikirim LIST_BY_HEADER), `YYYY-MM-DD HH:mm:ss`, `YYYY-MM-DDTHH:mm`, Date, atau moment. Jangan memotong teks
+ * (`slice(0, 16)`): pada ISO UTC itu menghasilkan jam UTC (07:00 WITA terbaca 23:00).
+ */
+/** String diparse eksplisit sebagai ISO 8601 (termasuk `YYYY-MM-DD HH:mm:ss`) agar tidak jatuh ke Date() bebas. */
+const parseDateTime = (value) => (typeof value === 'string' ? moment(value, moment.ISO_8601) : moment(value));
+
+export const toInputDateTime = (value) => {
+  if (!value) return '';
+  const parsed = parseDateTime(value);
+  return parsed.isValid() ? parsed.format(INPUT_DATETIME_FORMAT) : '';
 };
 
-const toLocalDateTime = (date) => {
-  if (Number.isNaN(date.getTime())) return '';
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const toApiDateTime = (value) => {
+  if (!value) return '';
+  const parsed = parseDateTime(value);
+  return parsed.isValid() ? parsed.format(API_DATETIME_FORMAT) : '';
 };
 
-const addDays = (date, days) => {
-  const value = new Date(`${date}T00:00:00`);
-  value.setDate(value.getDate() + days);
-  return getLocalDate(value);
+const clockOf = (value) => {
+  if (!value) return '';
+  const parsed = parseDateTime(value);
+  return parsed.isValid() ? parsed.format('HH:mm') : '';
 };
+
+const atClock = (date, clock) => moment(`${date} ${clock}`, 'YYYY-MM-DD HH:mm');
+
+const addDays = (date, days) => moment(date, 'YYYY-MM-DD').add(days, 'day').format('YYYY-MM-DD');
 
 export const emptyHeader = () => ({
   date_ops: getLocalDate(),
@@ -51,7 +74,7 @@ export const emptyBatch = (status, date = getLocalDate(), shift = '1') => ({
   status,
   sequence: '',
   start_time: `${date}T${shift === '1' ? '07:00' : '18:00'}`,
-  finish_time: `${shift === '1' ? date : new Date(new Date(`${date}T00:00:00`).getTime() + 86400000).toISOString().slice(0, 10)}T${shift === '1' ? '18:00' : '06:00'}`,
+  finish_time: `${shift === '1' ? date : addDays(date, 1)}T${shift === '1' ? '18:00' : '06:00'}`,
   kegiatan_id: '',
   kegiatan_name: '',
   material_id: '',
@@ -65,31 +88,19 @@ export const emptyBatch = (status, date = getLocalDate(), shift = '1') => ({
 });
 
 export function nextBatch(source, status = source.status, preserveTimes = false) {
-  const start = new Date(source.finish_time);
-  const sourceStart = new Date(source.start_time);
-  const sourceFinish = new Date(source.finish_time);
-  const duration = sourceFinish > sourceStart ? sourceFinish.getTime() - sourceStart.getTime() : 60 * 60 * 1000;
-  const finish = new Date(start.getTime() + duration);
-  const toLocalInput = (value) => {
-    const offset = value.getTimezoneOffset() * 60000;
-    return new Date(value.getTime() - offset).toISOString().slice(0, 16);
-  };
+  const start = parseDateTime(source.finish_time);
+  const sourceStart = parseDateTime(source.start_time);
+  const sourceFinish = parseDateTime(source.finish_time);
+  const duration = sourceFinish.isAfter(sourceStart) ? sourceFinish.diff(sourceStart) : 60 * 60 * 1000;
+  const finish = start.clone().add(duration, 'ms');
 
   return {
     ...source,
     item_ids: {},
     client_id: `${status}-${Date.now()}-${Math.random()}`,
     status,
-    start_time: preserveTimes
-      ? source.start_time
-      : Number.isNaN(start.getTime())
-        ? source.start_time
-        : toLocalInput(start),
-    finish_time: preserveTimes
-      ? source.finish_time
-      : Number.isNaN(finish.getTime())
-        ? source.finish_time
-        : toLocalInput(finish),
+    start_time: preserveTimes || !start.isValid() ? source.start_time : start.format(INPUT_DATETIME_FORMAT),
+    finish_time: preserveTimes || !finish.isValid() ? source.finish_time : finish.format(INPUT_DATETIME_FORMAT),
     equipment_ids: [...source.equipment_ids],
     equipment_assignments: Object.fromEntries(
       Object.entries(source.equipment_assignments).map(([id, assignment]) => [id, { ...assignment }])
@@ -98,36 +109,36 @@ export function nextBatch(source, status = source.status, preserveTimes = false)
 }
 
 export function alignBatchToOperation(batch, date, shift) {
-  const startClock = String(batch.start_time || '').slice(11, 16);
-  const finishClock = String(batch.finish_time || '').slice(11, 16);
+  const startClock = clockOf(batch.start_time);
+  const finishClock = clockOf(batch.finish_time);
   if (!date || !startClock || !finishClock) return batch;
 
   const isNightShift = String(shift) === '2';
   const startHour = Number(startClock.slice(0, 2));
   const startDate = isNightShift && startHour < 7 ? addDays(date, 1) : date;
-  const start = new Date(`${startDate}T${startClock}:00`);
-  let finish = new Date(`${startDate}T${finishClock}:00`);
-  if (finish <= start) finish.setDate(finish.getDate() + 1);
+  const start = atClock(startDate, startClock);
+  const finish = atClock(startDate, finishClock);
+  if (!finish.isAfter(start)) finish.add(1, 'day');
 
-  return { ...batch, start_time: toLocalDateTime(start), finish_time: toLocalDateTime(finish) };
+  return { ...batch, start_time: start.format(INPUT_DATETIME_FORMAT), finish_time: finish.format(INPUT_DATETIME_FORMAT) };
 }
 
 export function moveBatchToSchedule(batch, date, previousShift, nextShift) {
   const aligned = alignBatchToOperation(batch, date, previousShift);
   if (String(previousShift) === String(nextShift)) return aligned;
 
-  const start = new Date(aligned.start_time);
-  const finish = new Date(aligned.finish_time);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(finish.getTime())) return emptyBatch(batch.status, date, nextShift);
+  const start = parseDateTime(aligned.start_time);
+  const finish = parseDateTime(aligned.finish_time);
+  if (!start.isValid() || !finish.isValid()) return emptyBatch(batch.status, date, nextShift);
 
-  const previousAnchor = new Date(`${date}T${String(previousShift) === '2' ? '18:00' : '07:00'}:00`);
-  const nextAnchor = new Date(`${date}T${String(nextShift) === '2' ? '18:00' : '07:00'}:00`);
-  const offset = start.getTime() - previousAnchor.getTime();
-  const duration = finish.getTime() - start.getTime();
-  const nextStart = new Date(nextAnchor.getTime() + offset);
-  const nextFinish = new Date(nextStart.getTime() + duration);
+  const previousAnchor = atClock(date, String(previousShift) === '2' ? '18:00' : '07:00');
+  const nextAnchor = atClock(date, String(nextShift) === '2' ? '18:00' : '07:00');
+  const offset = start.diff(previousAnchor);
+  const duration = finish.diff(start);
+  const nextStart = nextAnchor.clone().add(offset, 'ms');
+  const nextFinish = nextStart.clone().add(duration, 'ms');
 
-  return { ...batch, start_time: toLocalDateTime(nextStart), finish_time: toLocalDateTime(nextFinish) };
+  return { ...batch, start_time: nextStart.format(INPUT_DATETIME_FORMAT), finish_time: nextFinish.format(INPUT_DATETIME_FORMAT) };
 }
 
 export const optionLabel = (option) => option?.nama || option?.name || option?.kode || option?.teks || '';
@@ -197,8 +208,8 @@ export function groupItemsIntoBatches(items = []) {
       groups.set(key, {
         ...emptyBatch(String(item.status || '').toLowerCase()),
         sequence: item.sequence || '',
-        start_time: String(item.start_time || '').replace(' ', 'T').slice(0, 16),
-        finish_time: String(item.finish_time || '').replace(' ', 'T').slice(0, 16),
+        start_time: toInputDateTime(item.start_time),
+        finish_time: toInputDateTime(item.finish_time),
         kegiatan_id: String(item.kegiatan_id || ''),
         kegiatan_name: item.kegiatan_name || '',
         material_id: String(item.material_id || ''),
@@ -232,8 +243,8 @@ export function serializeBatch(batch) {
   return {
     status: batch.status,
     sequence: batch.sequence,
-    start_time: String(batch.start_time || '').replace('T', ' ') + (String(batch.start_time || '').length === 16 ? ':00' : ''),
-    finish_time: String(batch.finish_time || '').replace('T', ' ') + (String(batch.finish_time || '').length === 16 ? ':00' : ''),
+    start_time: toApiDateTime(batch.start_time),
+    finish_time: toApiDateTime(batch.finish_time),
     kegiatan_id: batch.kegiatan_id,
     kegiatan_name: batch.kegiatan_name,
     material_id: batch.material_id,
