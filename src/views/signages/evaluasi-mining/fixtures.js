@@ -93,7 +93,6 @@ export function buildFixtureDailySeries(dates) {
   return dates.map((d, i) => generateDailyPoint(d, i + 1));
 }
 
-export const FIXTURE_FILTER_OPTIONS = {
-  areas: ['Area 1', 'Area 2'],
-  pits: ['2C1', 'EITA', 'CITA', 'Echo', 'Delta']
-};
+// FIXTURE_FILTER_OPTIONS ("Area 1"/"Area 2") dihapus — kartu t_69f2c39b (EVALMINING-001-FE-3):
+// dropdown Area/Pit kini di-wire ke master asli, lihat useEvaluasiMiningFilterOptions()
+// di api/evaluasi-mining.js.

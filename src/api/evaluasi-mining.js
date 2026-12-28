@@ -18,20 +18,45 @@
 // `null` utk Ore Low/Ore V.Low). JANGAN biarkan string '-' lolos ke komponen: beberapa helper (mis.
 // fmtRp) memperlakukan string non-numerik sbg 0 lewat Number(), bukan "-".
 //
-// Area/Pit filter OPTIONS (dropdown) TETAP fixture untuk sementara — BE endpoint ini hanya
-// mengembalikan ringkasan, bukan master cabang/pit aktif; lihat TODO di
-// useEvaluasiMiningFilterOptions() bila nanti ada endpoint master yang sesuai pola
-// useMiningDashboardFilterOptions (api/mining-dashboard.js, /public/cabang/list).
+// EVALMINING-001-FE-3 (kartu t_69f2c39b): Area/Pit filter OPTIONS di-wire ke master ASLI,
+// menggantikan fixture "Area 1"/"Area 2". REUSE endpoint existing (tidak ada endpoint BE baru):
+// - Area = DISTINCT mas_cabangs.area (grup regional, mis. MORUT/BUPES — BUKAN nama sub-cabang)
+//   dari /public/ritase/signage/cabang-area-list (SignageController.cabangAreaList, sudah join
+//   pro_ritase_pits aktif='Y' -> mas_cabangs, jadi otomatis hanya area dgn aktivitas mining nyata
+//   — diverifikasi di DB staging: MORUT/BUPES/SULSEL, BUKAN KONUT1/KONAWE/dll yg tidak ada ritase).
+// - Pit = mas_lokasikerja.nama (type='PIT', aktif='Y') dari /public/lokasi-kerja/list, difilter
+//   `?area=<area terpilih>` (param ini sudah didukung service, whereHas cabang.area) supaya hanya
+//   pit yg relevan dgn area terpilih; saat belum ada area dipilih, filter client-side ke pit yg
+//   berada di salah satu area mining (hasil query 1) supaya tidak menampilkan pit cabang non-mining.
+// Kontrak query param BE summary (EvaluasiMiningService.js): `area` dicocokkan ke mas_cabangs.area
+// (string, bukan cabang_id), `pit` dicocokkan ke mas_lokasikerja.nama via LIKE — jadi FE cukup
+// kirim nilai `area`/`nama` apa adanya, tidak perlu konversi ke id.
 
 import useSWR from 'swr';
 import { fetcher } from 'utils/axios';
-import { FIXTURE_FILTER_OPTIONS } from 'views/signages/evaluasi-mining/fixtures';
 
-export function useEvaluasiMiningFilterOptions() {
-  // TODO wire-up: ganti dgn /public/cabang/list (area) + master pit aktif, pola sama
-  // useMiningDashboardFilterOptions (api/mining-dashboard.js). BE t_6e5862ed tidak menyediakan
-  // master ini (hanya endpoint ringkasan) — di luar scope kartu wire-up ini.
-  return { areas: FIXTURE_FILTER_OPTIONS.areas, pits: FIXTURE_FILTER_OPTIONS.pits, loading: false, error: null };
+const FILTER_OPTIONS_SWR_CONFIG = { revalidateOnFocus: false, shouldRetryOnError: false };
+
+export function useEvaluasiMiningFilterOptions(selectedArea) {
+  const areaList = useSWR(['/public/ritase/signage/cabang-area-list', { skipOfflineQueue: true }], fetcher, FILTER_OPTIONS_SWR_CONFIG);
+  const pitQuery = selectedArea ? `?area=${encodeURIComponent(selectedArea)}` : '';
+  const pitList = useSWR([`/public/lokasi-kerja/list${pitQuery}`, { skipOfflineQueue: true }], fetcher, FILTER_OPTIONS_SWR_CONFIG);
+
+  const areaRows = Array.isArray(areaList.data?.rows) ? areaList.data.rows : [];
+  const areas = [...new Set(areaRows.map((row) => row.area).filter(Boolean))].sort();
+
+  const pitRows = Array.isArray(pitList.data?.rows) ? pitList.data.rows : [];
+  const relevantAreas = selectedArea ? [selectedArea] : areas;
+  const pits = [
+    ...new Set(
+      pitRows
+        .filter((row) => row.type === 'PIT' && relevantAreas.includes(row.area))
+        .map((row) => row.nama)
+        .filter(Boolean)
+    )
+  ].sort();
+
+  return { areas, pits, loading: areaList.isLoading || pitList.isLoading, error: areaList.error || pitList.error };
 }
 
 /** R10: samakan sentinel BE ('-' / non-angka) jadi `null` supaya komponen tidak perlu tahu bentuk mentah BE. */

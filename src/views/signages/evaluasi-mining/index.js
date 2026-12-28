@@ -36,8 +36,9 @@ export default function EvaluasiMiningScreen() {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const { viewMode, scale } = useViewMode();
-  const filterOptions = useEvaluasiMiningFilterOptions();
   const [filters, setFilters] = useState(defaultEvaluasiMiningFilters);
+  // EVALMINING-001-FE-3: opsi Pit tergantung Area terpilih (1 area regional punya banyak pit).
+  const filterOptions = useEvaluasiMiningFilterOptions(filters.area);
   const summary = useEvaluasiMiningSummary(filters);
   // Fail closed on query/permission failure: never show stale authorized data as current.
   const data = summary.error ? null : summary.data;
@@ -51,7 +52,15 @@ export default function EvaluasiMiningScreen() {
     return () => window.removeEventListener('resize', computeHeight);
   }, [scale]);
 
-  const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
+  const setFilter = (key) => (event) => {
+    const value = event.target.value;
+    // Ganti Area -> reset Pit: opsi pit lama (area sebelumnya) tidak lagi relevan/valid.
+    if (key === 'area') {
+      setFilters((current) => ({ ...current, area: value, pit: '' }));
+      return;
+    }
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
 
   const kpi = data?.kpi || {};
   const profitPositive = (kpi.profit || 0) >= 0;
