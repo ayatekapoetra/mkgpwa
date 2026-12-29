@@ -28,7 +28,7 @@ export function acceptProofFiles(current, incoming, room = PROOF_MAX_FILES) {
 }
 
 /** KBT-001 — pilih bukti transfer / slip setoran sebelum draf disimpan (diunggah setelah draf dibuat). */
-export default function ProofPicker({ files, onChange, disabled, room = PROOF_MAX_FILES }) {
+export default function ProofPicker({ files, onChange, disabled, room = PROOF_MAX_FILES, prompt = "Klik atau seret bukti transfer / slip setoran ke sini", testIdPrefix = "trf" }) {
   const inputRef = useRef(null);
   const [drag, setDrag] = useState(false);
   const [errors, setErrors] = useState([]);
@@ -46,7 +46,7 @@ export default function ProofPicker({ files, onChange, disabled, room = PROOF_MA
       <Box
         role="button"
         tabIndex={disabled ? -1 : 0}
-        data-testid="trf-proof-drop"
+        data-testid={`${testIdPrefix}-proof-drop`}
         onClick={() => !disabled && inputRef.current?.click()}
         onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); inputRef.current?.click(); } }}
         onDragOver={(e) => { e.preventDefault(); if (!disabled) setDrag(true); }}
@@ -65,11 +65,11 @@ export default function ProofPicker({ files, onChange, disabled, room = PROOF_MA
           "&:focus-visible": { borderColor: "primary.main" }
         }}
       >
-        <input ref={inputRef} type="file" hidden multiple accept={PROOF_ACCEPT} data-testid="trf-proof-input"
+        <input ref={inputRef} type="file" hidden multiple accept={PROOF_ACCEPT} data-testid={`${testIdPrefix}-proof-input`}
           onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <Stack alignItems="center" spacing={0.5}>
           <DocumentUpload size={28} />
-          <Typography variant="body2" fontWeight={600}>Klik atau seret bukti transfer / slip setoran ke sini</Typography>
+          <Typography variant="body2" fontWeight={600}>{prompt}</Typography>
           <Typography variant="caption" color="text.secondary">JPG, PNG, atau PDF · maks. 10 MB per file · maks. {room} file</Typography>
         </Stack>
       </Box>
@@ -77,7 +77,7 @@ export default function ProofPicker({ files, onChange, disabled, room = PROOF_MA
       {errors.map((m) => <Alert key={m} severity="warning" onClose={() => setErrors((x) => x.filter((y) => y !== m))}>{m}</Alert>)}
 
       {files.length ? (
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 1.5 }} data-testid="trf-proof-list">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 1.5 }} data-testid={`${testIdPrefix}-proof-list`}>
           {files.map((f, i) => (
             <Stack key={`${f.name}-${f.size}-${f.lastModified}`} spacing={0.5}>
               <Box sx={{ position: "relative", aspectRatio: "1 / 1", border: "1px solid", borderColor: "divider", borderRadius: 1, overflow: "hidden", bgcolor: "action.hover" }}>

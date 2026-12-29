@@ -58,7 +58,7 @@ test('PCX saldo: total > saldo tersedia → tidak bisa diajukan; saldo tidak ter
 });
 
 test('PCX layar (daftar, tabel, filter drawer, form, detail) dapat dikompilasi', async () => {
-  for (const f of ['index.js', 'list.js', 'filter.js', 'form.js', 'detail.js']) {
+  for (const f of ['index.js', 'list.js', 'filter.js', 'form.js', 'detail.js', 'parts.js']) {
     const { code } = await compile(`src/views/cashier/petty-cash-expenses/${f}`, true);
     assert.ok(code.length > 100, f);
   }
