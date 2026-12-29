@@ -157,7 +157,7 @@ export default function TransferKasBankDetail() {
                   {doc.mutations.map((m) => (
                     <tr key={`${m.wallet}-${m.id}`}>
                       <td>{formatDate(m.trx_date)}</td>
-                      <td>{m.wallet === "BANK" ? doc.bank?.name : doc.kas?.name}</td>
+                      <td>{m.wallet_name || (m.wallet === "BANK" ? doc.bank?.name : doc.kas?.name)}</td>
                       <td>{m.desc}</td>
                       <td style={{ textAlign: "right", color: m.amount < 0 ? "#d32f2f" : "#2e7d32", fontWeight: 600 }}>{m.amount < 0 ? "−" : "+"}Rp {money(Math.abs(m.amount))}</td>
                     </tr>

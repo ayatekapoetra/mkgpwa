@@ -21,12 +21,9 @@ const truncate = (v, max = 60) => {
 
 const cellSx = { padding: "10px 12px", whiteSpace: "nowrap", verticalAlign: "middle", borderBottom: "1px solid", borderColor: "divider" };
 
-/** Sumber → tujuan sesuai arah (data lama tanpa arah: tampilkan bank & kas apa adanya). */
+/** Sumber → tujuan (source_name/target_name dari be; data lama tanpa sumber/tujuan: bank & kas apa adanya). */
 function walletFlow(row) {
-  const bank = row.bank_name || "—";
-  const kas = row.kas_name || "—";
-  if (row.direction === "CASH_TO_BANK") return `${kas} → ${bank}`;
-  if (row.direction === "BANK_TO_CASH") return `${bank} → ${kas}`;
+  if (row.source_name || row.target_name) return `${row.source_name || "—"} → ${row.target_name || "—"}`;
   return [row.bank_name, row.kas_name].filter(Boolean).join(" / ") || "—";
 }
 

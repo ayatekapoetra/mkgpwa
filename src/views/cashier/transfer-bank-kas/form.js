@@ -13,10 +13,11 @@ import { usePublicBisnis } from "api/bisnis-unit";
 import { saveTransferKasBank, uploadTransferKasBankAttachments, useTransferKasBankAccess, useTransferKasBankDetail, useTransferKasBankOptions } from "api/transfer-kasbank";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import ProofPicker, { PROOF_MAX_FILES } from "./proof-picker";
-import { BASE, DIRECTIONS, EMPTY_FORM, formFromDoc, money, parseAmount, payloadFromForm, saldoEffect, walletRoles } from "./utils";
+import { BASE, DIRECTIONS, EMPTY_FORM, directionInactive, feeSide, formFromDoc, money, parseAmount, payloadFromForm, saldoEffect, switchDirection, walletLabel, walletRoles } from "./utils";
 
 const byId = (rows, id) => (rows || []).find((r) => String(r.id) === String(id)) || null;
 const coaLabel = (c) => `${c.alias || c.kode} — ${c.nama}`;
+const keuCode = (w) => String(w?.keu_mapping?.keu_coa_code || "").trim();
 
 function WalletOption({ wallet }) {
   return (
@@ -53,12 +54,13 @@ export default function TransferKasBankForm() {
 
   const set = (field) => (e) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
   const fieldError = (field) => errors.find((e) => e.field === field)?.message;
-  const bank = byId(options?.banks, values.bank_id);
-  const kas = byId(options?.kas, values.kas_id);
   const roles = walletRoles(values.direction);
-  const source = roles.source === "BANK" ? bank : kas;
-  const target = roles.target === "BANK" ? bank : kas;
-  const fee = parseAmount(values.fee_amount);
+  const walletRows = (type) => (type === "BANK" ? options?.banks : options?.kas) || [];
+  const source = byId(walletRows(roles.source), values.source_id);
+  const target = byId(walletRows(roles.target), values.target_id);
+  const bankFeeSide = feeSide(values.direction);
+  const fee = bankFeeSide ? parseAmount(values.fee_amount) : 0;
+  const sameAccount = source && target && keuCode(source) && keuCode(source) === keuCode(target) ? keuCode(source) : null;
   const effect = useMemo(
     () => saldoEffect({ direction: values.direction, amount: values.amount, fee: values.fee_amount, inTransit: values.in_transit }),
     [values.direction, values.amount, values.fee_amount, values.in_transit]
@@ -106,16 +108,18 @@ export default function TransferKasBankForm() {
   if (id && docLoading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
   if (id && doc && doc.status !== "DRAFT") return <Alert severity="warning">Hanya transfer Draft yang dapat diubah.</Alert>;
   const allowed = id ? permissions.can_update : permissions.can_create;
-  const walletSelect = (type) => {
-    const isBank = type === "BANK";
-    const field = isBank ? "bank_id" : "kas_id";
-    const rows = (isBank ? options?.banks : options?.kas) || [];
-    const role = roles.source === type ? "Dari" : "Ke";
+  const walletSelect = (side) => {
+    const type = roles[side];
+    const field = `${side}_id`;
+    const rows = walletRows(type);
+    // Arah sejenis (Bank→Bank / Kas→Kas): dompet yang sudah dipilih di sisi lain tidak bisa dipilih lagi.
+    const otherId = roles.source === roles.target ? values[side === "source" ? "target_id" : "source_id"] : "";
+    const label = roles.source === roles.target ? walletLabel(values.direction, side) : type === "BANK" ? "Rekening bank" : "Kas";
     return (
-      <TextField select fullWidth size="small" label={`${role}: ${isBank ? "Rekening bank" : "Kas"} *`} value={values[field]} onChange={set(field)} disabled={!values.bisnis_id}
+      <TextField select fullWidth size="small" label={`${side === "source" ? "Dari" : "Ke"}: ${label} *`} value={values[field]} onChange={set(field)} disabled={!values.bisnis_id}
         error={Boolean(fieldError(field))} helperText={fieldError(field) || (!values.bisnis_id ? "Pilih bisnis unit dulu" : undefined)}
         SelectProps={{ renderValue: (v) => byId(rows, v)?.name || "" }} inputProps={{ "data-testid": `trf-${field}` }}>
-        {rows.map((w) => <MenuItem key={w.id} value={String(w.id)}><WalletOption wallet={w} /></MenuItem>)}
+        {rows.map((w) => <MenuItem key={w.id} value={String(w.id)} disabled={String(w.id) === String(otherId)}><WalletOption wallet={w} /></MenuItem>)}
       </TextField>
     );
   };
@@ -126,22 +130,26 @@ export default function TransferKasBankForm() {
       <MainCard title={<BtnBack href={id ? `${BASE}/${id}` : BASE} />}>
         {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah transfer bank-kas.</Alert> : null}
         <Grid container spacing={2} mb={3}>
-          <Grid item xs={12} md={5}>
+          <Grid item xs={12} lg={9}>
             <ToggleButtonGroup exclusive fullWidth size="small" color="primary" value={values.direction}
-              onChange={(_, v) => v && setValues((prev) => ({ ...prev, direction: v }))}>
-              {DIRECTIONS.map((d) => (
-                <ToggleButton key={d.value} value={d.value} data-testid={`trf-dir-${d.value}`} sx={{ flexDirection: "column", lineHeight: 1.2, py: 0.75 }}>
-                  <Typography variant="subtitle2">{d.label}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ textTransform: "none" }}>{d.hint}</Typography>
-                </ToggleButton>
-              ))}
+              onChange={(_, v) => v && setValues((prev) => switchDirection(prev, v))} sx={{ flexWrap: { xs: "wrap", md: "nowrap" } }}>
+              {DIRECTIONS.map((d) => {
+                // be melaporkan arah aktif (Bank→Bank / Kas→Kas butuh DDL); arah yang sedang dipakai draf tetap tampil.
+                const inactive = directionInactive(options, d.value, values.direction);
+                return (
+                  <ToggleButton key={d.value} value={d.value} disabled={inactive} data-testid={`trf-dir-${d.value}`} sx={{ flexDirection: "column", lineHeight: 1.2, py: 0.75, flex: { xs: "1 1 50%", md: "1 1 0" } }}>
+                    <Typography variant="subtitle2">{d.label}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ textTransform: "none" }}>{inactive ? "Belum aktif" : d.hint}</Typography>
+                  </ToggleButton>
+                );
+              })}
             </ToggleButtonGroup>
           </Grid>
         </Grid>
         <Grid container spacing={2}>
           <Grid item xs={12} md={4}>
             <TextField select fullWidth size="small" label="Bisnis unit *" value={values.bisnis_id} disabled={Boolean(id)} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
-              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, bank_id: "", kas_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
+              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, source_id: "", target_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
               {unitsForNewDocument(units, values.bisnis_id).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.initial || b.kode} — {b.name}</MenuItem>)}
             </TextField>
           </Grid>
@@ -150,16 +158,17 @@ export default function TransferKasBankForm() {
               error={Boolean(fieldError("out_date"))} helperText={fieldError("out_date")} />
           </Grid>
 
-          <Grid item xs={12} md={6}>{walletSelect(roles.source)}</Grid>
-          <Grid item xs={12} md={6}>{walletSelect(roles.target)}</Grid>
+          <Grid item xs={12} md={6}>{walletSelect("source")}</Grid>
+          <Grid item xs={12} md={6}>{walletSelect("target")}</Grid>
 
           <Grid item xs={12} md={4}>
             <TextField fullWidth size="small" label="Nominal transfer *" value={values.amount} onChange={set("amount")} error={Boolean(fieldError("amount"))}
               helperText={fieldError("amount") || (parseAmount(values.amount) > 0 ? `Rp ${money(parseAmount(values.amount))}` : undefined)} inputProps={{ inputMode: "decimal", "data-testid": "trf-amount" }} />
           </Grid>
           <Grid item xs={12} md={3}>
-            <TextField fullWidth size="small" label="Biaya admin bank" value={values.fee_amount} onChange={set("fee_amount")} error={Boolean(fieldError("fee_amount"))}
-              helperText={fieldError("fee_amount") || "Dibebankan ke rekening bank"} inputProps={{ inputMode: "decimal", "data-testid": "trf-fee" }} />
+            <TextField fullWidth size="small" label="Biaya admin bank" value={bankFeeSide ? values.fee_amount : ""} onChange={set("fee_amount")} error={Boolean(fieldError("fee_amount"))} disabled={!bankFeeSide}
+              helperText={fieldError("fee_amount") || (bankFeeSide ? `Dibebankan ke rekening bank ${bankFeeSide === "SOURCE" ? "sumber" : "tujuan"}` : "Kas → Kas tanpa biaya admin bank")}
+              inputProps={{ inputMode: "decimal", "data-testid": "trf-fee" }} />
           </Grid>
           <Grid item xs={12} md={5}>
             <Autocomplete size="small" options={options?.fee_coas || []} value={byId(options?.fee_coas, values.fee_coa_id)} getOptionLabel={coaLabel}
@@ -198,9 +207,9 @@ export default function TransferKasBankForm() {
         {source && target && parseAmount(values.amount) > 0 ? (
           <Alert severity="info" sx={{ mt: 2 }} data-testid="trf-effect">
             <Typography variant="body2" fontWeight={600}>Efek saldo kasir saat diajukan</Typography>
-            <Typography variant="body2">• {source.name}: −Rp {money(effect.sourceOut)}{roles.source === "BANK" && fee > 0 ? ` (termasuk biaya admin Rp ${money(fee)})` : ""}</Typography>
+            <Typography variant="body2">• {source.name}: −Rp {money(effect.sourceOut)}{effect.feeSide === "SOURCE" ? ` (termasuk biaya admin Rp ${money(fee)})` : ""}</Typography>
             <Typography variant="body2">
-              • {target.name}: +Rp {money(effect.targetIn)}{roles.target === "BANK" && fee > 0 ? ` (setelah biaya admin Rp ${money(fee)})` : ""}
+              • {target.name}: +Rp {money(effect.targetIn)}{effect.feeSide === "TARGET" ? ` (setelah biaya admin Rp ${money(fee)})` : ""}
               {effect.deferred ? " — saat Konfirmasi Diterima" : ""}
             </Typography>
           </Alert>
@@ -208,9 +217,14 @@ export default function TransferKasBankForm() {
         {source && effect.sourceOut > 0 && Number(source.saldo) < effect.sourceOut ? (
           <Alert severity="warning" sx={{ mt: 1 }}>Saldo kasir {source.name} (Rp {money(source.saldo)}) lebih kecil dari dana keluar. Tetap bisa disimpan dan diajukan.</Alert>
         ) : null}
-        {[bank, kas].filter((w) => w && !w.submittable).map((w) => (
-          <Alert key={w.name} severity="warning" sx={{ mt: 1 }}>{w.name} belum dipetakan di mkgkeu — draf bisa disimpan, tetapi belum bisa diajukan.</Alert>
+        {[["source", source], ["target", target]].filter(([, w]) => w && !w.submittable).map(([side, w]) => (
+          <Alert key={side} severity="warning" sx={{ mt: 1 }}>{w.name} belum dipetakan di mkgkeu — draf bisa disimpan, tetapi belum bisa diajukan.</Alert>
         ))}
+        {sameAccount ? (
+          <Alert severity="warning" sx={{ mt: 1 }} data-testid="trf-same-account">
+            {source.name} dan {target.name} dipetakan ke akun mkgkeu yang sama ({sameAccount}) — transfer tidak berpengaruh pada pembukuan. Draf bisa disimpan, tetapi baru bisa diajukan setelah akunting memisahkan akunnya.
+          </Alert>
+        ) : null}
         <Stack spacing={1} mt={3}>
           <Typography variant="subtitle1">Bukti transfer / slip setoran</Typography>
           {id && doc?.files?.length ? (
