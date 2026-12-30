@@ -56,7 +56,7 @@ import {
   Send2
 } from 'iconsax-react';
 
-import { openNotification } from 'api/notification';
+import { notifyWorkOrder, notifyWorkOrderError } from './notify';
 import { useGetGudang } from 'api/gudang';
 import { useGetGoodsIssueOption } from 'api/goods-issue';
 import { createMaterialRequestFromWo, deleteMaterialRequest, prepareGoodsIssue, useMaterialRequestList } from 'api/material-request';
@@ -189,12 +189,12 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
   const handleAddManualToCart = () => {
     const narasi = (manualForm.narasi || '').trim();
     if (!narasi) {
-      openNotification({ open: true, message: 'Deskripsi barang wajib diisi', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Deskripsi barang wajib diisi');
       return;
     }
     const qty = Number(manualForm.qty || 0);
     if (!Number.isFinite(qty) || qty <= 0) {
-      openNotification({ open: true, message: 'Qty harus lebih dari 0', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Qty harus lebih dari 0');
       return;
     }
 
@@ -212,18 +212,18 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
 
   const handleSubmit = async () => {
     if (!selectedGudang?.id) {
-      openNotification({ open: true, message: 'Pilih gudang terlebih dahulu', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Pilih gudang terlebih dahulu');
       setFormStep(0);
       return;
     }
     if (cart.length === 0) {
-      openNotification({ open: true, message: 'Tambah minimal 1 barang ke daftar', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Tambah minimal 1 barang ke daftar');
       setFormStep(1);
       return;
     }
     const invalid = cart.find((c) => !c.qty || Number(c.qty) <= 0);
     if (invalid) {
-      openNotification({ open: true, message: `Qty untuk ${invalid.nama || invalid.kode} harus > 0`, alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', `Qty untuk ${invalid.nama || invalid.kode} harus > 0`);
       return;
     }
 
@@ -234,12 +234,11 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
       if (response?.diagnostic?.error) {
         throw new Error(response.diagnostic.message || 'Gagal membuat material request');
       }
-      openNotification({ open: true, message: response?.diagnostic?.message || 'Material request berhasil dibuat', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', response?.diagnostic?.message || 'Material request berhasil dibuat');
       resetForm();
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal membuat material request';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal membuat material request');
     } finally {
       setSubmitting(false);
     }
@@ -250,12 +249,11 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
     setDeleting(true);
     try {
       await deleteMaterialRequest(deleteDialog.id);
-      openNotification({ open: true, message: 'Item material request dihapus', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Item material request dihapus');
       setDeleteDialog(null);
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal menghapus item';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal menghapus item');
     } finally {
       setDeleting(false);
     }
@@ -278,7 +276,7 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
     // Sertakan semua item belum keluar, termasuk item manual (barang_id kosong)
     const itemsToOrder = (mrList || []).filter((m) => !m.kdout);
     if (itemsToOrder.length === 0) {
-      openNotification({ open: true, message: 'Tidak ada item yang bisa di-order', alert: { color: 'info', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('info', 'Tidak ada item yang bisa di-order');
       return;
     }
     const mroIds = itemsToOrder.map((m) => m.id).join(',');
@@ -289,7 +287,7 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
   const handleKeluarkanSemua = async () => {
     const itemsToIssue = (mrList || []).filter((m) => !m.kdout && m.barang_id);
     if (itemsToIssue.length === 0) {
-      openNotification({ open: true, message: 'Tidak ada item yang bisa dikeluarkan', alert: { color: 'info', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('info', 'Tidak ada item yang bisa dikeluarkan');
       return;
     }
 
@@ -326,7 +324,7 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
         .map((r) => r.data.barang?.nama || r.data.barang?.kode || r.m.id);
 
       if (prepared.length === 0) {
-        openNotification({ open: true, message: 'Semua item stok habis. Gunakan Order Barang (Purchase Request).', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+        notifyWorkOrder('warning', 'Semua item stok habis. Gunakan Order Barang (Purchase Request).');
         return;
       }
 
@@ -345,8 +343,7 @@ export default function MaterialRequestTab({ woId, woStatus, kdwo }) {
       // Semua stok cukup → redirect langsung
       goToGoodsIssue(prepared.map((p) => p.mro_id));
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal menyiapkan pengeluaran barang';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal menyiapkan pengeluaran barang');
     } finally {
       setGiPreparing(false);
     }

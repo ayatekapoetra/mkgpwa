@@ -42,11 +42,11 @@ import BtnBack from 'components/BtnBack';
 import LoadingButton from 'components/@extended/LoadingButton';
 import MainCard from 'components/MainCard';
 import { APP_DEFAULT_PATH } from 'config';
-import { openNotification } from 'api/notification';
-import { addWorkOrderAction, closeWorkOrder, deleteWorkOrderAction, getTeknisiOptions, reopenWorkOrder, updateWorkOrder, updateWorkOrderAction, useWorkOrderAccess, useWorkOrderDetail, useWorkOrderStatusHistory } from 'api/work-order';
+import { addWorkOrderAction, closeWorkOrder, deleteWorkOrderAction, getTeknisiOptions, reopenWorkOrder, revalidateWorkOrderLists, updateWorkOrder, updateWorkOrderAction, useWorkOrderAccess, useWorkOrderDetail, useWorkOrderStatusHistory } from 'api/work-order';
 import { calculateDuration, formatBreakdownAt, formatDateIssue, getWorkOrderStatusInfo, parseApiDate, WORK_ORDER_STATUS } from '../breakdown/utils';
 import MaterialRequestTab from './MaterialRequestTab';
 import StatusHistoryTab from './StatusHistoryTab';
+import { notifyWorkOrder, notifyWorkOrderError } from './notify';
 import { FILE_BASE_URL } from 'utils/fileUrl';
 
 moment.locale('id');
@@ -131,10 +131,11 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
   }, [detail]);
 
   const statusInfo = getWorkOrderStatusInfo(detail?.status);
+  const backHref = backHrefOverride || (breakdownId ? `/daily-breakdown/${breakdownId}` : listHref);
 
   const handleUpdateStatus = async () => {
     if (!selectedStatus) {
-      openNotification({ open: true, message: 'Pilih status terlebih dahulu', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Pilih status terlebih dahulu');
       return;
     }
     setUpdating(true);
@@ -145,12 +146,13 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
         ready_at: form.ready_at ? moment(form.ready_at).format('YYYY-MM-DD HH:mm:ss') : null
       };
       await updateWorkOrder(woId, payload);
-      revalidateStatusHistory();
-      openNotification({ open: true, message: 'Status work order berhasil diupdate', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
-      mutate();
+      // Kembali ke halaman asal (list Daily Work Order, atau detail breakdown bila dibuka dari sana)
+      // dengan cache list dikosongkan agar status baru langsung terlihat.
+      revalidateWorkOrderLists();
+      notifyWorkOrder('success', 'Status work order berhasil diupdate');
+      router.push(backHref);
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal update status';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal update status');
     } finally {
       setUpdating(false);
     }
@@ -158,7 +160,7 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
 
   const handleAddAction = async () => {
     if (!actionForm.narasi || !actionForm.teknisi_id) {
-      openNotification({ open: true, message: 'Narasi dan teknisi wajib diisi', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Narasi dan teknisi wajib diisi');
       return;
     }
     setSavingAction(true);
@@ -172,13 +174,12 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
         photo: actionForm.photo || undefined
       };
       await addWorkOrderAction(woId, payload);
-      openNotification({ open: true, message: 'Catatan teknisi berhasil ditambahkan', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Catatan teknisi berhasil ditambahkan');
       setActionForm({ narasi: '', starttime: '', endtime: '', teknisi_id: '', teknisi_ids: [], photo: '' });
       setShowAddAction(false);
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal menambah catatan';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal menambah catatan');
     } finally {
       setSavingAction(false);
     }
@@ -189,12 +190,11 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
     setDeletingAction(true);
     try {
       await deleteWorkOrderAction(deleteConfirm.id);
-      openNotification({ open: true, message: 'Catatan berhasil dihapus', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Catatan berhasil dihapus');
       setDeleteConfirm(null);
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal menghapus catatan';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal menghapus catatan');
     } finally {
       setDeletingAction(false);
     }
@@ -215,7 +215,7 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
 
   const handleUpdateAction = async () => {
     if (!editAction || !editForm.narasi || !editForm.teknisi_id) {
-      openNotification({ open: true, message: 'Narasi dan teknisi wajib diisi', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Narasi dan teknisi wajib diisi');
       return;
     }
     setSavingEdit(true);
@@ -229,13 +229,12 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
         photo: editForm.photo || undefined
       };
       await updateWorkOrderAction(editAction.id, payload);
-      openNotification({ open: true, message: 'Catatan teknisi berhasil diperbarui', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Catatan teknisi berhasil diperbarui');
       setEditAction(null);
       setEditForm({ narasi: '', starttime: '', endtime: '', teknisi_id: '', teknisi_ids: [], photo: '' });
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal memperbarui catatan';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal memperbarui catatan');
     } finally {
       setSavingEdit(false);
     }
@@ -266,13 +265,12 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
     try {
       await closeWorkOrder(woId, closeReason);
       revalidateStatusHistory();
-      openNotification({ open: true, message: 'Work order berhasil ditutup (CLOSED)', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Work order berhasil ditutup (CLOSED)');
       setCloseDialog(false);
       setCloseReason('');
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal menutup work order';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal menutup work order');
     } finally {
       setClosing(false);
     }
@@ -280,26 +278,24 @@ export default function WorkOrderDetail({ woId, breakdownId, backHref: backHrefO
 
   const handleReopenWorkOrder = async () => {
     if (!reopenReason || reopenReason.trim().length < 10) {
-      openNotification({ open: true, message: 'Alasan reopen wajib diisi (minimal 10 karakter)', alert: { color: 'warning', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('warning', 'Alasan reopen wajib diisi (minimal 10 karakter)');
       return;
     }
     setReopening(true);
     try {
       await reopenWorkOrder(woId, reopenReason.trim());
       revalidateStatusHistory();
-      openNotification({ open: true, message: 'Work order dibuka kembali', alert: { color: 'success', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrder('success', 'Work order dibuka kembali');
       setReopenDialog(false);
       setReopenReason('');
       mutate();
     } catch (error) {
-      const message = error?.response?.data?.diagnostic?.message || error?.message || 'Gagal membuka kembali work order';
-      openNotification({ open: true, message, alert: { color: 'error', variant: 'filled' }, variant: 'alert' });
+      notifyWorkOrderError(error, 'Gagal membuka kembali work order');
     } finally {
       setReopening(false);
     }
   };
 
-  const backHref = backHrefOverride || (breakdownId ? `/daily-breakdown/${breakdownId}` : listHref);
   const breadcrumbLinks = [{ title: 'Home', to: APP_DEFAULT_PATH }, { title: 'Maintenances' }, { title: listTitle, to: listHref }, { title: 'Work Order' }];
 
   if (dataLoading) {
