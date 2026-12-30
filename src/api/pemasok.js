@@ -43,6 +43,7 @@ export const useGetPemasok = (params) => {
 export const useShowPemasok = (id) => {
   const { data, isLoading, error, isValidating } = useSWR(id ? `${endpoints.key}/${id}` : null, fetcher, {
     revalidateIfStale: false,
+    revalidateOnMount: true, // kunci kategori bergantung pada status supplier BBM yang diubah dari halaman lain
     revalidateOnFocus: false,
     revalidateOnReconnect: false
   });

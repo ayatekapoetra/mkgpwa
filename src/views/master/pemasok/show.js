@@ -16,7 +16,7 @@ import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import InputForm from "components/InputForm";
 import RekeningFields from "./rekening-fields";
-import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI } from "./kategori";
+import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI, PESAN_SUPPLIER_BBM, pesanError } from "./kategori";
 import axiosServices from "utils/axios";
 
 import { openNotification } from "api/notification";
@@ -47,6 +47,9 @@ export default function ShowPemasokScreen() {
   const { id } = useParams();
   const { pemasok: initialValues, pemasokLoading: dataLoading } = useShowPemasok(id);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+  const supplierBbm = Number(initialValues?.fuel_supplier?.aktif) === 1;
+  // sama dengan be FuelSupplierLink.plan: profil dibuat bila belum ada, diaktifkan bila kategori baru diganti ke Fuel
+  const jadiBbm = (kategori) => kategori === "FUEL" && !supplierBbm && (!initialValues?.fuel_supplier || initialValues?.kategori !== "FUEL");
 
   const validationSchema = Yup.object({
     kode: Yup.string().required("Kode wajib diisi"),
@@ -97,9 +100,9 @@ export default function ShowPemasokScreen() {
     try {
       await axiosServices(config);
       route.push("/pemasok");
-      openNotification(msgSuccess);
+      openNotification(jadiBbm(values.kategori) ? { ...msgSuccess, message: PESAN_SUPPLIER_BBM } : msgSuccess);
     } catch (err) {
-      openNotification({ ...msgError, message: err?.message || "Gagal mengirim data" });
+      openNotification({ ...msgError, message: pesanError(err, "Gagal mengirim data") });
     }
   };
 
@@ -144,7 +147,7 @@ export default function ShowPemasokScreen() {
             namacp: initialValues?.namacp || "",
             phonecp: initialValues?.phonecp || "",
             aktif: initialValues?.aktif || "Y",
-            kategori: initialValues?.kategori || DEFAULT_KATEGORI,
+            kategori: supplierBbm ? "FUEL" : initialValues?.kategori || DEFAULT_KATEGORI,
             rekening: initialValues?.rekening || [],
           }}
           enableReinitialize={true}
@@ -244,7 +247,7 @@ export default function ShowPemasokScreen() {
                 </Grid>
 
                 <Grid item xs={12} sm={6} sx={{ mb: 4 }}>
-                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} />
+                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} supplierBbm={supplierBbm} jadiBbm={jadiBbm(values.kategori)} />
                 </Grid>
 
                 <Grid item xs={12} sm={6} sx={{ mb: 4 }}>

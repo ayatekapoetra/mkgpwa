@@ -31,9 +31,24 @@ export function KategoriChip({ value, size = "small" }) {
 
 KategoriChip.propTypes = { value: PropTypes.string, size: PropTypes.string };
 
-/** Pilihan kategori untuk form Formik; tiap opsi menampilkan akun hutangnya. */
-export function KategoriField({ value, onChange, name = "kategori", error, disabled }) {
+/** Pesan sesudah pemasok otomatis terdaftar sebagai supplier BBM (be: FuelSupplierLink). */
+export const PESAN_SUPPLIER_BBM =
+  "Pemasok tersimpan dan terdaftar sebagai supplier BBM. Periksa tempo dan elemen harganya (standar: PPN + PBBKB) di Fuel Management › Master › Supplier.";
+
+/** Pesan error dari be ({ diagnostic: { message } }) atau error jaringan. */
+export const pesanError = (err, fallback) => err?.diagnostic?.message || err?.message || fallback;
+
+/**
+ * Pilihan kategori untuk form Formik; tiap opsi menampilkan akun hutangnya.
+ * supplierBbm = pemasok ini supplier BBM aktif → kategori dikunci di Fuel (be juga menolak).
+ * jadiBbm     = menyimpan pilihan ini membuat/mengaktifkan supplier BBM → tampilkan pemberitahuan.
+ */
+export function KategoriField({ value, onChange, name = "kategori", error, disabled, supplierBbm = false, jadiBbm = false }) {
   const info = kategoriInfo(value);
+  const akun = info ? `Akun hutang (MKG & MTK): ${info.akun.kode} ${info.akun.nama}` : " ";
+  let bantuan = akun;
+  if (supplierBbm) bantuan = `${akun}. Terkunci: supplier BBM aktif. Nonaktifkan dulu di Fuel Management › Master › Supplier untuk mengganti kategori.`;
+  else if (jadiBbm) bantuan = `${akun}. Otomatis terdaftar sebagai supplier BBM di Fuel Management.`;
   return (
     <TextField
       select
@@ -42,9 +57,9 @@ export function KategoriField({ value, onChange, name = "kategori", error, disab
       label="Kategori Pemasok"
       value={info ? info.key : DEFAULT_KATEGORI}
       onChange={onChange}
-      disabled={disabled}
+      disabled={disabled || supplierBbm}
       error={Boolean(error)}
-      helperText={error || (info ? `Akun hutang (MKG & MTK): ${info.akun.kode} ${info.akun.nama}` : " ")}
+      helperText={error || bantuan}
       SelectProps={{ renderValue: (v) => kategoriInfo(v)?.label || v }}
     >
       {PEMASOK_KATEGORI.map((k) => (
@@ -68,4 +83,6 @@ KategoriField.propTypes = {
   name: PropTypes.string,
   error: PropTypes.string,
   disabled: PropTypes.bool,
+  supplierBbm: PropTypes.bool,
+  jadiBbm: PropTypes.bool,
 };

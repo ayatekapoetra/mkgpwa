@@ -16,7 +16,7 @@ import Breadcrumbs from "components/@extended/Breadcrumbs";
 import BtnBack from "components/BtnBack";
 import InputForm from "components/InputForm";
 import RekeningFields from "./rekening-fields";
-import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI } from "./kategori";
+import { DEFAULT_KATEGORI, KategoriField, PEMASOK_KATEGORI, PESAN_SUPPLIER_BBM, pesanError } from "./kategori";
 import axiosServices from "utils/axios";
 
 import { openNotification } from "api/notification";
@@ -130,9 +130,9 @@ export default function AddPemasokScreen() {
     try {
       await axiosServices(config);
       route.push("/pemasok");
-      openNotification(msgSuccess);
+      openNotification(payload.kategori === "FUEL" ? { ...msgSuccess, message: PESAN_SUPPLIER_BBM } : msgSuccess);
     } catch (err) {
-      openNotification({ ...msgError, message: err?.message || "Gagal mengirim data" });
+      openNotification({ ...msgError, message: pesanError(err, "Gagal mengirim data") });
     }
   };
 
@@ -193,7 +193,7 @@ export default function AddPemasokScreen() {
                   )}
                 </Grid>
                 <Grid item xs={12} sm={4} sx={{ mb: 4 }}>
-                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} />
+                  <KategoriField value={values.kategori} onChange={handleChange} error={touched.kategori ? errors.kategori : undefined} jadiBbm={values.kategori === "FUEL"} />
                 </Grid>
 
                 <Grid item xs={12} sm={6} sx={{ mb: 4 }}>
