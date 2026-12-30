@@ -48,33 +48,32 @@ test('status jurnal: null = tidak dijurnal; hanya GAGAL yang merah; kode asing t
 // ---------- opname ----------
 const tank = (over = {}) => ({ tank_id: 1, kode: 'T01', nama: 'Tangki 1', kapasitas_liter: '16000.00', liter_buku: '5000.00', liter_sonding: '4990.00', selisih: '-10.00', toleransi_liter: '50.00', opname: null, ...over });
 
-test('opname: isian awal memakai sonding; tangki yang sudah diopname tidak dicentang', async () => {
+test('opname: tangki siap langsung tercentang; yang belum disonding atau sudah diopname tidak bisa dipilih', async () => {
   const u = await load('opnames/utils.js');
-  const form = u.initialForm([tank(), tank({ tank_id: 2, liter_sonding: null }), tank({ tank_id: 3, opname: { id: 9, status: 'MENUNGGU' } })]);
-  assert.deepEqual(form[1], { pilih: true, liter: '4990,00', alasan: '' });
-  assert.deepEqual(form[2], { pilih: true, liter: '', alasan: '' });
-  assert.equal(form[3].pilih, false);
+  const tanks = [tank(), tank({ tank_id: 2, liter_sonding: null }), tank({ tank_id: 3, opname: { id: 9, status: 'MENUNGGU' } }), tank({ tank_id: 4, liter_sonding: '0.00' })];
+  assert.deepEqual(u.initialPick(tanks), { 1: true, 2: false, 3: false, 4: true });
+  assert.deepEqual(u.withoutSounding(tanks).map((t) => t.tank_id), [2]);
+  // Dicentang paksa pun tidak ikut terkirim; payload tidak membawa liter isian.
+  assert.deepEqual(u.opnameItems(tanks, { 1: true, 2: true, 3: true, 4: false }), [{ tank_id: 1, liter_sonding: 4990 }]);
+  assert.deepEqual(u.opnameItems(tanks, {}), []);
 });
 
-test('opname: alasan wajib bila tanpa sonding, beda dari sonding, atau di luar toleransi', async () => {
+test('opname: selisih = sonding − stock; di luar toleransi hanya ditandai, tetap bisa diajukan', async () => {
   const u = await load('opnames/utils.js');
-  assert.deepEqual(u.rowState(tank(), { liter: '4990' }), { fisik: 4990, selisih: -10, over: false, needsReason: false });
-  assert.equal(u.rowState(tank(), { liter: '4991' }).needsReason, true); // beda dari sonding
-  assert.equal(u.rowState(tank({ liter_sonding: null }), { liter: '5000' }).needsReason, true); // tanpa sonding
-  const jauh = u.rowState(tank({ liter_sonding: '4900.00' }), { liter: '4900' });
-  assert.deepEqual([jauh.over, jauh.needsReason, jauh.selisih], [true, true, -100]);
-  assert.equal(u.rowState(tank(), { liter: '' }).fisik, null);
+  assert.deepEqual(u.rowState(tank()), { selisih: -10, over: false });
+  assert.deepEqual(u.rowState(tank({ liter_sonding: null })), { selisih: null, over: false });
+  const jauh = tank({ liter_sonding: '779.64', liter_buku: '-2203.16' });
+  assert.deepEqual(u.rowState(jauh), { selisih: 2982.8, over: true });
+  assert.equal(u.canSubmit(jauh), true);
+  assert.deepEqual([u.fmtNum('4990'), u.fmtNum(null), u.fmtDiffNum(2982.8), u.fmtDiffNum(-10), u.fmtDiffNum(0)], ['4.990,00', '\u2014', '+2.982,80', '\u221210,00', '0,00']);
 });
 
-test('opname: validasi kapasitas, kosong, alasan; payload hanya tangki yang dicentang', async () => {
-  const u = await load('opnames/utils.js');
-  const tanks = [tank(), tank({ tank_id: 2 }), tank({ tank_id: 3, opname: { id: 1 } })];
-  const ok = u.validateOpnameForm(tanks, { 1: { pilih: true, liter: '4990', alasan: '' }, 2: { pilih: false, liter: '1' }, 3: { pilih: true, liter: '1' } });
-  assert.deepEqual(ok, { errors: {}, items: [{ tank_id: 1, liter_fisik: 4990, alasan: '' }], empty: false });
-  assert.equal(u.validateOpnameForm([tank()], { 1: { pilih: true, liter: '' } }).errors[1].liter, 'Isi liter hasil ukur');
-  assert.match(u.validateOpnameForm([tank()], { 1: { pilih: true, liter: '17000', alasan: 'alasan cukup panjang' } }).errors[1].liter, /kapasitas/);
-  assert.match(u.validateOpnameForm([tank()], { 1: { pilih: true, liter: '4000', alasan: 'x' } }).errors[1].alasan, /minimal 10/);
-  assert.equal(u.validateOpnameForm(tanks, {}).empty, true);
+test('opname: judul kolom Stock (L) dan Nilai Sonding (L); form tanpa kotak isian liter', () => {
+  const list = read(`${V}/opnames/index.js`);
+  const form = read(`${V}/opnames/form-dialog.js`);
+  for (const src of [list, form]) assert.ok(src.includes('>Stock (L)<') && src.includes('>Nilai Sonding (L)<') && src.includes('>Selisih (L)<'));
+  assert.equal((form.match(/<TextField/g) || []).length, 1); // hanya tanggal
+  for (const f of ['index.js', 'form-dialog.js', 'detail-dialog.js', 'utils.js']) assert.doesNotMatch(read(`${V}/opnames/${f}`), /liter buku|hasil ukur/i);
 });
 
 test('opname: hari terakhir bulan lalu dihitung di WITA', async () => {

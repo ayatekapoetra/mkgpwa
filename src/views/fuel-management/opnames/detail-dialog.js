@@ -17,7 +17,7 @@ import Typography from '@mui/material/Typography';
 import { openNotification } from 'api/notification';
 import { approveOpname, cancelOpname, errorMessage, rejectOpname, useOpnameDetail } from 'api/fuel-management';
 import ActionReasonDialog from '../action-reason-dialog';
-import { fmtDiff, fmtL, formatDate, formatDateTime, opnameEvent, opnameStatus } from './utils';
+import { fmtDiff, fmtL, formatDate, formatDateTime, isOver, opnameEvent, opnameStatus } from './utils';
 
 const notify = (message) => openNotification({ open: true, title: 'success', message, alert: { color: 'success' } });
 
@@ -42,7 +42,10 @@ export default function OpnameDetailDialog({ id, onClose, onChanged }) {
   const r = raw?.rows || null;
   const chip = opnameStatus(r?.status);
   const izin = r?.izin || {};
-  const berubah = r?.status === 'MENUNGGU' && Number(r.liter_buku) !== Number(r.liter_buku_sekarang);
+  const menunggu = r?.status === 'MENUNGGU';
+  const tanpaSonding = menunggu && r.liter_sonding_sekarang === null;
+  const berubah = menunggu && !tanpaSonding && (Number(r.liter_buku) !== Number(r.liter_buku_sekarang) || Number(r.liter_fisik) !== Number(r.liter_sonding_sekarang));
+  const lewat = isOver(r?.selisih_sekarang, r?.toleransi_liter);
 
   const done = async (message) => {
     notify(message);
@@ -55,7 +58,7 @@ export default function OpnameDetailDialog({ id, onClose, onChanged }) {
     setBusy(true);
     setActionError('');
     try {
-      await approveOpname(r.id, r.liter_buku_sekarang);
+      await approveOpname(r.id, { liter_buku: r.liter_buku_sekarang, liter_sonding: r.liter_sonding_sekarang });
       await done(`Opname ${r.nomor} disetujui.`);
     } catch (err) {
       setActionError(errorMessage(err, 'Gagal menyetujui opname'));
@@ -96,15 +99,13 @@ export default function OpnameDetailDialog({ id, onClose, onChanged }) {
                 </Row>
                 <Row label="Cabang">{r.branch_nama}</Row>
                 <Row label="Hari operasional">{formatDate(r.tanggal)}</Row>
-                <Row label="Liter buku">{fmtL(r.liter_buku_sekarang)}</Row>
-                <Row label="Liter sonding">{r.liter_sonding === null ? 'Belum ada sonding hari itu' : fmtL(r.liter_sonding)}</Row>
-                <Row label="Liter hasil ukur">
-                  <b>{fmtL(r.liter_fisik)}</b>
-                </Row>
-                <Row label="Selisih">
+                <Row label="Stock">{fmtL(r.liter_buku_sekarang)}</Row>
+                <Row label="Nilai Sonding">{tanpaSonding ? 'Belum ada' : fmtL(r.liter_sonding_sekarang)}</Row>
+                <Row label="Selisih" color={lewat ? 'error.main' : undefined}>
                   <b>{fmtDiff(r.selisih_sekarang)}</b>
+                  {lewat ? ` (melewati toleransi ${fmtL(r.toleransi_liter)})` : ''}
                 </Row>
-                {r.alasan && <Row label="Alasan">{r.alasan}</Row>}
+                {r.alasan && <Row label="Catatan sonding">{r.alasan}</Row>}
                 {r.alasan_tolak && (
                   <Row label="Alasan tolak" color="error.main">
                     {r.alasan_tolak}
@@ -116,9 +117,14 @@ export default function OpnameDetailDialog({ id, onClose, onChanged }) {
                   </Row>
                 )}
               </Box>
-              {berubah && <Alert severity="warning">Liter buku berubah dari {fmtL(r.liter_buku)} sejak diajukan. Periksa selisihnya sebelum menyetujui.</Alert>}
-              {izin.setujui && <Alert severity="info">Setelah disetujui, stok tangki menjadi {fmtL(r.liter_fisik)} dan transaksi tangki ini sampai {formatDate(r.tanggal)} terkunci.</Alert>}
-              {r.status === 'MENUNGGU' && izin.tolak && !izin.setujui && <Alert severity="info">Opname yang Anda ajukan sendiri harus disetujui orang lain.</Alert>}
+              {tanpaSonding && <Alert severity="warning">Sonding Tutup hari itu tidak ada, jadi opname ini belum bisa disetujui.</Alert>}
+              {berubah && (
+                <Alert severity="warning">
+                  Angkanya berubah sejak diajukan (stock {fmtL(r.liter_buku)}, nilai sonding {fmtL(r.liter_fisik)}). Periksa selisihnya sebelum menyetujui.
+                </Alert>
+              )}
+              {izin.setujui && <Alert severity="info">Setelah disetujui, stock tangki menjadi {fmtL(r.liter_sonding_sekarang)} dan transaksi tangki ini sampai {formatDate(r.tanggal)} terkunci.</Alert>}
+              {menunggu && izin.tolak && !izin.setujui && !tanpaSonding && <Alert severity="info">Opname yang Anda ajukan sendiri harus disetujui orang lain.</Alert>}
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Riwayat

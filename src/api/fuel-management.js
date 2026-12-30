@@ -656,7 +656,8 @@ export const useOpnameCandidates = (tanggal) => {
 };
 export const createOpnames = async (tanggal, items) => unwrap(await axiosServices({ url: OPNAME_BASE, method: 'POST', data: { tanggal, items }, ...json }));
 const opnameAction = async (id, action, data) => unwrap(await axiosServices({ url: `${OPNAME_BASE}/${id}/${action}`, method: 'POST', data, ...json }));
-export const approveOpname = (id, literBuku) => opnameAction(id, 'approve', { liter_buku: literBuku });
+/** Mengirim stock dan nilai sonding yang dilihat pemeriksa; server menolak (409) bila salah satunya sudah berubah. */
+export const approveOpname = (id, dilihat) => opnameAction(id, 'approve', dilihat);
 export const rejectOpname = (id, alasan) => opnameAction(id, 'reject', { alasan });
 export const cancelOpname = (id, alasan) => opnameAction(id, 'cancel', { alasan });
 

@@ -1,7 +1,6 @@
 // Util murni Opname Solar (FUEL-ACC-001). Tanpa React supaya bisa dites dengan node --test.
-import { formatNumber, parseDecimal } from '../master/utils';
+import { formatNumber } from '../master/utils';
 import { formatDate, formatDateTime } from '../purchase-orders/utils';
-import { validateActionReason } from '../accounting-status';
 
 export { formatDate, formatDateTime, formatNumber };
 
@@ -13,19 +12,22 @@ export const OPNAME_STATUS = {
 };
 export const opnameStatus = (s) => OPNAME_STATUS[s] || { label: s || '-', color: 'default' };
 
-const EVENT = { DIAJUKAN: 'Diajukan', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak', DIBATALKAN: 'Dibatalkan', BUKU_BERUBAH: 'Liter buku berubah, diperiksa ulang' };
+const EVENT = { DIAJUKAN: 'Diajukan', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak', DIBATALKAN: 'Dibatalkan', NILAI_BERUBAH: 'Stock atau nilai sonding berubah, diperiksa ulang' };
 export const opnameEvent = (aksi) => EVENT[aksi] || aksi || '-';
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const round2 = (n) => Math.round(n * 100) / 100;
 
 export const fmtL = (v) => (num(v) === null ? '\u2014' : `${formatNumber(num(v), 2, 2)} L`);
-/** Selisih bertanda: + = fisik lebih banyak dari buku. */
-export const fmtDiff = (v) => {
+/** Angka untuk kolom yang judulnya sudah memuat satuan (L). */
+export const fmtNum = (v) => (num(v) === null ? '\u2014' : formatNumber(num(v), 2, 2));
+/** Selisih bertanda: + = sonding lebih banyak dari stock. */
+export const fmtDiffNum = (v) => {
   const n = num(v);
   if (n === null) return '\u2014';
-  return `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${formatNumber(Math.abs(n), 2, 2)} L`;
+  return `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${formatNumber(Math.abs(n), 2, 2)}`;
 };
+export const fmtDiff = (v) => (num(v) === null ? '\u2014' : `${fmtDiffNum(v)} L`);
 
 export const normalizeOpnameList = (payload) => {
   const r = payload?.rows || {};
@@ -33,40 +35,23 @@ export const normalizeOpnameList = (payload) => {
 };
 export const normalizeCandidates = (payload) => (Array.isArray(payload?.rows?.tanks) ? payload.rows.tanks : []);
 
-/** Isian awal: liter sonding hari itu bila ada; dicentang bila tangki belum punya opname. */
-export const initialForm = (tanks) => Object.fromEntries(tanks.map((t) => [t.tank_id, { pilih: !t.opname, liter: t.liter_sonding === null || t.liter_sonding === undefined ? '' : String(t.liter_sonding).replace('.', ','), alasan: '' }]));
+const sondingOf = (tank) => num(tank?.liter_sonding);
+/** Bisa diajukan: sudah disonding dan belum punya opname aktif. */
+export const canSubmit = (tank) => !tank.opname && sondingOf(tank) !== null;
+/** Tangki yang siap langsung tercentang, sehingga pengguna tinggal menekan Ajukan. */
+export const initialPick = (tanks) => Object.fromEntries(tanks.map((t) => [t.tank_id, canSubmit(t)]));
 
-/** Satu baris formulir: selisih terhadap buku dan apakah alasan wajib (aturan sama dengan server). */
-export const rowState = (tank, input) => {
-  const raw = String(input?.liter ?? '').trim();
-  const fisik = raw === '' ? NaN : parseDecimal(raw);
-  if (!Number.isFinite(fisik)) return { fisik: null, selisih: null, needsReason: false, over: false };
-  const selisih = round2(fisik - Number(tank.liter_buku));
-  const sonding = num(tank.liter_sonding);
-  const over = Math.abs(selisih) > Number(tank.toleransi_liter);
-  return { fisik: round2(fisik), selisih, over, needsReason: over || sonding === null || round2(fisik - sonding) !== 0 };
+export const isOver = (selisih, toleransi) => num(selisih) !== null && num(toleransi) !== null && Math.abs(num(selisih)) > num(toleransi);
+/** Selisih = nilai sonding − stock sistem; keduanya dari server, tidak ada isian. */
+export const rowState = (tank) => {
+  const sonding = sondingOf(tank);
+  const selisih = sonding === null ? null : round2(sonding - Number(tank.liter_buku));
+  return { selisih, over: isOver(selisih, tank.toleransi_liter) };
 };
 
-export const validateOpnameForm = (tanks, form) => {
-  const errors = {};
-  const items = [];
-  for (const t of tanks) {
-    const f = form[t.tank_id];
-    if (!f?.pilih || t.opname) continue;
-    const s = rowState(t, f);
-    const e = {};
-    if (s.fisik === null) e.liter = 'Isi liter hasil ukur';
-    else if (s.fisik < 0) e.liter = 'Minimal 0';
-    else if (s.fisik > Number(t.kapasitas_liter) * 1.01) e.liter = 'Melebihi kapasitas tangki';
-    if (s.needsReason) {
-      const a = validateActionReason(f.alasan);
-      if (a) e.alasan = a;
-    }
-    if (Object.keys(e).length) errors[t.tank_id] = e;
-    items.push({ tank_id: t.tank_id, liter_fisik: s.fisik, alasan: String(f.alasan || '').trim() });
-  }
-  return { errors, items, empty: items.length === 0 };
-};
+/** Tangki tercentang yang siap; liter_sonding = nilai yang dilihat pengguna, dicocokkan server dengan tabel sonding. */
+export const opnameItems = (tanks, pick) => tanks.filter((t) => pick[t.tank_id] && canSubmit(t)).map((t) => ({ tank_id: t.tank_id, liter_sonding: sondingOf(t) }));
+export const withoutSounding = (tanks) => tanks.filter((t) => !t.opname && sondingOf(t) === null);
 
 /** Hari terakhir bulan lalu (WITA): hari opname yang dibutuhkan Tutup Bulan. */
 export const lastMonthEnd = (now = new Date()) => {

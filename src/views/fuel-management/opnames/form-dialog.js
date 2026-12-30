@@ -1,20 +1,24 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import NextLink from 'next/link';
 
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Grid from '@mui/material/Grid';
-import InputAdornment from '@mui/material/InputAdornment';
 import LinearProgress from '@mui/material/LinearProgress';
+import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -22,114 +26,74 @@ import { useTheme } from '@mui/material/styles';
 
 import { openNotification } from 'api/notification';
 import { createOpnames, errorMessage, useOpnameCandidates } from 'api/fuel-management';
-import { defaultOpnameDate, fmtDiff, fmtL, initialForm, normalizeCandidates, rowState, validateOpnameForm } from './utils';
+import { soundingNewLink } from '../soundings/form-utils';
+import { canSubmit, defaultOpnameDate, fmtDiffNum, fmtL, fmtNum, initialPick, normalizeCandidates, opnameItems, rowState, withoutSounding } from './utils';
 
-function TankRow({ tank, value, error = {}, disabled, onChange }) {
-  const s = rowState(tank, value);
-  const taken = tank.opname;
-  const off = disabled || !!taken || !value.pilih;
+const NUM = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+
+function TankRow({ tank, tanggal, checked, disabled, onToggle }) {
+  const { selisih, over } = rowState(tank);
+  const ready = canSubmit(tank);
   return (
-    <Box sx={{ p: 1.5, border: 1, borderColor: error.liter || error.alasan ? 'error.main' : 'divider', borderRadius: 1.5, opacity: value.pilih || taken ? 1 : 0.65 }} data-testid={`opname-row-${tank.tank_id}`}>
-      <Grid container spacing={1.5} alignItems="flex-start">
-        <Grid item xs={12} md={4}>
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            <Checkbox checked={!!value.pilih && !taken} disabled={disabled || !!taken} onChange={(e) => onChange({ pilih: e.target.checked })} inputProps={{ 'aria-label': `Ukur ${tank.kode}` }} sx={{ mt: -0.75, ml: -1 }} />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle1">{tank.kode}</Typography>
-              <Typography variant="caption" color="text.secondary" component="p">
-                {tank.nama}
-              </Typography>
-              {taken && <Chip size="small" variant="light" color="info" label={`Sudah ada ${taken.nomor}`} sx={{ mt: 0.5 }} />}
-            </Box>
-          </Stack>
-        </Grid>
-        <Grid item xs={6} md={2}>
-          <Typography variant="caption" color="text.secondary" component="p">
-            Liter buku
-          </Typography>
-          <Typography variant="body2" color={Number(tank.liter_buku) < 0 ? 'error.main' : 'text.primary'}>
-            {fmtL(tank.liter_buku)}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" component="p">
-            Sonding {tank.liter_sonding === null ? 'belum ada' : fmtL(tank.liter_sonding)}
-          </Typography>
-        </Grid>
-        <Grid item xs={6} md={3}>
-          <TextField
-            fullWidth
-            size="small"
-            label="Liter hasil ukur"
-            value={value.liter}
-            onChange={(e) => onChange({ liter: e.target.value })}
-            disabled={off}
-            error={!!error.liter}
-            helperText={error.liter || undefined}
-            InputProps={{ endAdornment: <InputAdornment position="end">L</InputAdornment> }}
-            inputProps={{ inputMode: 'decimal' }}
-          />
-        </Grid>
-        <Grid item xs={12} md={3}>
-          <Typography variant="caption" color="text.secondary" component="p">
-            Selisih (hasil ukur dikurangi buku)
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 600 }} color={s.over ? 'error.main' : 'text.primary'}>
-            {fmtDiff(s.selisih)}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" component="p">
+    <TableRow data-testid={`opname-row-${tank.tank_id}`} sx={{ '& td': { verticalAlign: 'top' } }}>
+      <TableCell padding="checkbox">
+        <Checkbox size="small" checked={ready && checked} disabled={disabled || !ready} onChange={(e) => onToggle(e.target.checked)} inputProps={{ 'aria-label': `Pilih ${tank.kode}` }} sx={{ p: 0, mt: 0.5 }} />
+      </TableCell>
+      <TableCell>
+        <Typography variant="subtitle2">{tank.kode}</Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ display: { xs: tank.opname ? 'block' : 'none', sm: 'block' } }}>
+          {tank.opname ? `Sudah diajukan: ${tank.opname.nomor}` : tank.nama}
+        </Typography>
+      </TableCell>
+      <TableCell align="right" sx={{ ...NUM, color: Number(tank.liter_buku) < 0 ? 'error.main' : undefined }}>
+        {fmtNum(tank.liter_buku)}
+      </TableCell>
+      <TableCell align="right" sx={NUM}>
+        {selisih === null ? (
+          <Link component={NextLink} href={soundingNewLink({ dateOps: tanggal, tankId: tank.tank_id })}>
+            Isi sonding
+          </Link>
+        ) : (
+          fmtNum(tank.liter_sonding)
+        )}
+      </TableCell>
+      <TableCell align="right" sx={{ ...NUM, fontWeight: 600, color: over ? 'error.main' : undefined }}>
+        {fmtDiffNum(selisih)}
+        {over && (
+          <Typography variant="caption" component="p" sx={{ whiteSpace: 'normal' }}>
             Toleransi {fmtL(tank.toleransi_liter)}
           </Typography>
-        </Grid>
-        {!off && s.needsReason && (
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Alasan *"
-              value={value.alasan}
-              onChange={(e) => onChange({ alasan: e.target.value })}
-              error={!!error.alasan}
-              helperText={error.alasan || (s.over ? 'Selisih melewati toleransi.' : tank.liter_sonding === null ? 'Sonding hari itu belum ada; tulis cara mengukurnya.' : 'Berbeda dari sonding hari itu.')}
-            />
-          </Grid>
         )}
-      </Grid>
-    </Box>
+      </TableCell>
+    </TableRow>
   );
 }
 
-// Formulir ajukan opname: satu hari, beberapa tangki sekaligus (semua tersimpan atau tidak sama sekali).
+// Ajukan opname satu hari untuk beberapa tangki sekaligus. Stock dari sistem dan nilai dari Sonding Tutup, tanpa isian.
 export default function OpnameFormDialog({ onClose, onSaved, initialDate }) {
   const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('md'));
+  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const [tanggal, setTanggal] = useState(initialDate || defaultOpnameDate());
   const { raw, loading, error, mutate } = useOpnameCandidates(tanggal);
   const tanks = useMemo(() => normalizeCandidates(raw), [raw]);
-  const [form, setForm] = useState({});
-  const [errors, setErrors] = useState({});
+  const [pick, setPick] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm(initialForm(tanks));
-    setErrors({});
-    setFormError('');
+    setPick(initialPick(tanks));
   }, [tanks]);
 
-  const change = (id, patch) => {
-    setForm((f) => ({ ...f, [id]: { ...f[id], ...patch } }));
-    setErrors((e) => ({ ...e, [id]: undefined }));
-  };
+  const items = opnameItems(tanks, pick);
+  const kosong = withoutSounding(tanks);
 
   const submit = async () => {
-    if (saving) return;
-    const v = validateOpnameForm(tanks, form);
-    setErrors(v.errors);
-    setFormError(v.empty ? 'Pilih minimal satu tangki' : '');
-    if (v.empty || Object.keys(v.errors).length) return;
+    if (saving || !items.length) return;
     setSaving(true);
+    setFormError('');
     try {
-      await createOpnames(tanggal, v.items);
-      openNotification({ open: true, title: 'success', message: `Opname ${v.items.length} tangki diajukan.`, alert: { color: 'success' } });
+      await createOpnames(tanggal, items);
+      openNotification({ open: true, title: 'success', message: `Opname ${items.length} tangki diajukan.`, alert: { color: 'success' } });
       onSaved();
     } catch (err) {
       setFormError(errorMessage(err, 'Gagal mengajukan opname'));
@@ -139,33 +103,62 @@ export default function OpnameFormDialog({ onClose, onSaved, initialDate }) {
     }
   };
 
-  const shown = tanks.filter((t) => form[t.tank_id]);
   return (
-    <Dialog open onClose={saving ? undefined : onClose} maxWidth="lg" fullWidth fullScreen={fullScreen} scroll="paper">
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="md" fullWidth fullScreen={fullScreen} scroll="paper">
       <DialogTitle>Ajukan Opname Solar</DialogTitle>
-      <DialogContent dividers>
+      <DialogContent dividers sx={{ px: { xs: 1.5, sm: 3 } }}>
         <Stack spacing={2}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-            <TextField type="date" size="small" label="Hari operasional diukur" value={tanggal} onChange={(e) => setTanggal(e.target.value)} InputLabelProps={{ shrink: true }} disabled={saving} sx={{ minWidth: 220 }} />
+            <TextField
+              type="date"
+              size="small"
+              label="Hari operasional"
+              value={tanggal}
+              onChange={(e) => {
+                setTanggal(e.target.value);
+                setFormError('');
+              }}
+              InputLabelProps={{ shrink: true }}
+              disabled={saving}
+              sx={{ minWidth: 200 }}
+            />
             <Typography variant="body2" color="text.secondary">
-              Ukur isi tangki saat hari operasional itu tutup (07.00 WITA). Tutup bulan membutuhkan opname hari terakhir bulan.
+              Stock dihitung sistem dan nilai sonding diambil dari Sonding Tutup hari itu. Periksa angkanya, lalu ajukan.
             </Typography>
           </Stack>
           {loading && <LinearProgress />}
           {error && !loading && <Alert severity="error">{errorMessage(error, 'Gagal memuat tangki')}</Alert>}
           {formError && <Alert severity="error">{formError}</Alert>}
           {!loading && !error && !tanks.length && <Alert severity="info">Tidak ada tangki dengan saldo awal pada hari ini di cabang aktif.</Alert>}
-          {shown.map((t) => (
-            <TankRow key={t.tank_id} tank={t} value={form[t.tank_id]} error={errors[t.tank_id]} disabled={saving} onChange={(patch) => change(t.tank_id, patch)} />
-          ))}
+          {!loading && !error && kosong.length > 0 && <Alert severity="warning">{kosong.length} tangki belum punya Sonding Tutup hari itu, jadi belum bisa diajukan.</Alert>}
+          {!error && tanks.length > 0 && (
+            <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+              <Table size="small" sx={{ '& td, & th': { px: { xs: 0.75, sm: 1.5 } }, '& td.MuiTableCell-root': { fontSize: { xs: '0.75rem', sm: '0.875rem' } } }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell padding="checkbox" />
+                    <TableCell>Tangki</TableCell>
+                    <TableCell align="right">Stock (L)</TableCell>
+                    <TableCell align="right">Nilai Sonding (L)</TableCell>
+                    <TableCell align="right">Selisih (L)</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {tanks.map((t) => (
+                    <TankRow key={t.tank_id} tank={t} tanggal={tanggal} checked={!!pick[t.tank_id]} disabled={saving} onToggle={(v) => setPick((p) => ({ ...p, [t.tank_id]: v }))} />
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={saving}>
           Batal
         </Button>
-        <Button variant="contained" onClick={submit} disabled={saving || loading || !shown.some((t) => !t.opname)}>
-          {saving ? 'Mengajukan\u2026' : 'Ajukan Opname'}
+        <Button variant="contained" onClick={submit} disabled={saving || loading || !items.length}>
+          {saving ? 'Mengajukan\u2026' : items.length ? `Ajukan ${items.length} Tangki` : 'Ajukan'}
         </Button>
       </DialogActions>
     </Dialog>

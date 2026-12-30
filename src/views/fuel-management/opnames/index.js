@@ -23,7 +23,7 @@ import MainCard from 'components/MainCard';
 import { errorMessage, revalidateFuelData, useOpnameAccess, useOpnameList } from 'api/fuel-management';
 import OpnameFormDialog from './form-dialog';
 import OpnameDetailDialog from './detail-dialog';
-import { OPNAME_STATUS, fmtDiff, fmtL, formatDate, normalizeOpnameList, opnameStatus } from './utils';
+import { OPNAME_STATUS, fmtDiffNum, fmtNum, formatDate, normalizeOpnameList, opnameStatus } from './utils';
 
 const FAB_SAFE_PX = 80;
 
@@ -75,9 +75,9 @@ function OpnameContent() {
                 <TableCell>Nomor</TableCell>
                 <TableCell>Hari operasional</TableCell>
                 <TableCell>Tangki</TableCell>
-                <TableCell align="right">Liter buku</TableCell>
-                <TableCell align="right">Hasil ukur</TableCell>
-                <TableCell align="right">Selisih</TableCell>
+                <TableCell align="right">Stock (L)</TableCell>
+                <TableCell align="right">Nilai Sonding (L)</TableCell>
+                <TableCell align="right">Selisih (L)</TableCell>
                 <TableCell>Diajukan oleh</TableCell>
                 <TableCell>Status</TableCell>
               </TableRow>
@@ -86,7 +86,7 @@ function OpnameContent() {
               {!loading && !list.rows.length && (
                 <TableRow>
                   <TableCell colSpan={8} align="center" sx={{ py: 5 }}>
-                    <Typography color="text.secondary">{periode || status ? 'Tidak ada opname pada filter ini.' : 'Belum ada opname. Ukur semua tangki pada hari terakhir bulan, lalu ajukan di sini.'}</Typography>
+                    <Typography color="text.secondary">{periode || status ? 'Tidak ada opname pada filter ini.' : 'Belum ada opname. Isi Sonding Tutup hari terakhir bulan, lalu ajukan opnamenya di sini.'}</Typography>
                   </TableCell>
                 </TableRow>
               )}
@@ -101,9 +101,9 @@ function OpnameContent() {
                     </TableCell>
                     <TableCell>{formatDate(r.tanggal)}</TableCell>
                     <TableCell>{r.tank_kode}</TableCell>
-                    <TableCell align="right">{fmtL(r.liter_buku)}</TableCell>
-                    <TableCell align="right">{fmtL(r.liter_fisik)}</TableCell>
-                    <TableCell align="right">{fmtDiff(r.selisih_liter)}</TableCell>
+                    <TableCell align="right">{fmtNum(r.liter_buku)}</TableCell>
+                    <TableCell align="right">{fmtNum(r.liter_fisik)}</TableCell>
+                    <TableCell align="right">{fmtDiffNum(r.selisih_liter)}</TableCell>
                     <TableCell>{r.dibuat_oleh || '-'}</TableCell>
                     <TableCell>
                       <Chip size="small" variant="light" color={chip.color} label={chip.label} />
@@ -128,7 +128,7 @@ function OpnameContent() {
               Opname Solar
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Cocokkan isi tangki yang sebenarnya dengan catatan stok.
+              Samakan stock di sistem dengan nilai sonding tangki.
             </Typography>
           </Box>
           {access?.insert && list.ready && (
