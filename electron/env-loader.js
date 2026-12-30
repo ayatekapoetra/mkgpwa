@@ -27,13 +27,13 @@ function loadElectronEnv() {
     NEXT_APP_JWT_TIMEOUT_REMEMBER: "604800",
     
     // Google Maps
-    REACT_APP_GOOGLE_MAPS_API_KEY: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || "AIzaSyAXv4RQK39CskcIB8fvM1Q7XCofZcLxUXw",
+    REACT_APP_GOOGLE_MAPS_API_KEY: process.env.REACT_APP_GOOGLE_MAPS_API_KEY,
     
     // OCR & AWS
-    OCR_SPACE_API_KEY: process.env.OCR_SPACE_API_KEY || "K81999842088957",
-    AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID || "AKIAU6GDYCCD3LWVYZGV",
-    AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY || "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",
-    AWS_REGION: process.env.AWS_REGION || "ap-southeast-1",
+    OCR_SPACE_API_KEY: process.env.OCR_SPACE_API_KEY,
+    AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
+    AWS_REGION: process.env.AWS_REGION,
   };
   
   // Set all environment variables
