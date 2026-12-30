@@ -40,10 +40,6 @@ const nextConfig = {
     NEXT_APP_JWT_SECRET: 'ikRgjkhi15HJiU78-OLKfjngiu',
     NEXT_APP_JWT_TIMEOUT: '86400',
     NEXTAUTH_SECRET_KEY: 'LlKq6ZtYbr+hTC073mAmAh9/h2HwMfsFo4hrfCx5mLg=',
-    OCR_SPACE_API_KEY: 'K81999842088957',
-    AWS_ACCESS_KEY_ID: 'AKIAU6GDYCCD3LWVYZGV',
-    AWS_SECRET_ACCESS_KEY: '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',
-    AWS_REGION: 'ap-southeast-1'
   },
   // Exclude API routes from static export
   generateStaticParams: false,
