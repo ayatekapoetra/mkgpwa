@@ -4,7 +4,6 @@ import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import * as Yup from 'yup';
-import moment from 'moment';
 import { Formik } from 'formik';
 
 import Alert from '@mui/material/Alert';
@@ -31,9 +30,12 @@ import { APP_DEFAULT_PATH } from 'config';
 import { openNotification } from 'api/notification';
 import { useShowWarehouseTransfer } from 'api/warehouse-transfer';
 import axiosServices from 'utils/axios';
+import { futureDateMessage, isAfterTodayWita, todayWita } from 'utils/wita-date';
 
 const validationSchema = Yup.object().shape({
-  received_at: Yup.date().required('Tanggal terima wajib diisi'),
+  received_at: Yup.date()
+    .required('Tanggal terima wajib diisi')
+    .test('not-future', () => futureDateMessage('Tanggal terima'), (value) => !isAfterTodayWita(value)),
   items: Yup.array().of(
     Yup.object().shape({
       transfer_item_id: Yup.number().integer().positive().required(),
@@ -67,7 +69,7 @@ export default function WarehouseTransferReceiveScreen({ id }) {
 
   const receivableItems = (data.items || []).filter((item) => Number(item.qty_remaining_pakai || 0) > 0);
   const initialValues = {
-    received_at: moment().format('YYYY-MM-DD'),
+    received_at: todayWita(),
     narasi: data.header.narasi || '',
     items: receivableItems.map((item) => ({
       transfer_item_id: item.id,
@@ -119,7 +121,7 @@ export default function WarehouseTransferReceiveScreen({ id }) {
           {({ values, errors, touched, handleChange, handleSubmit, setFieldValue, isSubmitting }) => (
             <form onSubmit={handleSubmit} noValidate>
               <Grid container spacing={2.5}>
-                <Grid item xs={12} md={4}><TextField label="Tanggal Terima" type="date" name="received_at" size="small" fullWidth InputLabelProps={{ shrink: true }} value={values.received_at} onChange={handleChange} error={touched.received_at && Boolean(errors.received_at)} helperText={touched.received_at && errors.received_at} /></Grid>
+                <Grid item xs={12} md={4}><TextField label="Tanggal Terima" type="date" name="received_at" size="small" fullWidth InputLabelProps={{ shrink: true }} inputProps={{ max: todayWita() }} value={values.received_at} onChange={handleChange} error={touched.received_at && Boolean(errors.received_at)} helperText={touched.received_at && errors.received_at} /></Grid>
                 <Grid item xs={12} md={8}><TextField label="Narasi" name="narasi" size="small" fullWidth value={values.narasi} onChange={handleChange} /></Grid>
                 <Grid item xs={12}>
                   <Divider sx={{ mb: 2 }}>Items Penerimaan</Divider>

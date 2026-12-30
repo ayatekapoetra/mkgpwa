@@ -32,6 +32,7 @@ import { Barcode } from 'iconsax-react';
 import Paginate from 'components/Paginate';
 import { useGetAvailableReceiptShipments, useGetGoodsReceiptShipmentItems } from 'api/goods-receipt';
 import axiosServices from 'utils/axios';
+import { todayWita } from 'utils/wita-date';
 
 export default function GoodsReceiptCreateForm({ values, errors, touched, handleChange, handleSubmit, setFieldValue, isSubmitting }) {
   const [openShipmentModal, setOpenShipmentModal] = useState(false);
@@ -165,6 +166,7 @@ export default function GoodsReceiptCreateForm({ values, errors, touched, handle
             size="small"
             fullWidth
             InputLabelProps={{ shrink: true }}
+            inputProps={{ max: todayWita() }}
             value={values.received_at}
             onChange={handleChange}
             error={touched.received_at && Boolean(errors.received_at)}

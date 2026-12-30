@@ -15,6 +15,7 @@ import { APP_DEFAULT_PATH } from 'config';
 import { openNotification } from 'api/notification';
 import { COA_KEY, COA_MAPPING_STATUS, COA_PATH, errorMessage, saveCoa, useCoa, useCoaAccess, useCoaMeta } from 'api/master-coa';
 import KeuCoaPicker from './KeuCoaPicker';
+import { coaRenameState } from './renameRule';
 
 const empty = { bisnis_id: '', kode: '', coa_name: '', coa_tipe: '', coa_grp: '', reff: '', alias: '', aktif: 'Y' };
 
@@ -56,6 +57,7 @@ function CoaForm({ id = null }) {
   const integrated = values.bisnis_id ? meta.integrated_bisnis_ids.map(String).includes(String(values.bisnis_id)) : true;
   const groups = meta.groups.filter((g) => String(g.coa_tipe) === String(values.coa_tipe) && String(g.bisnis_id) === String(values.bisnis_id));
   const tipe = meta.tipes.find((t) => String(t.id) === String(values.coa_tipe));
+  const rename = coaRenameState({ isEdit, keuOnly, integrated, coa, values, statusLabel: COA_MAPPING_STATUS[coa?.keu_mapping_status]?.label });
 
   const breadcrumbs = [
     { title: 'Home', to: APP_DEFAULT_PATH },
@@ -71,6 +73,7 @@ function CoaForm({ id = null }) {
       if (!values.coa_tipe) next.coa_tipe = 'Tipe akun wajib dipilih';
     }
     if (!keuOnly && !values.coa_name.trim()) next.coa_name = 'Nama akun wajib diisi';
+    else if (rename.locked && isEdit && values.coa_name.trim() !== (coa?.coa_name || '').trim()) next.coa_name = rename.reason;
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -92,7 +95,9 @@ function CoaForm({ id = null }) {
       const resp = await saveCoa(id, payload);
       await globalMutate((key) => typeof key === 'string' && key.startsWith(COA_KEY));
       const warning = resp?.diagnostic?.warning;
-      notify(warning ? 'warning' : 'success', warning ? 'Tersimpan dengan catatan' : 'Tersimpan', `COA ${isEdit ? 'diperbarui' : 'dibuat'}.${warning ? ` ${warning}` : ''}`);
+      const notice = resp?.diagnostic?.notice;
+      const extra = [notice, warning].filter(Boolean).join(' ');
+      notify(warning ? 'warning' : 'success', warning ? 'Tersimpan dengan catatan' : 'Tersimpan', `COA ${isEdit ? 'diperbarui' : 'dibuat'}.${extra ? ` ${extra}` : ''}`);
       router.push(COA_PATH);
     } catch (err) {
       notify('error', 'Gagal', errorMessage(err));
@@ -174,13 +179,18 @@ function CoaForm({ id = null }) {
                 fullWidth
                 label="Nama akun"
                 value={values.coa_name}
-                disabled={keuOnly}
+                disabled={keuOnly || (rename.locked && values.coa_name.trim() === (coa?.coa_name || '').trim())}
                 onChange={(e) => set({ coa_name: e.target.value })}
                 error={Boolean(errors.coa_name)}
-                helperText={errors.coa_name || ' '}
+                helperText={errors.coa_name || rename.reason || ' '}
                 inputProps={{ maxLength: 100 }}
               />
             </Grid>
+            {rename.notice ? (
+              <Grid item xs={12}>
+                <Alert severity="info">{rename.notice}</Alert>
+              </Grid>
+            ) : null}
             <Grid item xs={12} md={4}>
               <TextField select fullWidth label="Grup (opsional)" value={values.coa_grp} disabled={keuOnly || !groups.length} onChange={(e) => set({ coa_grp: e.target.value })}>
                 <MenuItem value="">Tanpa grup</MenuItem>

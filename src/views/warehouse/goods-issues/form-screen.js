@@ -4,7 +4,6 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import * as Yup from 'yup';
-import moment from 'moment';
 import { Formik } from 'formik';
 
 import Alert from '@mui/material/Alert';
@@ -22,11 +21,14 @@ import { useGetBisnisUnit } from 'api/bisnis-unit';
 import { useShowGoodsIssue, createGoodsIssueDraft, updateGoodsIssueDraft } from 'api/goods-issue';
 import { prepareGoodsIssue } from 'api/material-request';
 import { generateIdempotencyKey } from 'utils/idempotency';
+import { futureDateMessage, isAfterTodayWita, todayWita } from 'utils/wita-date';
 
 import GoodsIssueForm, { createEmptyItem, createEmptyItemFromMro, createEmptyItemFromPrepareGI } from './form';
 
 const validationSchema = Yup.object().shape({
-  trx_date: Yup.date().required('Tanggal transaksi wajib diisi'),
+  trx_date: Yup.date()
+    .required('Tanggal transaksi wajib diisi')
+    .test('not-future', () => futureDateMessage('Tanggal pemakaian'), (value) => !isAfterTodayWita(value)),
   bisnis_id: Yup.number().integer().positive().required('Bisnis wajib dipilih'),
   gudang_id: Yup.number().integer().positive().required('Gudang wajib dipilih'),
   kdwo: Yup.string().trim().required('Kode Work Order wajib dipilih').max(100, 'Maksimal 100 karakter'),
@@ -96,7 +98,7 @@ export default function GoodsIssueFormScreen({ id = null, mode = 'create' }) {
   const initialValues = useMemo(() => {
     if (mode === 'edit' && detail?.header) {
       return {
-        trx_date: detail.header.trx_date || moment().format('YYYY-MM-DD'),
+        trx_date: detail.header.trx_date || todayWita(),
         bisnis_id: detail.header.bisnis_id || '',
         gudang_id: detail.header.gudang_id || '',
         penerima: detail.header.penerima || '',
@@ -138,7 +140,7 @@ export default function GoodsIssueFormScreen({ id = null, mode = 'create' }) {
       const first = giPrepareList[0];
       const narasi = `Kebutuhan ${first.kdwo || ''} untuk ${giPrepareList.map((p) => p.barang?.nama || p.barang?.kode).join(', ')}`.trim();
       return {
-        trx_date: moment().format('YYYY-MM-DD'),
+        trx_date: todayWita(),
         bisnis_id: first.gudang?.bisnis_id || '',
         gudang_id: first.gudang?.id || '',
         penerima: '',
@@ -151,7 +153,7 @@ export default function GoodsIssueFormScreen({ id = null, mode = 'create' }) {
 
     if (isFromMro && detail?.header) {
       return {
-        trx_date: detail.header.trx_date || moment().format('YYYY-MM-DD'),
+        trx_date: detail.header.trx_date || todayWita(),
         bisnis_id: detail.header.bisnis_id || '',
         gudang_id: detail.header.gudang_id || detail.header.gudang?.id || '',
         penerima: detail.header.penerima || '',
@@ -161,7 +163,7 @@ export default function GoodsIssueFormScreen({ id = null, mode = 'create' }) {
     }
 
     return {
-      trx_date: moment().format('YYYY-MM-DD'),
+      trx_date: todayWita(),
       bisnis_id: '',
       gudang_id: '',
       penerima: '',

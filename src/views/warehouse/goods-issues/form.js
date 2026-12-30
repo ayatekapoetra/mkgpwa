@@ -20,6 +20,7 @@ import { Add, Box1, BoxTick, DollarCircle, Trash } from 'iconsax-react';
 import { FieldArray } from 'formik';
 
 import axiosServices from 'utils/axios';
+import { todayWita } from 'utils/wita-date';
 import { useWorkOrderList } from 'api/work-order';
 import useItemDependencies from './use-item-dependencies';
 
@@ -269,6 +270,7 @@ export default function GoodsIssueForm({
             size="small"
             fullWidth
             InputLabelProps={{ shrink: true }}
+            inputProps={{ max: todayWita() }}
             value={values.trx_date}
             onChange={handleChange}
             error={touched.trx_date && Boolean(errors.trx_date)}

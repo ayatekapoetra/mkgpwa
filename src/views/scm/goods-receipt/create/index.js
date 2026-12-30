@@ -1,9 +1,8 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 
 import * as Yup from 'yup';
-import moment from 'moment';
 import { Formik } from 'formik';
 import { useRouter } from 'next/navigation';
 
@@ -13,6 +12,7 @@ import AlertNotification from 'components/@extended/AlertNotification';
 import BtnBack from 'components/BtnBack';
 import { APP_DEFAULT_PATH } from 'config';
 import axiosServices from 'utils/axios';
+import { futureDateMessage, isAfterTodayWita, todayWita } from 'utils/wita-date';
 import { openNotification } from 'api/notification';
 import GoodsReceiptCreateForm from './form';
 
@@ -22,20 +22,23 @@ const breadcrumbLinks = [
   { title: 'Create', to: '/goods-receipt/create' }
 ];
 
-const initialValues = {
+// Dibuat saat halaman dibuka agar tanggal default selalu hari ini (WITA).
+const createInitialValues = () => ({
   sj_id: '',
   kode_sj: '',
   ship_kode: '',
   gudang_id: '',
   gudang_label: '',
-  received_at: moment().format('YYYY-MM-DD'),
+  received_at: todayWita(),
   narasi: '',
   items: []
-};
+});
 
 const validationSchema = Yup.object().shape({
   sj_id: Yup.number().integer().positive().required('Shipment wajib dipilih'),
-  received_at: Yup.date().required('Tanggal terima wajib diisi'),
+  received_at: Yup.date()
+    .required('Tanggal terima wajib diisi')
+    .test('not-future', () => futureDateMessage('Tanggal terima'), (value) => !isAfterTodayWita(value)),
   narasi: Yup.string().required('Narasi wajib diisi'),
   items: Yup.array().of(
     Yup.object().shape({
@@ -49,6 +52,7 @@ const validationSchema = Yup.object().shape({
 
 export default function GoodsReceiptCreateScreen() {
   const router = useRouter();
+  const [initialValues] = useState(createInitialValues);
 
   const handleSubmit = async (values, { setSubmitting }) => {
     try {
@@ -75,7 +79,7 @@ export default function GoodsReceiptCreateScreen() {
       openNotification({
         open: true,
         title: 'error',
-        message: error?.response?.data?.diagnostic?.error || error?.message || 'Penerimaan barang gagal dibuat...',
+        message: error?.diagnostic?.error || error?.response?.data?.diagnostic?.error || error?.message || 'Penerimaan barang gagal dibuat...',
         alert: { color: 'error' }
       });
     } finally {
