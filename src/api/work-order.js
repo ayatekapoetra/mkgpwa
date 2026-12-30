@@ -1,4 +1,4 @@
-import useSWR from 'swr';
+import useSWR, { mutate as mutateCache } from 'swr';
 import { useEffect, useMemo, useState } from 'react';
 
 import { fetcher } from 'utils/axios';
@@ -139,6 +139,13 @@ export const useWorkOrderStatusHistory = (id, active = false) => {
     [data, error, isLoading, isValidating, mutate]
   );
 };
+
+// List WO & Daily Breakdown memakai revalidateIfStale:false, jadi cache-nya dikosongkan (bukan hanya
+// direvalidasi) agar status baru langsung diambil saat halaman list dibuka kembali.
+export function revalidateWorkOrderLists() {
+  const listPrefixes = [`${endpoints.key}${endpoints.list}`, '/maintenance/daily-breakdown'];
+  return mutateCache((key) => typeof key === 'string' && listPrefixes.some((prefix) => key.startsWith(prefix)), undefined);
+}
 
 export async function updateWorkOrder(id, payload) {
   const response = await axiosServices.post(`${endpoints.key}/${id}${endpoints.update}`, payload, { skipOfflineQueue: true });

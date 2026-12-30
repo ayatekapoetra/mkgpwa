@@ -21,7 +21,7 @@ export default function SecRingkasan() {
             { key: "ket", label: "Keterangan" },
           ]}
           rows={[
-            { langkah: <b>Isi kas kecil</b>, menu: <Ui>Chasier › Transfer Bank-Kas</Ui>, ket: "Uang dipindah dari rekening bank ke kas kecil. Inilah yang menambah saldo kas kecil." },
+            { langkah: <b>Isi kas kecil</b>, menu: <Ui>Chasier › Transfer Bank-Kas</Ui>, ket: "Uang dipindah dari rekening bank (Bank → Kas) atau dari kas lain (Kas → Kas) ke kas kecil. Inilah yang menambah saldo kas kecil." },
             { langkah: <b>Belanja / bayar tunai</b>, menu: "—", ket: "Kasir membayar dan menyimpan nota." },
             { langkah: <b>Catat pengeluaran</b>, menu: <Ui>Chasier › Petty Cash Expenses</Ui>, ket: "Dokumen ini: rincian biaya per akun beban, foto nota, lalu Ajukan." },
             { langkah: <b>Jurnal</b>, menu: "mkgkeu", ket: "Jurnal Debit beban / Kredit kas kecil dibuat otomatis berstatus Disetujui. Akuntan memeriksa lalu mem-post." },

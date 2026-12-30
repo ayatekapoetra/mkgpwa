@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Stack, TextField, Typography } from "@mui/material";
-import { DocumentText, DocumentUpload, Edit, Send2, Trash } from "iconsax-react";
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Stack, TextField, Typography } from "@mui/material";
+import { DocumentUpload, Edit, Send2, Trash } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import MainCard from "components/MainCard";
@@ -13,50 +13,39 @@ import { APP_DEFAULT_PATH } from "config";
 import { openNotification } from "api/notification";
 import { deletePettyCashDraft, pettyCashAction, removePettyCashAttachment, uploadPettyCashAttachments, usePettyCashDetail } from "api/petty-cash";
 import { pdDivisionLabel } from "views/accounting/pengajuan-dana/division-field";
-import { OUTBOX_LABELS, STATUS_META, formatDate, formatDateTime, money, saldoAvailable } from "./utils";
+import { JournalPreview, MONO } from "views/cashier/transfer-bank-kas/form-parts";
+import {
+  AccountingEvents,
+  AttachmentGrid,
+  Block,
+  CheckLine,
+  HistoryTimeline,
+  InfoGrid,
+  InfoItem,
+  NextStep,
+  SidePanel,
+  StatusBadge,
+  StatusStepper,
+  SubtleTag,
+  fileName
+} from "views/cashier/transfer-bank-kas/detail-parts";
+import { DetailHero, ExpenseTable, SaldoMeter } from "./parts";
+import {
+  HISTORY_LABELS,
+  OUTBOX_EVENT_LABELS,
+  OUTBOX_ISSUE,
+  OUTBOX_LABELS,
+  OUTBOX_TONE,
+  STATUS_META,
+  deliveredText,
+  formatDate,
+  formatDateTime,
+  journalPreview,
+  money,
+  statusSteps
+} from "./utils";
 
-function Info({ label, value }) {
-  return (
-    <Stack spacing={0.25}>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="body2" fontWeight={600}>{value || "—"}</Typography>
-    </Stack>
-  );
-}
-
-const fileName = (f) => String(f?.url || "").split("?")[0].split("/").pop() || "Lampiran";
-const isImage = (f) => /^(jpe?g|png|webp|gif)$/i.test(String(f?.datatype || "")) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(String(f?.url || ""));
-
-/** Thumbnail lampiran: gambar → pratinjau (klik untuk perbesar), PDF/lainnya → ikon yang membuka tab baru. */
-function AttachmentThumb({ file, busy, onOpen, onRemove }) {
-  const [broken, setBroken] = useState(false);
-  const image = isImage(file) && !broken;
-  const tileSx = { position: "relative", aspectRatio: "1 / 1", border: "1px solid", borderColor: "divider", borderRadius: 1, overflow: "hidden", bgcolor: "action.hover" };
-  return (
-    <Stack spacing={0.5}>
-      <Box sx={tileSx}>
-        {image ? (
-          <Box component="button" type="button" onClick={onOpen} title="Perbesar" sx={{ p: 0, m: 0, border: 0, width: "100%", height: "100%", cursor: "zoom-in", bgcolor: "transparent" }}>
-            <Box component="img" src={file.url} alt={fileName(file)} loading="lazy" onError={() => setBroken(true)} sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-          </Box>
-        ) : (
-          <Box component="a" href={file.url} target="_blank" rel="noreferrer" title="Buka lampiran"
-            sx={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 0.5, color: "text.secondary", textDecoration: "none" }}>
-            <DocumentText size={36} />
-            <Typography variant="caption" fontWeight={600}>{String(file.datatype || "file").toUpperCase()}</Typography>
-          </Box>
-        )}
-        {onRemove ? (
-          <IconButton size="small" color="error" disabled={busy} onClick={onRemove} aria-label="Hapus lampiran"
-            sx={{ position: "absolute", top: 4, right: 4, bgcolor: "background.paper", boxShadow: 1, "&:hover": { bgcolor: "background.paper" } }}>
-            <Trash size={16} />
-          </IconButton>
-        ) : null}
-      </Box>
-      <Typography variant="caption" color="text.secondary" noWrap title={fileName(file)}>{fileName(file)}</Typography>
-    </Stack>
-  );
-}
+const BASE = "/petty-cash-expenses";
 
 /** PRD-KEU-ENT-001 §18 — detail Petty Cash Expenses: lampiran nota, Ajukan, Hapus draf, Batalkan. */
 export default function PettyCashDetail() {
@@ -91,112 +80,155 @@ export default function PettyCashDetail() {
   if (loading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
   if (error || !doc) return <Alert severity="error">{error?.message || "Dokumen tidak ditemukan"}</Alert>;
   const a = doc.actions || {};
+  const files = doc.files || [];
+  const lines = doc.lines || [];
+  const steps = statusSteps(doc);
+  const kasName = doc.kas?.name || "kas kecil";
+  const balanceErrors = doc.balance_errors || [];
+  const submittedEvent = (doc.accounting || []).find((o) => o.event_type === "PETTY_CASH_EXPENSE_SUBMITTED");
+  const accountingIssue = (doc.accounting || []).find((o) => OUTBOX_ISSUE.includes(o.status));
+  const journals = journalPreview({
+    lines: lines.map((l) => ({ code: l.coa_alias || l.coa_kode, name: l.coa_name, amount: l.amount })),
+    // Kode akun kas tidak ada di payload detail: tampilkan nama kas saja.
+    kas: { code: "", name: kasName }
+  });
+  const closeCancel = () => { if (!busy) { setCancelOpen(false); setReason(""); } };
+  const submit = () => run(() => pettyCashAction(doc.id, "submit", { expected_revision: doc.revision }), "Diajukan — jurnal dikirim ke akuntansi");
+
+  const nextStep = (() => {
+    switch (doc.status) {
+      case "DRAFT": {
+        if (balanceErrors.length) {
+          return (
+            <Box data-testid="pcx-saldo-error">
+              <NextStep tone="error" title="Belum bisa diajukan: saldo kas kecil tidak cukup"
+                action={<Button variant="outlined" color="error" component={Link} href="/transfer-bank-kas/create">Isi kas kecil</Button>}>
+                {balanceErrors.map((e) => <Box key={e.code} component="span" sx={{ display: "block", color: "text.primary" }}>{e.message}</Box>)}
+                <Box component="span" sx={{ display: "block", mt: 0.5 }}>Isi {kasName} lewat Cashier › Transfer Bank-Kas, atau kurangi rincian biaya.</Box>
+              </NextStep>
+            </Box>
+          );
+        }
+        return (
+          <NextStep tone="primary" title={files.length ? "Siap diajukan" : "Lampirkan foto nota, lalu ajukan"}
+            action={a.can_submit && files.length ? (
+              <Button variant="contained" startIcon={<Send2 />} disabled={busy} onClick={submit} data-testid="pcx-submit">Ajukan</Button>
+            ) : a.can_update && !files.length ? (
+              <Button variant="contained" startIcon={<DocumentUpload />} disabled={busy} onClick={() => fileRef.current?.click()} data-testid="pcx-attach-primary">Lampirkan nota</Button>
+            ) : null}>
+            <CheckLine ok={files.length > 0}>{files.length ? `Foto nota: ${files.length} file terlampir` : "Foto nota belum dilampirkan"}</CheckLine>
+            {(doc.warnings || []).map((w) => <CheckLine key={w.code} warn>{w.message}</CheckLine>)}
+            <CheckLine>Saat diajukan: {kasName} −Rp {money(doc.total)} dan jurnal dikirim ke mkgkeu (Disetujui, akuntan yang memposting).</CheckLine>
+          </NextStep>
+        );
+      }
+      case "DIAJUKAN":
+        if (accountingIssue) {
+          return (
+            <NextStep tone="warning" title="Diajukan, jurnal tertahan di mkgkeu">
+              Saldo {kasName} sudah berkurang Rp {money(doc.total)}. {OUTBOX_LABELS[accountingIssue.status] || accountingIssue.status}; lihat panel Jurnal di mkgkeu.
+            </NextStep>
+          );
+        }
+        return (
+          <NextStep tone={submittedEvent?.status === "DELIVERED" ? "success" : "primary"} title={submittedEvent?.status === "DELIVERED" ? "Diajukan, jurnal sudah di mkgkeu" : "Diajukan, menunggu dikirim ke mkgkeu"}>
+            Saldo {kasName} sudah berkurang Rp {money(doc.total)}{doc.submitted_at ? ` sejak ${formatDateTime(doc.submitted_at)}` : ""}.
+            {submittedEvent?.status === "DELIVERED" ? " Jurnal berstatus Disetujui dan menunggu diposting akuntan." : " Jurnal dikirim otomatis; tidak perlu tindakan."}
+          </NextStep>
+        );
+      case "DIBATALKAN":
+        return (
+          <NextStep tone="error" title={`${doc.submitted_at ? "Dibatalkan" : "Draf dihapus"}${doc.cancelled_at ? ` · ${formatDateTime(doc.cancelled_at)}` : ""}`}>
+            {doc.cancel_reason && doc.cancel_reason !== "Draf dihapus" ? <Box component="span" sx={{ color: "text.primary" }}>“{doc.cancel_reason}”. </Box> : null}
+            {doc.submitted_at ? "Saldo kas kecil sudah dikembalikan; jurnal di mkgkeu ditolak (bila belum diposting) atau dibalik." : "Draf tidak pernah diajukan; saldo dan jurnal tidak terpengaruh."}
+          </NextStep>
+        );
+      default:
+        return null;
+    }
+  })();
+
+  const headerActions = (
+    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+      {a.can_update ? <Button size="small" variant="outlined" color="secondary" startIcon={<Edit size={16} />} component={Link} href={`${BASE}/${doc.id}/edit`}>Ubah</Button> : null}
+      {a.can_delete ? (
+        <Button size="small" color="error" startIcon={<Trash size={16} />} disabled={busy}
+          onClick={async () => { if (await run(() => deletePettyCashDraft(doc.id), "Draf dihapus")) router.push(BASE); }}>Hapus Draf</Button>
+      ) : null}
+      {a.can_cancel ? <Button size="small" color="error" variant="outlined" disabled={busy} onClick={() => setCancelOpen(true)} data-testid="pcx-cancel">Batalkan</Button> : null}
+    </Stack>
+  );
 
   return (
     <>
-      <Breadcrumbs custom heading={doc.kode} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Petty Cash Expenses", to: "/petty-cash-expenses" }, { title: doc.kode }]} />
-      <MainCard
-        title={<BtnBack href="/petty-cash-expenses" />}
-        secondary={
-          <Stack direction="row" spacing={1}>
-            {a.can_update ? <Button variant="outlined" startIcon={<Edit />} component={Link} href={`/petty-cash-expenses/${doc.id}/edit`}>Ubah</Button> : null}
-            {a.can_delete ? (
-              <Button color="error" variant="outlined" startIcon={<Trash />} disabled={busy}
-                onClick={async () => { if (await run(() => deletePettyCashDraft(doc.id), "Draf dihapus")) router.push("/petty-cash-expenses"); }}>Hapus Draf</Button>
-            ) : null}
-            {a.can_submit ? (
-              <Button variant="contained" startIcon={<Send2 />} disabled={busy || !doc.files?.length} data-testid="pcx-submit"
-                onClick={() => run(() => pettyCashAction(doc.id, "submit", { expected_revision: doc.revision }), "Diajukan — jurnal dikirim ke akuntansi")}>Ajukan</Button>
-            ) : null}
-            {a.can_cancel ? <Button color="error" variant="contained" disabled={busy} onClick={() => setCancelOpen(true)}>Batalkan</Button> : null}
-          </Stack>
-        }
-      >
-        <Stack spacing={2}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h4">{doc.kode}</Typography>
-            <Chip color={STATUS_META[doc.status]?.color || "default"} label={doc.status_label} data-testid="pcx-status" />
-          </Stack>
-          {(doc.balance_errors || []).map((e) => (
-            <Alert key={e.code} severity="error" data-testid="pcx-saldo-error">
-              <AlertTitle>Belum bisa diajukan: saldo kas kecil tidak cukup</AlertTitle>
-              {e.message}
-            </Alert>
-          ))}
-          {(doc.warnings || []).map((w) => <Alert key={w.code} severity="warning">{w.message}</Alert>)}
-          {a.can_submit && !doc.files?.length ? <Alert severity="info">Lampirkan foto nota terlebih dahulu sebelum mengajukan.</Alert> : null}
-          {doc.status === "DIBATALKAN" && doc.cancel_reason ? <Alert severity="error">Dibatalkan: {doc.cancel_reason}</Alert> : null}
+      <Breadcrumbs custom heading={doc.kode} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Petty Cash Expenses", to: BASE }, { title: doc.kode }]} />
+      <Grid container spacing={3} alignItems="flex-start">
+        <Grid item xs={12} lg={8}>
+          <MainCard content={false} title={<BtnBack href={BASE} />} secondary={headerActions}>
+            <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2.5, pb: 3 }}>
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={2.5}>
+                <StatusBadge status={doc.status} label={doc.status_label} meta={STATUS_META} testId="pcx-status" />
+                {doc.division_code ? <SubtleTag>{pdDivisionLabel(doc.division_code)}</SubtleTag> : null}
+                <Box flex={1} />
+                <Typography variant="caption" color="text.secondary" sx={{ fontFamily: MONO }}>{doc.kode}{doc.revision ? ` · rev ${doc.revision}` : ""}</Typography>
+              </Stack>
+              <DetailHero doc={doc} />
+              {steps.length ? <Box mt={3}><StatusStepper steps={steps} ariaLabel="Tahapan pengeluaran kas kecil" /></Box> : null}
+              {nextStep ? <Box mt={2.5}>{nextStep}</Box> : null}
+            </Box>
+            <Divider />
 
-          <Grid container spacing={2}>
-            <Grid item xs={6} md={3}><Info label="Tanggal" value={formatDate(doc.trx_date)} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Bisnis unit" value={`${doc.bisnis?.kode || ""} ${doc.bisnis?.nama || ""}`} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Divisi" value={pdDivisionLabel(doc.division_code)} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Cabang" value={doc.cabang?.nama} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Kas kecil" value={doc.kas?.name} /></Grid>
-            <Grid item xs={6} md={3}><Info label={doc.status === "DRAFT" ? "Saldo kas tersedia" : "Saldo kas (mkgkeu)"} value={doc.saldo ? `Rp ${money(doc.status === "DRAFT" ? saldoAvailable(doc.saldo) : doc.saldo.projected)}` : "Tidak tersedia"} /></Grid>
-            <Grid item xs={6} md={3}><Info label="Penerima" value={doc.penerima} /></Grid>
-            <Grid item xs={12} md={3}><Info label="Uraian" value={doc.uraian} /></Grid>
-          </Grid>
+            <Block title="Rincian biaya" caption="Setiap baris menjadi satu baris debit akun beban di jurnal mkgkeu.">
+              <ExpenseTable lines={lines} total={doc.total} />
+            </Block>
+            <Divider />
 
-          <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& td, & th": { p: 1, borderBottom: "1px solid", borderColor: "divider" }, "& th": { textAlign: "left", bgcolor: "action.hover" } }}>
-            <thead><tr><th>#</th><th>Akun beban</th><th>Keterangan</th><th style={{ textAlign: "right" }}>Qty</th><th>Satuan</th><th style={{ textAlign: "right" }}>Harga</th><th style={{ textAlign: "right" }}>Subtotal</th></tr></thead>
-            <tbody>
-              {doc.lines.map((l) => (
-                <tr key={l.line_no}>
-                  <td>{l.line_no}</td>
-                  <td>{l.coa_alias || l.coa_kode} — {l.coa_name}</td>
-                  <td>{l.uraian || "—"}</td>
-                  <td style={{ textAlign: "right" }}>{new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(Number(l.qty) || 0)}</td>
-                  <td>{l.satuan_label || l.satuan || "—"}</td>
-                  <td style={{ textAlign: "right" }}>{money(Number(l.harga) > 0 ? l.harga : l.amount)}</td>
-                  <td style={{ textAlign: "right" }}>{money(l.amount)}</td>
-                </tr>
-              ))}
-              <tr><td colSpan={6} style={{ textAlign: "right", fontWeight: 700 }}>Total</td><td style={{ textAlign: "right", fontWeight: 700 }} data-testid="pcx-detail-total">Rp {money(doc.total)}</td></tr>
-            </tbody>
-          </Box>
+            <Block title="Informasi">
+              <InfoGrid>
+                <InfoItem label="Tanggal pengeluaran">{formatDate(doc.trx_date)}</InfoItem>
+                <InfoItem label="Bisnis unit">{[doc.bisnis?.kode, doc.bisnis?.nama].filter(Boolean).join(" — ")}</InfoItem>
+                <InfoItem label="Divisi">{doc.division_code ? pdDivisionLabel(doc.division_code) : null}</InfoItem>
+                <InfoItem label="Cabang">{doc.cabang?.nama}</InfoItem>
+                <InfoItem label="Kas kecil">{doc.kas?.name}</InfoItem>
+                <InfoItem label="Penerima / toko">{doc.penerima}</InfoItem>
+                <InfoItem label="Uraian" span={3}>{doc.uraian}</InfoItem>
+              </InfoGrid>
+            </Block>
+            <Divider />
 
-          <Stack spacing={1}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between">
-              <Typography variant="subtitle1">Foto nota</Typography>
-              {a.can_update ? (
-                <>
-                  <input ref={fileRef} type="file" hidden multiple accept=".jpg,.jpeg,.png,.pdf" onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; if (files.length) run(() => uploadPettyCashAttachments(doc.id, files), "Lampiran diunggah"); }} />
-                  <Button size="small" startIcon={<DocumentUpload />} disabled={busy} onClick={() => fileRef.current?.click()}>Unggah nota</Button>
-                </>
+            <Block title="Foto nota" caption={files.length ? `${files.length} lampiran` : a.can_submit ? "Wajib dilampirkan sebelum diajukan." : "Belum ada lampiran."}>
+              <input ref={fileRef} type="file" hidden multiple accept=".jpg,.jpeg,.png,.pdf"
+                onChange={(e) => { const picked = Array.from(e.target.files || []); e.target.value = ""; if (picked.length) run(() => uploadPettyCashAttachments(doc.id, picked), "Lampiran diunggah"); }} />
+              {files.length || a.can_update ? (
+                <AttachmentGrid files={files} canAttach={Boolean(a.can_update)} busy={busy} onAdd={() => fileRef.current?.click()} onOpen={setPreview}
+                  onRemove={(f) => run(() => removePettyCashAttachment(doc.id, f.id), "Lampiran dihapus")} testIdPrefix="pcx" addLabel="Tambah nota" />
               ) : null}
-            </Stack>
-            {!doc.files?.length ? <Typography variant="body2" color="text.secondary">Belum ada lampiran.</Typography> : null}
-            {doc.files?.length ? (
-              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1.5 }} data-testid="pcx-thumbs">
-                {doc.files.map((f) => (
-                  <AttachmentThumb key={f.id} file={f} busy={busy} onOpen={() => setPreview(f)}
-                    onRemove={a.can_update ? () => run(() => removePettyCashAttachment(doc.id, f.id), "Lampiran dihapus") : null} />
-                ))}
-              </Box>
+            </Block>
+          </MainCard>
+        </Grid>
+
+        <Grid item xs={12} lg={4} sx={{ position: { lg: "sticky" }, top: { lg: 96 } }}>
+          <Stack spacing={3}>
+            {doc.status === "DRAFT" ? (
+              <SidePanel title="Saldo kas kecil" caption="Dari mkgkeu; diperiksa ulang saat Ajukan.">
+                <SaldoMeter kas={{ name: kasName, saldo: doc.saldo }} total={doc.total} />
+              </SidePanel>
             ) : null}
+            <SidePanel title="Jurnal di mkgkeu" caption={doc.status === "DRAFT" ? "Perkiraan; dibuat otomatis saat diajukan." : "Dikirim otomatis dari mkgapp; akuntan yang memposting."}>
+              <JournalPreview journals={journals} emptyText="Belum ada rincian biaya." />
+              {doc.status !== "DRAFT" ? (
+                <Box mt={2} pt={1.75} sx={{ borderTop: "1px solid", borderColor: "divider" }}>
+                  <AccountingEvents events={doc.accounting || []} status={doc.status} labels={OUTBOX_LABELS} eventLabels={OUTBOX_EVENT_LABELS} tones={OUTBOX_TONE}
+                    deliveredText={deliveredText} emptyText={doc.submitted_at ? "Belum ada kiriman." : "Tidak pernah diajukan; tidak ada jurnal."} />
+                </Box>
+              ) : null}
+            </SidePanel>
+            <SidePanel title="Riwayat">
+              <HistoryTimeline histories={doc.histories || []} labels={HISTORY_LABELS} />
+            </SidePanel>
           </Stack>
-
-          {doc.accounting?.length ? (
-            <Stack spacing={0.5}>
-              <Typography variant="subtitle1">Status di akuntansi</Typography>
-              {doc.accounting.map((o) => (
-                <Typography key={o.event_type} variant="body2">
-                  {o.event_type === "PETTY_CASH_EXPENSE_CANCELLED" ? "Pembatalan" : "Pengajuan"}: {OUTBOX_LABELS[o.status] || o.status}
-                  {o.last_error ? <Typography component="span" variant="caption" color="error.main"> — {o.last_error}</Typography> : null}
-                </Typography>
-              ))}
-            </Stack>
-          ) : null}
-
-          <Stack spacing={0.5}>
-            <Typography variant="subtitle1">Riwayat</Typography>
-            {(doc.histories || []).map((h) => (
-              <Typography key={h.id} variant="caption" color="text.secondary">{formatDateTime(h.created_at)} · {h.action} · {h.actor_name || "—"}{h.reason ? ` · ${h.reason}` : ""}</Typography>
-            ))}
-          </Stack>
-        </Stack>
-      </MainCard>
+        </Grid>
+      </Grid>
 
       <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} maxWidth="lg">
         <DialogTitle sx={{ pr: 6 }}>{fileName(preview)}</DialogTitle>
@@ -209,16 +241,24 @@ export default function PettyCashDetail() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={cancelOpen}onClose={() => setCancelOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={cancelOpen} onClose={closeCancel} fullWidth maxWidth="sm">
         <DialogTitle>Batalkan {doc.kode}?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" mb={2}>Saldo kas kecil dikembalikan dan jurnal di akuntansi ditolak (bila belum di-post) atau dibalik (bila sudah di-post).</Typography>
-          <TextField fullWidth multiline minRows={2} label="Alasan pembatalan *" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Stack spacing={0.5} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1.5, p: 1.5, mb: 2 }}>
+            <Typography variant="caption" color="text.secondary">Saldo kas kecil dikembalikan</Typography>
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="body2">{kasName}</Typography>
+              <Typography variant="body2" fontWeight={600} color="success.main" sx={{ fontVariantNumeric: "tabular-nums" }}>+{money(doc.total)}</Typography>
+            </Stack>
+          </Stack>
+          <Typography variant="body2" color="text.secondary" mb={2}>Jurnal di mkgkeu ditolak (bila belum diposting) atau dibalik (bila sudah diposting). Pembatalan tidak dapat diurungkan.</Typography>
+          <TextField fullWidth multiline minRows={2} label="Alasan pembatalan *" value={reason} onChange={(e) => setReason(e.target.value)}
+            helperText={reason.trim().length < 5 ? "Minimal 5 karakter" : " "} inputProps={{ "data-testid": "pcx-cancel-reason" }} />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCancelOpen(false)}>Tutup</Button>
+          <Button onClick={closeCancel}>Tutup</Button>
           <Button color="error" variant="contained" disabled={busy || reason.trim().length < 5}
-            onClick={async () => { if (await run(() => pettyCashAction(doc.id, "cancel", { reason: reason.trim() }), "Dibatalkan")) setCancelOpen(false); }}>Batalkan</Button>
+            onClick={async () => { if (await run(() => pettyCashAction(doc.id, "cancel", { reason: reason.trim() }), "Dibatalkan")) { setCancelOpen(false); setReason(""); } }}>Batalkan Pengeluaran</Button>
         </DialogActions>
       </Dialog>
     </>

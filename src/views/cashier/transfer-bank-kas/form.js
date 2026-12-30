@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Alert, Autocomplete, Box, Button, Checkbox, CircularProgress, FormControlLabel, Grid, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Button, CircularProgress, Divider, Grid, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { InfoCircle } from "iconsax-react";
 
 import Breadcrumbs from "components/@extended/Breadcrumbs";
 import MainCard from "components/MainCard";
@@ -13,21 +14,43 @@ import { usePublicBisnis } from "api/bisnis-unit";
 import { saveTransferKasBank, uploadTransferKasBankAttachments, useTransferKasBankAccess, useTransferKasBankDetail, useTransferKasBankOptions } from "api/transfer-kasbank";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import ProofPicker, { PROOF_MAX_FILES } from "./proof-picker";
-import { BASE, DIRECTIONS, EMPTY_FORM, formFromDoc, money, parseAmount, payloadFromForm, saldoEffect, walletRoles } from "./utils";
+import {
+  AmountInput,
+  DirectionPicker,
+  FlowConnector,
+  FlowSummary,
+  JournalPreview,
+  MONO,
+  ReadinessList,
+  Section,
+  SettlementPicker,
+  SummaryRow,
+  TransitSteps,
+  WalletSlot
+} from "./form-parts";
+import {
+  BASE,
+  DIRECTIONS,
+  EMPTY_FORM,
+  directionInactive,
+  directionLabel,
+  feeSide,
+  formatDate,
+  formFromDoc,
+  journalPreview,
+  money,
+  parseAmount,
+  payloadFromForm,
+  readiness,
+  saldoEffect,
+  swapSides,
+  switchDirection,
+  walletRoles
+} from "./utils";
 
 const byId = (rows, id) => (rows || []).find((r) => String(r.id) === String(id)) || null;
 const coaLabel = (c) => `${c.alias || c.kode} — ${c.nama}`;
-
-function WalletOption({ wallet }) {
-  return (
-    <Stack>
-      <Typography variant="body2">{wallet.name}{wallet.rekening ? ` · ${wallet.rekening}` : ""}</Typography>
-      <Typography variant="caption" color={wallet.submittable ? "text.secondary" : "warning.main"}>
-        Saldo kasir Rp {money(wallet.saldo)}{wallet.submittable ? "" : " · belum dipetakan di mkgkeu"}
-      </Typography>
-    </Stack>
-  );
-}
+const URAIAN_MAX = 200;
 
 /** KBT-001 — form buat/ubah draf Transfer Bank-Kas. */
 export default function TransferKasBankForm() {
@@ -52,17 +75,27 @@ export default function TransferKasBankForm() {
   }, [id, doc]);
 
   const set = (field) => (e) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
+  const setField = (field, value) => setValues((prev) => ({ ...prev, [field]: value }));
   const fieldError = (field) => errors.find((e) => e.field === field)?.message;
-  const bank = byId(options?.banks, values.bank_id);
-  const kas = byId(options?.kas, values.kas_id);
   const roles = walletRoles(values.direction);
-  const source = roles.source === "BANK" ? bank : kas;
-  const target = roles.target === "BANK" ? bank : kas;
-  const fee = parseAmount(values.fee_amount);
+  const sameType = roles.source === roles.target;
+  const walletRows = (type) => (type === "BANK" ? options?.banks : options?.kas) || [];
+  const source = byId(walletRows(roles.source), values.source_id);
+  const target = byId(walletRows(roles.target), values.target_id);
+  const bankFeeSide = feeSide(values.direction);
+  const fee = bankFeeSide ? parseAmount(values.fee_amount) : 0;
+  const amount = parseAmount(values.amount);
+  const feeCoa = byId(options?.fee_coas, values.fee_coa_id);
+  const transitCoa = byId(options?.transit_coas, values.transit_coa_id);
+  const proofCount = proofs.length + (doc?.files?.length || 0);
   const effect = useMemo(
     () => saldoEffect({ direction: values.direction, amount: values.amount, fee: values.fee_amount, inTransit: values.in_transit }),
     [values.direction, values.amount, values.fee_amount, values.in_transit]
   );
+  const journals = journalPreview({ direction: values.direction, amount: values.amount, fee: values.fee_amount, inTransit: values.in_transit, source, target, feeCoa, transitCoa });
+  const checklist = readiness({ values, source, target, proofCount });
+  const blocking = checklist.filter((c) => c.state === "error").length;
+  const pending = checklist.filter((c) => c.state === "todo" && c.key !== "proof").length;
 
   // Biaya admin diisi → sarankan akun beban bawaan (51129 Beban Administrasi Bank).
   useEffect(() => {
@@ -106,127 +139,181 @@ export default function TransferKasBankForm() {
   if (id && docLoading) return <Box py={6} display="flex" justifyContent="center"><CircularProgress size={28} /></Box>;
   if (id && doc && doc.status !== "DRAFT") return <Alert severity="warning">Hanya transfer Draft yang dapat diubah.</Alert>;
   const allowed = id ? permissions.can_update : permissions.can_create;
-  const walletSelect = (type) => {
-    const isBank = type === "BANK";
-    const field = isBank ? "bank_id" : "kas_id";
-    const rows = (isBank ? options?.banks : options?.kas) || [];
-    const role = roles.source === type ? "Dari" : "Ke";
-    return (
-      <TextField select fullWidth size="small" label={`${role}: ${isBank ? "Rekening bank" : "Kas"} *`} value={values[field]} onChange={set(field)} disabled={!values.bisnis_id}
-        error={Boolean(fieldError(field))} helperText={fieldError(field) || (!values.bisnis_id ? "Pilih bisnis unit dulu" : undefined)}
-        SelectProps={{ renderValue: (v) => byId(rows, v)?.name || "" }} inputProps={{ "data-testid": `trf-${field}` }}>
-        {rows.map((w) => <MenuItem key={w.id} value={String(w.id)}><WalletOption wallet={w} /></MenuItem>)}
-      </TextField>
-    );
-  };
+  const generalError = errors.find((e) => !e.field);
+  const fieldErrorCount = errors.filter((e) => e.field).length;
+  const slotLabel = (side) => (roles[side] === "BANK" ? "Rekening bank" : "Kas");
+
+  const walletSlot = (side) => (
+    <WalletSlot
+      side={side}
+      type={roles[side]}
+      label={slotLabel(side)}
+      rows={walletRows(roles[side])}
+      value={side === "source" ? source : target}
+      // Arah sejenis (Bank→Bank / Kas→Kas): dompet yang sudah dipilih di sisi lain tidak bisa dipilih lagi.
+      takenId={sameType ? values[side === "source" ? "target_id" : "source_id"] : ""}
+      onChange={(v) => setField(`${side}_id`, v)}
+      disabled={!values.bisnis_id}
+      error={fieldError(`${side}_id`)}
+      delta={side === "source" ? -effect.sourceOut : effect.targetIn}
+      deferred={side === "target" && effect.deferred}
+      testId={`trf-${side}_id`}
+    />
+  );
 
   return (
     <>
       <Breadcrumbs custom heading={id ? `Ubah ${doc?.kode || "draf"}` : "Catat Transfer Bank-Kas"} links={[{ title: "Home", to: APP_DEFAULT_PATH }, { title: "Transfer Bank-Kas", to: BASE }, { title: id ? "Ubah" : "Buat" }]} />
-      <MainCard title={<BtnBack href={id ? `${BASE}/${id}` : BASE} />}>
-        {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah transfer bank-kas.</Alert> : null}
-        <Grid container spacing={2} mb={3}>
-          <Grid item xs={12} md={5}>
-            <ToggleButtonGroup exclusive fullWidth size="small" color="primary" value={values.direction}
-              onChange={(_, v) => v && setValues((prev) => ({ ...prev, direction: v }))}>
-              {DIRECTIONS.map((d) => (
-                <ToggleButton key={d.value} value={d.value} data-testid={`trf-dir-${d.value}`} sx={{ flexDirection: "column", lineHeight: 1.2, py: 0.75 }}>
-                  <Typography variant="subtitle2">{d.label}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ textTransform: "none" }}>{d.hint}</Typography>
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </Grid>
+      {!allowed ? <Alert severity="warning" sx={{ mb: 2 }}>Anda tidak memiliki hak membuat/mengubah transfer bank-kas.</Alert> : null}
+      <Grid container spacing={3} alignItems="flex-start">
+        <Grid item xs={12} lg={8}>
+          <MainCard content={false} title={<BtnBack href={id ? `${BASE}/${id}` : BASE} />}
+            secondary={<Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>{id ? <Box component="span" sx={{ fontFamily: MONO }}>{doc?.kode}</Box> : "Draf baru"} · belum diajukan</Typography>}>
+            <Section step={1} title="Arah transfer" description="Menentukan jenis dompet sumber dan tujuan.">
+              <DirectionPicker directions={DIRECTIONS} value={values.direction} isInactive={(d) => directionInactive(options, d, values.direction)}
+                onChange={(d) => setValues((prev) => switchDirection(prev, d))} />
+            </Section>
+            <Divider />
+
+            <Section step={2} title="Bisnis unit & tanggal">
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={5}>
+                  <TextField select fullWidth size="small" label="Bisnis unit *" value={values.bisnis_id} disabled={Boolean(id)} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
+                    onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, source_id: "", target_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
+                    {unitsForNewDocument(units, values.bisnis_id).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.initial || b.kode} — {b.name}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                  <TextField fullWidth size="small" type="date" label="Tanggal transfer *" InputLabelProps={{ shrink: true }} value={values.out_date} onChange={set("out_date")}
+                    error={Boolean(fieldError("out_date"))} helperText={fieldError("out_date")} />
+                </Grid>
+                <Grid item xs={12} sm={6} md={4}>
+                  <TextField select fullWidth size="small" label="Cabang" value={values.cabang_id} onChange={set("cabang_id")} disabled={!values.bisnis_id} error={Boolean(fieldError("cabang_id"))} helperText={fieldError("cabang_id")}
+                    InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
+                    <MenuItem value="">Tanpa cabang</MenuItem>
+                    {(options?.cabang || []).map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.nama}</MenuItem>)}
+                  </TextField>
+                </Grid>
+              </Grid>
+            </Section>
+            <Divider />
+
+            <Section step={3} title="Dari mana ke mana" description={sameType ? "Dompet yang sama tidak bisa menjadi sumber sekaligus tujuan." : "Tombol tengah membalik arah transfer."}>
+              <Box sx={{ display: "grid", gap: { xs: 1, sm: 1.5 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) auto minmax(0, 1fr)" }, alignItems: "stretch" }}>
+                {walletSlot("source")}
+                <FlowConnector onSwap={() => setValues((prev) => swapSides(prev))} disabled={!values.source_id && !values.target_id} />
+                {walletSlot("target")}
+              </Box>
+            </Section>
+            <Divider />
+
+            <Section step={4} title="Nominal">
+              <Grid container spacing={2.5}>
+                <Grid item xs={12} md={6}>
+                  <AmountInput label="Nominal transfer *" value={values.amount} onChange={(v) => setField("amount", v)} error={fieldError("amount")} testId="trf-amount" showTerbilang />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  {bankFeeSide ? (
+                    <Stack spacing={1.5}>
+                      <AmountInput size="small" label="Biaya admin bank" value={values.fee_amount} onChange={(v) => setField("fee_amount", v)} error={fieldError("fee_amount")} testId="trf-fee"
+                        helper={`Dipotong dari ${(bankFeeSide === "SOURCE" ? source : target)?.name || `rekening bank ${bankFeeSide === "SOURCE" ? "sumber" : "tujuan"}`}`} />
+                      {fee > 0 ? (
+                        <Autocomplete size="small" options={options?.fee_coas || []} value={feeCoa} getOptionLabel={coaLabel}
+                          isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)} onChange={(_, c) => setField("fee_coa_id", c ? String(c.id) : "")} disabled={!values.bisnis_id}
+                          renderInput={(p) => <TextField {...p} label="Akun biaya admin *" InputLabelProps={{ ...p.InputLabelProps, shrink: true }} error={Boolean(fieldError("fee_coa_id"))} helperText={fieldError("fee_coa_id")} />} />
+                      ) : null}
+                    </Stack>
+                  ) : (
+                    <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ mt: { md: 3.5 }, color: "text.secondary" }}>
+                      <InfoCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                      <Typography variant="caption">Kas → Kas tidak dikenai biaya admin bank.</Typography>
+                    </Stack>
+                  )}
+                </Grid>
+              </Grid>
+            </Section>
+            <Divider />
+
+            <Section step={5} title="Penerimaan dana">
+              <SettlementPicker inTransit={values.in_transit} onChange={(v) => setField("in_transit", v)} />
+              {values.in_transit ? (
+                <Box mt={2}>
+                  <Autocomplete size="small" options={options?.transit_coas || []} value={transitCoa} getOptionLabel={coaLabel}
+                    isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)} onChange={(_, c) => setField("transit_coa_id", c ? String(c.id) : "")}
+                    disabled={!values.bisnis_id} noOptionsText="Belum ada akun aset (non kas/bank) yang punya kode akun KEU"
+                    renderInput={(p) => <TextField {...p} label="Akun dana dalam perjalanan *" InputLabelProps={{ ...p.InputLabelProps, shrink: true }} placeholder="Pilih akun perantara" error={Boolean(fieldError("transit_coa_id"))} helperText={fieldError("transit_coa_id") || "Akun aset perantara, mis. 11027 Dana Dalam Perjalanan"} />} />
+                  <TransitSteps outDate={formatDate(values.out_date)} source={source} target={target} transitCoa={transitCoa} />
+                </Box>
+              ) : null}
+            </Section>
+            <Divider />
+
+            <Section step={6} title="Keterangan">
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={8}>
+                  <TextField fullWidth size="small" multiline minRows={2} label="Uraian *" value={values.uraian} onChange={set("uraian")} inputProps={{ maxLength: URAIAN_MAX }}
+                    error={Boolean(fieldError("uraian"))} helperText={fieldError("uraian") || `${String(values.uraian || "").length}/${URAIAN_MAX} · tampil di mutasi kasir dan jurnal`} />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField fullWidth size="small" label="No. referensi / bukti bank" value={values.reference} onChange={set("reference")} inputProps={{ maxLength: 100 }} helperText="Opsional" />
+                </Grid>
+              </Grid>
+            </Section>
+            <Divider />
+
+            <Section step={7} title="Bukti transfer / slip setoran"
+              description={id && doc?.files?.length ? `Sudah ada ${doc.files.length} lampiran tersimpan (kelola di halaman detail). File di bawah akan ditambahkan.` : "Wajib ada sebelum transfer diajukan. Bisa juga dilampirkan nanti di halaman detail."}>
+              <ProofPicker files={proofs} onChange={setProofs} disabled={!allowed || saving} room={Math.max(0, PROOF_MAX_FILES - (doc?.files?.length || 0))} />
+            </Section>
+          </MainCard>
         </Grid>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={4}>
-            <TextField select fullWidth size="small" label="Bisnis unit *" value={values.bisnis_id} disabled={Boolean(id)} error={Boolean(fieldError("bisnis_id"))} helperText={fieldError("bisnis_id")}
-              onChange={(e) => setValues((prev) => ({ ...prev, bisnis_id: e.target.value, bank_id: "", kas_id: "", cabang_id: "", fee_coa_id: "", transit_coa_id: "" }))}>
-              {unitsForNewDocument(units, values.bisnis_id).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.initial || b.kode} — {b.name}</MenuItem>)}
-            </TextField>
-          </Grid>
-          <Grid item xs={12} md={3}>
-            <TextField fullWidth size="small" type="date" label="Tanggal transfer *" InputLabelProps={{ shrink: true }} value={values.out_date} onChange={set("out_date")}
-              error={Boolean(fieldError("out_date"))} helperText={fieldError("out_date")} />
-          </Grid>
 
-          <Grid item xs={12} md={6}>{walletSelect(roles.source)}</Grid>
-          <Grid item xs={12} md={6}>{walletSelect(roles.target)}</Grid>
-
-          <Grid item xs={12} md={4}>
-            <TextField fullWidth size="small" label="Nominal transfer *" value={values.amount} onChange={set("amount")} error={Boolean(fieldError("amount"))}
-              helperText={fieldError("amount") || (parseAmount(values.amount) > 0 ? `Rp ${money(parseAmount(values.amount))}` : undefined)} inputProps={{ inputMode: "decimal", "data-testid": "trf-amount" }} />
-          </Grid>
-          <Grid item xs={12} md={3}>
-            <TextField fullWidth size="small" label="Biaya admin bank" value={values.fee_amount} onChange={set("fee_amount")} error={Boolean(fieldError("fee_amount"))}
-              helperText={fieldError("fee_amount") || "Dibebankan ke rekening bank"} inputProps={{ inputMode: "decimal", "data-testid": "trf-fee" }} />
-          </Grid>
-          <Grid item xs={12} md={5}>
-            <Autocomplete size="small" options={options?.fee_coas || []} value={byId(options?.fee_coas, values.fee_coa_id)} getOptionLabel={coaLabel}
-              isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)} onChange={(_, c) => setValues((prev) => ({ ...prev, fee_coa_id: c ? String(c.id) : "" }))}
-              disabled={!values.bisnis_id || fee <= 0}
-              renderInput={(p) => <TextField {...p} label={fee > 0 ? "Akun biaya admin *" : "Akun biaya admin"} error={Boolean(fieldError("fee_coa_id"))} helperText={fieldError("fee_coa_id") || (fee > 0 ? undefined : "Isi biaya admin untuk memilih akun")} />} />
-          </Grid>
-
-          <Grid item xs={12} md={4}>
-            <FormControlLabel control={<Checkbox checked={values.in_transit} onChange={(e) => setValues((prev) => ({ ...prev, in_transit: e.target.checked }))} inputProps={{ "data-testid": "trf-in-transit" }} />}
-              label={<Stack><Typography variant="body2">Dana dalam perjalanan</Typography><Typography variant="caption" color="text.secondary">Dana diterima di tanggal lain (Konfirmasi Diterima)</Typography></Stack>} />
-          </Grid>
-          <Grid item xs={12} md={8}>
-            {values.in_transit ? (
-              <Autocomplete size="small" options={options?.transit_coas || []} value={byId(options?.transit_coas, values.transit_coa_id)} getOptionLabel={coaLabel}
-                isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)} onChange={(_, c) => setValues((prev) => ({ ...prev, transit_coa_id: c ? String(c.id) : "" }))}
-                disabled={!values.bisnis_id} noOptionsText="Belum ada akun aset (non kas/bank) yang punya kode akun KEU"
-                renderInput={(p) => <TextField {...p} label="Akun dana dalam perjalanan *" error={Boolean(fieldError("transit_coa_id"))} helperText={fieldError("transit_coa_id") || "Akun aset perantara, mis. Kas dalam Perjalanan"} />} />
-            ) : null}
-          </Grid>
-
-          <Grid item xs={12} md={4}>
-            <TextField select fullWidth size="small" label="Cabang" value={values.cabang_id} onChange={set("cabang_id")} disabled={!values.bisnis_id} error={Boolean(fieldError("cabang_id"))} helperText={fieldError("cabang_id")}>
-              <MenuItem value="">—</MenuItem>
-              {(options?.cabang || []).map((c) => <MenuItem key={c.id} value={String(c.id)}>{c.nama}</MenuItem>)}
-            </TextField>
-          </Grid>
-          <Grid item xs={12} md={3}>
-            <TextField fullWidth size="small" label="No. referensi / bukti bank" value={values.reference} onChange={set("reference")} inputProps={{ maxLength: 100 }} />
-          </Grid>
-          <Grid item xs={12} md={5}>
-            <TextField fullWidth size="small" label="Uraian *" value={values.uraian} onChange={set("uraian")} inputProps={{ maxLength: 200 }} error={Boolean(fieldError("uraian"))} helperText={fieldError("uraian")} />
-          </Grid>
+        <Grid item xs={12} lg={4} sx={{ position: { lg: "sticky" }, top: { lg: 96 } }}>
+          <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+            <Box sx={{ px: 2.5, pt: 2.25, pb: 2 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline" mb={2}>
+                <Typography variant="subtitle1">Ringkasan</Typography>
+                <Typography variant="caption" color="text.secondary">{directionLabel(values.direction)} · {formatDate(values.out_date)}</Typography>
+              </Stack>
+              <FlowSummary source={source} target={target} effect={effect} roles={roles} />
+              <Stack spacing={0.75} mt={2.25}>
+                <SummaryRow label="Nominal transfer" value={amount > 0 ? money(amount) : null} muted />
+                {bankFeeSide ? <SummaryRow label={`Biaya admin (bank ${bankFeeSide === "SOURCE" ? "sumber" : "tujuan"})`} value={fee > 0 ? money(fee) : null} muted /> : null}
+                <Divider sx={{ my: "6px !important" }} />
+                <SummaryRow label="Keluar dari sumber" value={effect.sourceOut > 0 ? `Rp ${money(effect.sourceOut)}` : null} strong />
+                <SummaryRow label={effect.deferred ? "Masuk ke tujuan (saat diterima)" : "Masuk ke tujuan"} value={effect.targetIn > 0 ? `Rp ${money(effect.targetIn)}` : null} muted />
+              </Stack>
+            </Box>
+            <Divider />
+            <Box sx={{ px: 2.5, py: 2 }}>
+              <Typography variant="subtitle2" mb={0.25}>Perkiraan jurnal mkgkeu</Typography>
+              <Typography variant="caption" color="text.secondary" component="div" mb={1.25}>Dibuat otomatis berstatus Disetujui; akuntan yang memposting.</Typography>
+              <JournalPreview journals={journals} />
+            </Box>
+            <Divider />
+            <Box sx={{ px: 2.5, py: 2 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline" mb={1.25}>
+                <Typography variant="subtitle2">Kesiapan diajukan</Typography>
+                <Typography variant="caption" color={blocking ? "error.main" : "text.secondary"}>
+                  {blocking ? `${blocking} penghalang` : pending ? `${pending} belum diisi` : proofCount ? "Siap diajukan" : "Bukti menyusul"}
+                </Typography>
+              </Stack>
+              <ReadinessList items={checklist} />
+            </Box>
+            <Divider />
+            <Box sx={{ px: 2.5, py: 2 }}>
+              {generalError ? <Alert severity="error" sx={{ mb: 1.5 }}>{generalError.message}</Alert> : null}
+              {fieldErrorCount ? <Typography variant="caption" color="error.main" component="div" mb={1}>Periksa {fieldErrorCount} isian yang ditandai merah.</Typography> : null}
+              <Button fullWidth size="large" variant="contained" onClick={submit} disabled={!allowed || saving} data-testid="trf-save">
+                {saving ? (proofs.length ? "Menyimpan & mengunggah…" : "Menyimpan…") : proofs.length ? `Simpan Draf + ${proofs.length} Bukti` : "Simpan Draf"}
+              </Button>
+              <Typography variant="caption" color="text.secondary" component="div" textAlign="center" mt={1}>
+                Saldo kasir belum berubah sampai draf diajukan dari halaman detail.
+              </Typography>
+            </Box>
+          </Paper>
         </Grid>
-
-        {source && target && parseAmount(values.amount) > 0 ? (
-          <Alert severity="info" sx={{ mt: 2 }} data-testid="trf-effect">
-            <Typography variant="body2" fontWeight={600}>Efek saldo kasir saat diajukan</Typography>
-            <Typography variant="body2">• {source.name}: −Rp {money(effect.sourceOut)}{roles.source === "BANK" && fee > 0 ? ` (termasuk biaya admin Rp ${money(fee)})` : ""}</Typography>
-            <Typography variant="body2">
-              • {target.name}: +Rp {money(effect.targetIn)}{roles.target === "BANK" && fee > 0 ? ` (setelah biaya admin Rp ${money(fee)})` : ""}
-              {effect.deferred ? " — saat Konfirmasi Diterima" : ""}
-            </Typography>
-          </Alert>
-        ) : null}
-        {source && effect.sourceOut > 0 && Number(source.saldo) < effect.sourceOut ? (
-          <Alert severity="warning" sx={{ mt: 1 }}>Saldo kasir {source.name} (Rp {money(source.saldo)}) lebih kecil dari dana keluar. Tetap bisa disimpan dan diajukan.</Alert>
-        ) : null}
-        {[bank, kas].filter((w) => w && !w.submittable).map((w) => (
-          <Alert key={w.name} severity="warning" sx={{ mt: 1 }}>{w.name} belum dipetakan di mkgkeu — draf bisa disimpan, tetapi belum bisa diajukan.</Alert>
-        ))}
-        <Stack spacing={1} mt={3}>
-          <Typography variant="subtitle1">Bukti transfer / slip setoran</Typography>
-          {id && doc?.files?.length ? (
-            <Typography variant="caption" color="text.secondary">Sudah ada {doc.files.length} lampiran tersimpan (kelola di halaman detail). File di bawah akan ditambahkan.</Typography>
-          ) : (
-            <Typography variant="caption" color="text.secondary">Wajib ada sebelum transfer diajukan. Bisa juga dilampirkan nanti di halaman detail.</Typography>
-          )}
-          <ProofPicker files={proofs} onChange={setProofs} disabled={!allowed || saving} room={Math.max(0, PROOF_MAX_FILES - (doc?.files?.length || 0))} />
-        </Stack>
-
-        {errors.length && !errors.some((e) => e.field) ? <Alert severity="error" sx={{ mt: 2 }}>{errors[0].message}</Alert> : null}
-
-        <Stack direction="row" justifyContent="flex-end" spacing={1.5} mt={3}>
-          <Button variant="contained" onClick={submit} disabled={!allowed || saving} data-testid="trf-save">{saving ? (proofs.length ? "Menyimpan & mengunggah…" : "Menyimpan…") : proofs.length ? `Simpan Draf + ${proofs.length} Bukti` : "Simpan Draf"}</Button>
-        </Stack>
-      </MainCard>
+      </Grid>
     </>
   );
 }
