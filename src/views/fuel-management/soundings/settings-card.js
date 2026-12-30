@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -22,14 +23,14 @@ import { formatDateTime, normalizeSettings, settingsErrors, settingsSummary, toS
 export default function SoundingSettingsCard({ access }) {
   const { raw, loading, error, mutate } = useSoundingSettings();
   const settings = useMemo(() => normalizeSettings(raw), [raw]);
-  const [form, setForm] = useState({ toleransiPersen: '', wajibMulai: '', penerimaanPersen: '0,3' });
+  const [form, setForm] = useState({ toleransiPersen: '', wajibMulai: '', penerimaanPersen: '0,3', oatPerlakuan: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [alasan, setAlasan] = useState('');
   const canEdit = !!access?.update;
 
   useEffect(() => {
-    if (raw) setForm({ toleransiPersen: settings.toleransiPersen !== null ? String(settings.toleransiPersen).replace('.', ',') : '', wajibMulai: settings.wajibMulai, penerimaanPersen: String(settings.penerimaanToleransiPersen).replace('.', ',') });
+    if (raw) setForm({ toleransiPersen: settings.toleransiPersen !== null ? String(settings.toleransiPersen).replace('.', ',') : '', wajibMulai: settings.wajibMulai, penerimaanPersen: String(settings.penerimaanToleransiPersen).replace('.', ','), oatPerlakuan: settings.oatPerlakuan || '' });
   }, [raw, settings]);
 
   const save = async () => {
@@ -39,7 +40,8 @@ export default function SoundingSettingsCard({ access }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      await saveSoundingSettings(toSettingsPayload(form, alasan));
+      // Ongkos angkut hanya dikirim bila diubah supaya riwayat tidak terisi nilai yang sama.
+      await saveSoundingSettings(toSettingsPayload({ ...form, oatPerlakuan: form.oatPerlakuan !== settings.oatPerlakuan ? form.oatPerlakuan : '' }, alasan));
       openNotification({ open: true, title: 'success', message: 'Pengaturan sonding tersimpan.', alert: { color: 'success' } });
       setAlasan('');
       await mutate();
@@ -61,7 +63,7 @@ export default function SoundingSettingsCard({ access }) {
       </Typography>
       {error && !loading && <Alert severity="error" sx={{ mb: 1.5 }}>{errorMessage(error, 'Gagal memuat pengaturan sonding')}</Alert>}
       {errors.form && <Alert severity="error" sx={{ mb: 1.5 }}>{errors.form}</Alert>}
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'flex-start' }}>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'flex-start' }} flexWrap="wrap" useFlexGap>
         <TextField
           size="small"
           label="Toleransi (% kapasitas)"
@@ -96,6 +98,21 @@ export default function SoundingSettingsCard({ access }) {
           inputProps={{ inputMode: 'decimal' }}
           sx={{ width: { md: 300 } }}
         />
+        {settings.oatPerlakuan && (
+          <TextField
+            select
+            size="small"
+            label="Ongkos angkut solar"
+            value={form.oatPerlakuan || settings.oatPerlakuan}
+            onChange={(e) => setForm({ ...form, oatPerlakuan: e.target.value })}
+            helperText="Berlaku untuk penerimaan yang diverifikasi setelah diubah"
+            disabled={!canEdit || saving}
+            sx={{ width: { md: 260 } }}
+          >
+            <MenuItem value="STOK">Masuk harga stok solar</MenuItem>
+            <MenuItem value="BEBAN">Langsung jadi beban</MenuItem>
+          </TextField>
+        )}
         <TextField
           size="small"
           label="Alasan perubahan (opsional)"

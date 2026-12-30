@@ -18,7 +18,7 @@ import { openNotification } from "api/notification";
 import {
   invoiceEksternalAction, removeInvoiceEksternalAttachment, uploadInvoiceEksternalAttachments, useInvoiceEksternalDetail, useInvoiceEksternalHistories
 } from "api/invoice-eksternal";
-import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, PEMASOK_JENIS, STATUS_META, formatDate, formatDateTime, isFundJenis, isPurchaseJenis, money } from "./utils";
+import { ACCOUNTING_LABELS, ATTACHMENT_LABELS, PEMASOK_JENIS, STATUS_META, formatDate, formatDateTime, isFuelJenis, isFundJenis, isPurchaseJenis, money } from "./utils";
 import AttachmentGallery from "./attachments";
 import JournalPreview from "./journal-preview";
 
@@ -55,6 +55,7 @@ export default function InvoiceEksternalDetail() {
   const a = inv.actions || {};
   const purchase = isPurchaseJenis(inv.jenis);
   const fund = isFundJenis(inv.jenis);
+  const fuel = isFuelJenis(inv.jenis); // FUEL-ACC-001: tagihan pemasok atas penerimaan solar
   const pajak = inv.pemasok_pajak || {};
 
   const reload = () => { refresh(); refreshHistories(); };
@@ -159,6 +160,10 @@ export default function InvoiceEksternalDetail() {
               <Grid item xs={6} md={3}><Info label="Jenis WP / NPWP / NIK" value={`${PEMASOK_JENIS.find((j) => j.value === pajak.jenis)?.label || "—"} · ${pajak.npwp || pajak.nik || "Tanpa NPWP"}`} /></Grid>
               <Grid item xs={6} md={3}><Info label="Rekening tujuan (dari PD)" value={inv.rekening?.no_rekening ? `${inv.rekening.nm_bank || ""} ${inv.rekening.no_rekening} a.n ${inv.rekening.an || "-"}` : "—"} /></Grid>
               <Grid item xs={6} md={3}><Info label="No invoice pemasok" value={inv.no_invoice_vendor} /></Grid>
+            </>) : fuel ? (<>
+              <Grid item xs={6} md={3}><Info label="Pemasok" value={`${inv.pemasok?.kode || ""} ${inv.pemasok?.nama || ""}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="Jenis WP / NPWP / NIK" value={`${PEMASOK_JENIS.find((j) => j.value === pajak.jenis)?.label || "—"} · ${pajak.npwp || pajak.nik || "Tanpa NPWP"}`} /></Grid>
+              <Grid item xs={6} md={3}><Info label="No invoice pemasok" value={inv.no_invoice_vendor} /></Grid>
             </>) : (<>
             <Grid item xs={6} md={3}><Info label="Mitra" value={`${inv.partner?.kode || ""} ${inv.partner?.nama || ""}`} /></Grid>
             <Grid item xs={6} md={3}><Info label="NPWP / NIK" value={inv.partner?.npwp || inv.partner?.nik || "Tanpa NPWP"} /></Grid>
@@ -166,7 +171,7 @@ export default function InvoiceEksternalDetail() {
             <Grid item xs={6} md={3}><Info label="No invoice mitra" value={inv.no_invoice_vendor} /></Grid>
             </>)}
             <Grid item xs={6} md={3}><Info label="Tgl invoice / terima" value={`${formatDate(inv.tgl_invoice)} / ${formatDate(inv.tgl_terima)}`} /></Grid>
-            {!purchase && !fund ? <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid> : null}
+            {!purchase && !fund && !fuel ? <Grid item xs={6} md={3}><Info label="Periode" value={inv.periode_awal ? `${formatDate(inv.periode_awal)} – ${formatDate(inv.periode_akhir)}` : "—"} /></Grid> : null}
             <Grid item xs={6} md={3}><Info label="Jatuh tempo" value={`${formatDate(inv.due_date)} (TOP ${inv.top_hari} hari)`} /></Grid>
             <Grid item xs={6} md={3}><Info label="Akun hutang" value={inv.ap_coa ? `${inv.ap_coa.alias} — ${inv.ap_coa.nama}` : "—"} /></Grid>
             <Grid item xs={12} md={9}><Info label="Uraian" value={inv.uraian} /></Grid>
@@ -174,6 +179,10 @@ export default function InvoiceEksternalDetail() {
               <Grid item xs={6} md={3}><Info label="DPP PO (qty ditagih)" value={`Rp ${money(inv.dpp_po_matched)}`} /></Grid>
               <Grid item xs={6} md={3}><Info label="Selisih invoice vs PO" value={`Rp ${money(inv.price_variance)}${inv.variance_within_tolerance ? " (dalam toleransi)" : ""}`} /></Grid>
               {inv.variance_reason ? <Grid item xs={12} md={6}><Info label="Alasan selisih" value={inv.variance_reason} /></Grid> : null}
+            </>) : null}
+            {fuel ? (<>
+              <Grid item xs={6} md={3}><Info label="Beda dari harga PO" value={Math.abs(Number(inv.price_variance || 0)) >= 1 ? `Rp ${money(inv.price_variance)}` : "Tidak ada"} /></Grid>
+              {inv.variance_reason ? <Grid item xs={12} md={6}><Info label="Alasan beda dari PO" value={inv.variance_reason} /></Grid> : null}
             </>) : null}
             {fund && inv.pd ? (<>
               {inv.pd.dpp != null ? <Grid item xs={6} md={3}><Info label="Nilai PD (DPP)" value={`Rp ${money(inv.pd.dpp)}`} /></Grid> : null}
@@ -185,13 +194,15 @@ export default function InvoiceEksternalDetail() {
           <Box sx={{ overflowX: "auto" }}>
             <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13, "& td, & th": { p: 1, borderBottom: "1px solid", borderColor: "divider", textAlign: "left", whiteSpace: "nowrap" }, "& th": { bgcolor: "action.hover" } }}>
               <thead>
-                <tr><th>#</th>{purchase ? <th>Kode barang</th> : <><th>Akun</th><th>Unit</th></>}<th>Uraian</th><th>Satuan</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Harga</th><th>PPN/PPh</th><th style={{ textAlign: "right" }}>Subtotal</th>{purchase ? <><th style={{ textAlign: "right" }}>Harga PO</th><th style={{ textAlign: "right" }}>Selisih</th></> : null}</tr>
+                <tr><th>#</th>{purchase ? <th>Kode barang</th> : fuel ? <th>Penerimaan</th> : <><th>Akun</th><th>Unit</th></>}<th>Uraian</th><th>Satuan</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Harga</th><th>PPN/PPh</th><th style={{ textAlign: "right" }}>Subtotal</th>{purchase ? <><th style={{ textAlign: "right" }}>Harga PO</th><th style={{ textAlign: "right" }}>Selisih</th></> : null}</tr>
               </thead>
               <tbody>
                 {(inv.lines || []).map((l) => (
                   <tr key={l.id}>
                     <td>{l.line_no}</td>
-                    {purchase ? <td>{l.kode_barang || "—"}</td> : <>
+                    {purchase ? <td>{l.kode_barang || "—"}</td> : fuel ? (
+                      <td>{l.fuel_receipt ? <Link href={`/fuel-management/receipts/${l.fuel_receipt.id}`}>{l.fuel_receipt.nomor}</Link> : "—"}</td>
+                    ) : <>
                     <td>{l.coa?.alias} — {l.coa?.nama}</td>
                     <td>{fund ? "—" : l.equipment ? l.equipment.kode : "—"}</td>
                     </>}
@@ -231,10 +242,12 @@ export default function InvoiceEksternalDetail() {
                 <Stack spacing={0.5}>
                   <Stack direction="row" justifyContent="space-between"><Typography variant="body2">Subtotal</Typography><Typography variant="body2">{money(inv.subtotal)}</Typography></Stack>
                   <Stack direction="row" justifyContent="space-between"><Typography variant="body2">PPN {inv.is_ppn === "Y" ? `${inv.ppn_rate}%` : ""}</Typography><Typography variant="body2">{money(inv.ppn_rp)}</Typography></Stack>
-                  <Stack direction="row" justifyContent="space-between"><Typography variant="body2" fontWeight={700}>Total tagihan</Typography><Typography variant="body2" fontWeight={700}>{money(inv.grandtotal)}</Typography></Stack>
+                  {fuel
+                    ? <Stack direction="row" justifyContent="space-between"><Typography variant="body2">PPh 22</Typography><Typography variant="body2">{money(inv.pph22_rp)}</Typography></Stack>
+                    : <Stack direction="row" justifyContent="space-between"><Typography variant="body2" fontWeight={700}>Total tagihan</Typography><Typography variant="body2" fontWeight={700}>{money(inv.grandtotal)}</Typography></Stack>}
                   <Stack direction="row" justifyContent="space-between"><Typography variant="body2">PPh {inv.pph_type !== "NONE" ? `${inv.pph_type} ${inv.pph_rate}%${inv.pph_tanpa_npwp === "Y" ? " (tanpa NPWP)" : ""}` : ""}</Typography><Typography variant="body2">− {money(inv.pph_rp)}</Typography></Stack>
                   <Divider />
-                  <Stack direction="row" justifyContent="space-between"><Typography variant="subtitle1" color="primary.main">Netto dibayar</Typography><Typography variant="subtitle1" color="primary.main">Rp {money(inv.netto_bayar)}</Typography></Stack>
+                  <Stack direction="row" justifyContent="space-between"><Typography variant="subtitle1" color="primary.main">{fuel ? "Total tagihan" : "Netto dibayar"}</Typography><Typography variant="subtitle1" color="primary.main">Rp {money(inv.netto_bayar)}</Typography></Stack>
                 </Stack>
                 {purchase ? <JournalPreview rows={inv.journal_preview} dpApplied={inv.dp_applied} /> : null}
               </Box>
@@ -273,6 +286,10 @@ export default function InvoiceEksternalDetail() {
             <Typography mb={2}>Setujui invoice? Faktur Pengajuan Dana {inv.faktur?.kdfb || ""} akan diperbarui sesuai invoice (nilai, item, jatuh tempo) dan utang ke pemasok diakui di akuntansi (jurnal hutang dibuat di mkgkeu). Rencana pembayaran (draft) dibuat otomatis untuk kasir.</Typography>
           ) : dialog === "cancel" && fund && inv.status === "DISETUJUI" ? (
             <Typography mb={2}>Batalkan invoice yang sudah disetujui? Faktur Pengajuan Dana {inv.faktur?.kdfb || ""} dikembalikan ke nilai PD semula dan jurnal hutang dibalik. Hanya bisa bila belum ada pembayaran.</Typography>
+          ) : dialog === "approve" && fuel ? (
+            <Typography mb={2}>Setujui invoice? Faktur pembelian untuk {inv.pemasok?.nama || "pemasok"} dibuat, utangnya dikirim ke akuntansi, dan rencana pembayaran (draft) dibuat otomatis untuk kasir.</Typography>
+          ) : dialog === "cancel" && fuel && inv.status === "DISETUJUI" ? (
+            <Typography mb={2}>Batalkan invoice yang sudah disetujui? Faktur dinonaktifkan, jurnalnya dibalik, dan penerimaannya bisa ditagih lagi. Hapus dulu rencana pembayarannya.</Typography>
           ) : dialog && ACTIONS[dialog].confirm ? <Typography mb={2}>{ACTIONS[dialog].confirm}</Typography> : null}
           {dialog === "approve" && a.approve_is_override ? (
             <Alert severity="warning" sx={{ mb: 2 }}>

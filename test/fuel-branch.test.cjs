@@ -81,10 +81,10 @@ test('tab Cabang = tab PERTAMA; url menu Transaksi tetap tab lama pertama; rute 
   assert.deepEqual(m.withFuelBranchTab([]), []);
 });
 
-test('6 tab lama tetap dan halaman rute baru memasang tab', () => {
+test('6 tab lama + Opname & Tutup Bulan (FUEL-ACC-001); halaman rute baru memasang tab', () => {
   const m = read('src/api/menu.js');
   const block = m.slice(m.indexOf('export const FUEL_TRANSAKSI_URLS'), m.indexOf('];', m.indexOf('export const FUEL_TRANSAKSI_URLS')));
-  assert.deepEqual([...block.matchAll(/"(\/fuel-management\/[\w-]+)"/g)].map((x) => x[1]), ['/fuel-management/purchase-orders', '/fuel-management/receipts', '/fuel-management/dispensing', '/fuel-management/transfers', '/fuel-management/stock', '/fuel-management/soundings']);
+  assert.deepEqual([...block.matchAll(/"(\/fuel-management\/[\w-]+)"/g)].map((x) => x[1]), ['/fuel-management/purchase-orders', '/fuel-management/receipts', '/fuel-management/dispensing', '/fuel-management/transfers', '/fuel-management/stock', '/fuel-management/soundings', '/fuel-management/opnames', '/fuel-management/period-close']);
   assert.match(read('src/app/(dashboard)/fuel-management/branch/page.js'), /<FuelTransaksiTabs \/>/);
 });
 

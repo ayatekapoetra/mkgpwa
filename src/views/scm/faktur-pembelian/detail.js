@@ -74,7 +74,7 @@ export default function FakturPembelianDetailPage() {
 
   // No. invoice vendor, tanggal faktur, penerima, rekening & bank hanya lewat koreksi (maker-checker).
   // APEXT-001: faktur Invoice Eksternal tidak dikoreksi di sini (server menolak 409 USE_EXT_INVOICE_CANCEL).
-  const canRequestCorrection = Boolean(permissions.can_request_correction) && row?.header?.source_type !== "manual_ext";
+  const canRequestCorrection = Boolean(permissions.can_request_correction) && !["manual_ext", "fuel_receipt"].includes(row?.header?.source_type);
   const pendingCorrection = corrections.find((c) => c.status === "MENUNGGU_VERIFIKASI") || null;
 
   if (loading) {
@@ -212,7 +212,9 @@ export default function FakturPembelianDetailPage() {
                             ? `PD ${header.nopd || ""}`.trim()
                             : header.source_type === "manual_ext"
                               ? `Invoice Masukan${header.partner?.nama ? ` — ${header.partner.nama}` : ""}`
-                              : "Manual"
+                              : header.source_type === "fuel_receipt"
+                                ? "Invoice Masukan (Pembelian BBM)"
+                                : "Manual"
                       }
                     />
                   </Grid>

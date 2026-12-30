@@ -301,7 +301,7 @@ export const validateRecapFilter = ({ dari, sampai }) => {
 export const recapFilename = (dari, sampai) => `Rekap-Sonding-${String(dari).replace(/[^0-9-]/g, '')}_${String(sampai).replace(/[^0-9-]/g, '')}.xlsx`;
 
 // ---------- riwayat & rincian ----------
-const FIELD_LABEL = { tinggi_cm: 'Tinggi (cm)', liter_sonding: 'Sonding (L)', stok_sistem: 'Stok sistem (L)', toleransi_liter: 'Toleransi (L)', catatan: 'Catatan', toleransi_persen: 'Toleransi (%)', wajib_mulai: 'Wajib mulai', penerimaan_toleransi_persen: 'Toleransi penerimaan (%)' };
+const FIELD_LABEL = { tinggi_cm: 'Tinggi (cm)', liter_sonding: 'Sonding (L)', stok_sistem: 'Stok sistem (L)', toleransi_liter: 'Toleransi (L)', catatan: 'Catatan', toleransi_persen: 'Toleransi (%)', wajib_mulai: 'Wajib mulai', penerimaan_toleransi_persen: 'Toleransi penerimaan (%)', oat_perlakuan: 'Ongkos angkut' };
 const showVal = (v) => (v === null || v === undefined || v === '' ? '-' : String(v));
 // Ringkas nilai_lama -> nilai_baru (hanya kunci yang berubah; CREATE = nilai baru saja).
 export const describeChange = (lama, baru) => {
@@ -373,6 +373,7 @@ export const normalizeSettings = (payload) => {
     toleransiPersen: num(r.toleransi_persen),
     penerimaanToleransiPersen: num(r.penerimaan_toleransi_persen) ?? 0.3,
     wajibMulai: ymd(r.wajib_mulai) || '',
+    oatPerlakuan: r.oat_perlakuan === 'STOK' || r.oat_perlakuan === 'BEBAN' ? r.oat_perlakuan : null, // FUEL-ACC-001; null = BE lama
     riwayat: asList(r.riwayat).map((e) => ({
       id: num(e.id),
       waktu: e.waktu || '',
@@ -398,9 +399,10 @@ export const validateSettings = ({ toleransiPersen, wajibMulai, penerimaanPersen
   return e;
 };
 // Body PUT: { toleransi_persen, wajib_mulai (null = kunci mati), alasan? }.
-export const toSettingsPayload = ({ toleransiPersen, wajibMulai, penerimaanPersen }, alasan = '') => ({
+export const toSettingsPayload = ({ toleransiPersen, wajibMulai, penerimaanPersen, oatPerlakuan }, alasan = '') => ({
   toleransi_persen: parseDecimal(toleransiPersen),
   ...(penerimaanPersen !== undefined ? { penerimaan_toleransi_persen: parseDecimal(penerimaanPersen) } : {}),
+  ...(oatPerlakuan ? { oat_perlakuan: oatPerlakuan } : {}),
   wajib_mulai: wajibMulai || null,
   ...(String(alasan || '').trim() ? { alasan: String(alasan).trim() } : {})
 });

@@ -300,6 +300,7 @@ const receiptAction = async (id, action, data = {}) => unwrap(await axiosService
 export const submitReceipt = (id) => receiptAction(id, 'submit');
 export const verifyReceipt = (id, payload = {}) => receiptAction(id, 'verify', payload);
 export const rejectReceipt = (id, alasan) => receiptAction(id, 'reject', { alasan });
+export const cancelVerifyReceipt = (id, alasan) => receiptAction(id, 'cancel-verify', { alasan }); // FUEL-ACC-001
 
 export const fetchReceivablePos = async () => unwrap(await axiosServices.get(`${PO_BASE}/receivable`));
 export const closePo = async (id, alasan) => unwrap(await axiosServices({ url: `${PO_BASE}/${id}/close`, method: 'POST', data: { alasan }, ...json }));
@@ -630,3 +631,44 @@ export const fetchTransferTankOptions = async () => unwrap(await axiosServices.g
 // Pindah cabang tangki + riwayat
 export const moveTankBranch = async (tankId, payload) => unwrap(await axiosServices({ url: `${FUEL_BASE}/tanks/${tankId}/move-branch`, method: 'POST', data: payload, ...json }));
 export const fetchTankBranchHistory = async (tankId) => unwrap(await axiosServices.get(`${FUEL_BASE}/tanks/${tankId}/branch-history`));
+
+// ---------------------------------------------------------------------------------------------
+// FUEL-ACC-001 — Opname Solar, Tutup Bulan Solar, bisnis pemilik stok cabang.
+// ---------------------------------------------------------------------------------------------
+export const OPNAME_BASE = '/fuel-management/opnames';
+export const PERIOD_BASE = '/fuel-management/period-closes';
+
+// Fail-closed: izin belum dimuat / gagal = null (halaman tidak menampilkan aksi).
+const useStrictAccess = (base) => {
+  const { data, isLoading, error } = useSWR(`${base}/access`, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return useMemo(() => {
+    const r = data?.rows || null;
+    return { access: r && { read: !!r.can_read, insert: !!r.can_insert, update: !!r.can_update, approve: !!r.can_approve }, accessLoading: isLoading, accessError: error || null };
+  }, [data, isLoading, error]);
+};
+
+export const useOpnameAccess = () => useStrictAccess(OPNAME_BASE);
+export const useOpnameList = (params) => useListOf(OPNAME_BASE, params);
+export const useOpnameDetail = (id) => useDetailOf(OPNAME_BASE, id);
+export const useOpnameCandidates = (tanggal) => {
+  const { data, isLoading, error, mutate } = useSWR(tanggal ? `${OPNAME_BASE}/candidates${toQuery({ tanggal })}` : null, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { raw: data || null, loading: isLoading, error, mutate };
+};
+export const createOpnames = async (tanggal, items) => unwrap(await axiosServices({ url: OPNAME_BASE, method: 'POST', data: { tanggal, items }, ...json }));
+const opnameAction = async (id, action, data) => unwrap(await axiosServices({ url: `${OPNAME_BASE}/${id}/${action}`, method: 'POST', data, ...json }));
+export const approveOpname = (id, literBuku) => opnameAction(id, 'approve', { liter_buku: literBuku });
+export const rejectOpname = (id, alasan) => opnameAction(id, 'reject', { alasan });
+export const cancelOpname = (id, alasan) => opnameAction(id, 'cancel', { alasan });
+
+export const usePeriodAccess = () => useStrictAccess(PERIOD_BASE);
+export const usePeriodList = () => useListOf(PERIOD_BASE, {});
+export const usePeriodCheck = (branchId, periode) => {
+  const { data, isLoading, error, isValidating, mutate } = useSWR(branchId && periode ? `${PERIOD_BASE}/${branchId}/${periode}` : null, fetcher, { ...swrOptions, shouldRetryOnError: false });
+  return { raw: data || null, loading: isLoading, error, validating: isValidating, mutate };
+};
+const periodAction = async (branchId, periode, action, data = {}) => unwrap(await axiosServices({ url: `${PERIOD_BASE}/${branchId}/${periode}/${action}`, method: 'POST', data, ...json }));
+export const closePeriod = (branchId, periode) => periodAction(branchId, periode, 'close');
+export const reopenPeriod = (branchId, periode, alasan) => periodAction(branchId, periode, 'reopen', { alasan });
+
+// Bisnis yang boleh memiliki stok solar cabang (punya buku besar di mkgkeu).
+export const fetchBranchBisnisOptions = async () => unwrap(await axiosServices.get(`${BRANCH_BASE}/bisnis-options`)).rows || [];

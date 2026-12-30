@@ -517,6 +517,11 @@ export default function OutstandingModal({
                               Invoice Masukan · {row.kode || ""}{Number(row.pph_rp) ? ` · PPh ${Number(row.pph_rp).toLocaleString("id-ID")}` : ""}
                             </Typography>
                           ) : null}
+                          {row.source_type === "FUEL_RECEIPT" ? (
+                            <Typography variant="caption" color="primary" noWrap display="block">
+                              Pembelian BBM · {row.kode || ""}
+                            </Typography>
+                          ) : null}
                           <Typography
                             variant="caption"
                             color="text.secondary"

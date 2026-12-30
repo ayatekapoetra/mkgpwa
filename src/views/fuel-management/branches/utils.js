@@ -160,13 +160,16 @@ export const normalizeBranchRow = (r) => ({
   tangki: num(r?.jumlah_tangki) ?? 0,
   user: num(r?.jumlah_user) ?? 0,
   aktif: isTrue(r?.aktif),
+  // FUEL-ACC-001: PT pemilik solar; undefined = skrip database belum jalan (kolom disembunyikan)
+  bisnisId: r?.bisnis_id,
+  bisnisNama: r?.bisnis_nama || '',
   // awalan terkunci setelah ada PO memakai awalan itu (BE: awalan_terkunci / jumlah_po)
   locked: isTrue(r?.awalan_terkunci) || (num(r?.jumlah_po) ?? 0) > 0
 });
-export const EMPTY_BRANCH_FORM = { kode: '', nama: '', awalan_po: '', address_id: '', aktif: true };
+export const EMPTY_BRANCH_FORM = { kode: '', nama: '', awalan_po: '', address_id: '', bisnis_id: '', aktif: true };
 export const branchToForm = (row) => {
   const b = normalizeBranchRow(row);
-  return { kode: b.kode, nama: b.nama, awalan_po: b.awalanPo, address_id: b.addressId ? String(b.addressId) : '', aktif: b.aktif };
+  return { kode: b.kode, nama: b.nama, awalan_po: b.awalanPo, address_id: b.addressId ? String(b.addressId) : '', bisnis_id: b.bisnisId ? String(b.bisnisId) : '', aktif: b.aktif };
 };
 export const validateBranchForm = (f) => {
   const e = {};
@@ -176,7 +179,7 @@ export const validateBranchForm = (f) => {
   return e;
 };
 // Awalan yang terkunci tidak dikirim ulang (BE menolak perubahan setelah dipakai).
-export const branchToPayload = (f, { locked = false } = {}) => {
+export const branchToPayload = (f, { locked = false, withBisnis = false } = {}) => {
   const out = {
     kode: String(f.kode).trim().toUpperCase(),
     nama: String(f.nama).trim(),
@@ -184,8 +187,12 @@ export const branchToPayload = (f, { locked = false } = {}) => {
     aktif: f.aktif ? 1 : 0
   };
   if (!locked) out.awalan_po = String(f.awalan_po).trim();
+  if (withBisnis) out.bisnis_id = f.bisnis_id ? Number(f.bisnis_id) : null;
   return out;
 };
+
+// GET /branches/bisnis-options -> { siap, bisnis: [{ id, kode, nama, perusahaan }] }
+export const normalizeBisnisOptions = (rows) => ({ ready: rows?.siap === true, list: asList(rows?.bisnis) });
 
 export const normalizeBranchUsers = (payload) =>
   asList(payload?.rows?.users).map((u) => ({

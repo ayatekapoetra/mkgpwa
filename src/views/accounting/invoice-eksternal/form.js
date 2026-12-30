@@ -17,12 +17,13 @@ import {
   previewInvoiceEksternal, saveInvoiceEksternal, useInvoiceEksternalAccess, useInvoiceEksternalDetail, useInvoiceEksternalOptions
 } from "api/invoice-eksternal";
 import {
-  PEMASOK_JENIS, emptyLine, formFromInvoice, fundHeaderFromCandidate, isFundJenis, isPurchaseJenis, money, payloadFromForm, purchaseHeaderFromCandidate, today
+  PEMASOK_JENIS, emptyLine, formFromInvoice, fuelHeaderFromPick, fundHeaderFromCandidate, isFuelJenis, isFundJenis, isPurchaseJenis, money, payloadFromForm, purchaseHeaderFromCandidate, today
 } from "./utils";
 import PurchaseSection from "./purchase-section";
 import PoSearch from "./po-search";
 import PdSearch from "./pd-search";
 import PdInfoCard from "./pd-info-card";
+import { FuelReceiptPicker, FuelReceiptsCard, FuelTaxFields } from "./fuel-section";
 import { unitsForNewDocument } from "utils/business-unit-policy";
 import PdDivisionField from "views/accounting/pengajuan-dana/division-field";
 import JournalPreview from "./journal-preview";
@@ -36,6 +37,8 @@ const EMPTY = {
   pemasok_id: "", po_id: "", faktur_id: "", variance_reason: "", purchase_lines: [],
   // PRD-APEXT-002 (jenis PENGAJUAN_DANA): data pajak pemasok diisi di invoice; fund_info hanya untuk tampilan.
   pemasok_jenis: "", pemasok_npwp: "", pemasok_nik: "", fund_info: null,
+  // FUEL-ACC-001 (jenis PEMBELIAN_BBM): receipts & fuel_info untuk tampilan; yang dikirim hanya id penerimaan.
+  receipts: [], fuel_info: null, tagihan: "", pph22_rp_override: "", pph_rp_override: "",
 };
 
 function TotalRow({ label, value, bold, color }) {
@@ -53,6 +56,7 @@ function TotalRow({ label, value, bold, color }) {
  * langkah 2 lengkapi data invoice pemasok, item yang ditagih, dan pajak.
  * Jenis Pengajuan Dana (PRD-APEXT-002): langkah 1 pilih faktur PD metode kredit → PT, cabang, pemasok, rekening,
  * divisi, dan baris awal dari PD; langkah 2 sesuaikan baris dengan invoice resmi pemasok + data pajak pemasok.
+ * Jenis Pembelian BBM (FUEL-ACC-001): langkah 1 pilih penerimaan solar; langkah 2 isi nomor tagihan dan angka yang beda dari PO.
  */
 export default function InvoiceEksternalForm() {
   const router = useRouter();
@@ -67,6 +71,7 @@ export default function InvoiceEksternalForm() {
   const [saving, setSaving] = useState(false);
   const [serverErrors, setServerErrors] = useState([]);
   const [candidate, setCandidate] = useState(null);
+  const [fuelPicking, setFuelPicking] = useState(false);
   const loadedRef = useRef(false);
 
   const { options } = useInvoiceEksternalOptions(values.bisnis_id, true);
@@ -91,7 +96,8 @@ export default function InvoiceEksternalForm() {
   const jenis = useMemo(() => (options?.jenis || []).find((j) => j.value === values.jenis) || null, [options, values.jenis]);
   const purchase = isPurchaseJenis(values.jenis);
   const fund = isFundJenis(values.jenis);
-  const supplier = purchase || fund;
+  const fuel = isFuelJenis(values.jenis);
+  const supplier = purchase || fund || fuel;
   const lineCoas = options?.line_coas || [];
   const apCoaOptions = options?.ap_coas || [];
   // Unit = milik mitra (mas_partner_equipment aktif), group external, milik PT terpilih / tanpa PT (FR-I05 no.5).
@@ -107,7 +113,7 @@ export default function InvoiceEksternalForm() {
 
   // Default akun saat PT/jenis dipilih (saran — user bebas mengubah).
   useEffect(() => {
-    if (!options || !jenis || isPurchaseJenis(jenis.value) || isFundJenis(jenis.value)) return; // PO/PD: akun dari server / kategori pemasok
+    if (!options || !jenis || isPurchaseJenis(jenis.value) || isFundJenis(jenis.value) || isFuelJenis(jenis.value)) return; // PO/PD/BBM: akun dari server / kategori pemasok
     setValues((prev) => {
       const next = { ...prev };
       if (!prev.ap_coa_id) {
@@ -126,8 +132,9 @@ export default function InvoiceEksternalForm() {
     const next = e.target.value;
     setCandidate(null);
     setPreview(null);
+    setFuelPicking(false);
     // Ganti jenis = mulai ulang; PT dipertahankan untuk jenis mitra (Pembelian PO mengambil PT dari PO).
-    setValues((prev) => ({ ...EMPTY, jenis: next, bisnis_id: isPurchaseJenis(next) || isFundJenis(next) ? "" : prev.bisnis_id }));
+    setValues((prev) => ({ ...EMPTY, jenis: next, bisnis_id: isPurchaseJenis(next) || isFundJenis(next) || isFuelJenis(next) ? "" : prev.bisnis_id }));
   };
   // PRD-APEXT-002: faktur PD dipilih → header & baris dari PD.
   const pickFund = (c) => {
@@ -140,6 +147,12 @@ export default function InvoiceEksternalForm() {
   const changeFund = () => {
     setPreview(null);
     setValues((prev) => fundHeaderFromCandidate({ ...prev, uraian: "", no_invoice_vendor: prev.no_invoice_vendor }, null));
+  };
+  const pickReceipts = (group, receipts, bisnisLabel) => {
+    setServerErrors([]);
+    setPreview(null);
+    setFuelPicking(false);
+    setValues((prev) => fuelHeaderFromPick(prev, group, receipts, bisnisLabel));
   };
   const pickCandidate = (c) => {
     setCandidate(c);
@@ -170,7 +183,7 @@ export default function InvoiceEksternalForm() {
   };
 
   // Pratinjau server (debounce). Purchase Order / Pengajuan Dana: baru dihitung setelah PO / faktur PD dipilih.
-  const waitingPo = (purchase && !values.po_id) || (fund && !values.faktur_id);
+  const waitingPo = (purchase && !values.po_id) || (fund && !values.faktur_id) || (fuel && (fuelPicking || !values.receipts.length));
   useEffect(() => {
     if (waitingPo) return undefined;
     const timer = setTimeout(async () => {
@@ -340,7 +353,30 @@ export default function InvoiceEksternalForm() {
           </Box>
         ) : null}
 
-        {!purchase && !waitingPo ? (<>
+        {fuel && waitingPo ? (
+          <Box sx={{ mt: 3 }}>
+            <FuelReceiptPicker initial={values.receipts} info={values.fuel_info} bisnis={options?.bisnis || []} disabled={!allowed} onPick={pickReceipts}
+              onCancel={values.receipts.length ? () => setFuelPicking(false) : undefined} />
+          </Box>
+        ) : null}
+
+        {fuel && !waitingPo ? (
+          <Box sx={{ mt: 2 }}>
+            <FuelReceiptsCard info={values.fuel_info} receipts={values.receipts} onChange={allowed ? () => setFuelPicking(true) : undefined}
+              error={errors.filter((e) => e.field === "receipt_ids").map((e) => e.message).join("; ")} />
+            <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Data tagihan pemasok</Typography></Divider>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={4}><TextField fullWidth size="small" autoFocus={!id} label="No invoice pemasok *" value={values.no_invoice_vendor} onChange={set("no_invoice_vendor")} error={Boolean(fieldError("no_invoice_vendor"))} helperText={fieldError("no_invoice_vendor") || "Sesuai dokumen tagihan pemasok"} /></Grid>
+              <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl invoice *" InputLabelProps={{ shrink: true }} value={values.tgl_invoice} onChange={set("tgl_invoice")} error={Boolean(fieldError("tgl_invoice"))} helperText={fieldError("tgl_invoice")} /></Grid>
+              <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Tgl terima" InputLabelProps={{ shrink: true }} value={values.tgl_terima} onChange={set("tgl_terima")} error={Boolean(fieldError("tgl_terima"))} helperText={fieldError("tgl_terima")} /></Grid>
+              <Grid item xs={6} md={2}><TextField fullWidth size="small" type="number" label="TOP (hari)" value={values.top_hari} onChange={set("top_hari")} helperText="Dari PO" /></Grid>
+              <Grid item xs={6} md={2}><TextField fullWidth size="small" type="date" label="Jatuh tempo" InputLabelProps={{ shrink: true }} value={values.due_date || preview?.due_date || ""} onChange={set("due_date")} error={Boolean(fieldError("due_date"))} helperText={fieldError("due_date") || (values.due_date ? "" : "Otomatis tgl invoice + TOP")} /></Grid>
+              <Grid item xs={12}><TextField fullWidth size="small" label="Uraian" value={values.uraian} onChange={set("uraian")} error={Boolean(fieldError("uraian"))} helperText={fieldError("uraian")} /></Grid>
+            </Grid>
+          </Box>
+        ) : null}
+
+        {!purchase && !fuel && !waitingPo ? (<>
         <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Baris tagihan</Typography></Divider>
         {fund ? (
           <Alert severity="info" sx={{ mb: 2 }}>
@@ -409,9 +445,10 @@ export default function InvoiceEksternalForm() {
         </>) : null}
 
         {!waitingPo ? (<>
-        <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">Pajak</Typography></Divider>
+        <Divider sx={{ my: 3 }} textAlign="left"><Typography variant="subtitle2">{fuel ? "Nilai tagihan dan pajak" : "Pajak"}</Typography></Divider>
         <Grid container spacing={2}>
           <Grid item xs={12} md={7}>
+            {fuel ? <FuelTaxFields values={values} setValues={setValues} preview={preview} fieldError={fieldError} /> : (
             <Grid container spacing={2}>
               <Grid item xs={6} md={4}>
                 <TextField select fullWidth size="small" label="PPN" value={values.is_ppn} onChange={set("is_ppn")} disabled={!supplier && partner?.is_pkp !== "Y"}
@@ -456,18 +493,20 @@ export default function InvoiceEksternalForm() {
                 <Grid item xs={12} md={5}><TextField fullWidth size="small" label="Alasan tanpa PPh *" value={values.pph_none_reason} onChange={set("pph_none_reason")} /></Grid>
               ) : null}
             </Grid>
+            )}
           </Grid>
           <Grid item xs={12} md={5}>
             <Box sx={{ p: 2, bgcolor: "action.hover", borderRadius: 1 }}>
               <Typography variant="subtitle2" mb={1}>Ringkasan (pratinjau server)</Typography>
               {fund && preview?.pd_dpp != null ? <TotalRow label="Nilai Pengajuan Dana (DPP, batas)" value={money(preview.pd_dpp)} /> : null}
-              <TotalRow label="Subtotal" value={money(preview?.subtotal)} color={fund && preview?.pd_dpp != null && Number(preview?.subtotal) > Number(preview.pd_dpp) ? "error.main" : undefined} />
+              <TotalRow label={fuel ? "Harga solar sebelum pajak" : "Subtotal"} value={money(preview?.subtotal)} color={fund && preview?.pd_dpp != null && Number(preview?.subtotal) > Number(preview.pd_dpp) ? "error.main" : undefined} />
               <TotalRow label={`PPN ${preview?.ppn_rate && Number(preview.ppn_rate) ? `${preview.ppn_rate}%` : ""}`} value={money(preview?.ppn_rp)} />
-              <TotalRow label="Total tagihan" value={money(preview?.grandtotal)} bold />
+              {fuel ? <TotalRow label="PPh 22" value={money(preview?.pph22_rp)} /> : <TotalRow label="Total tagihan" value={money(preview?.grandtotal)} bold />}
               <TotalRow label={`PPh dipotong ${preview?.pph_type && preview.pph_type !== "NONE" ? `${preview.pph_type} ${preview.pph_rate}%` : ""}${preview?.pph_tanpa_npwp === "Y" ? " (tanpa NPWP)" : ""}`} value={`− ${money(preview?.pph_rp)}`} />
               <Divider sx={{ my: 1 }} />
               {Number(preview?.dp_applied) > 0 ? <TotalRow label="Potong uang muka (DP)" value={`− ${money(preview?.dp_applied)}`} /> : null}
-              <TotalRow label={supplier ? "Netto dibayar ke pemasok" : "Netto dibayar ke mitra"} value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              <TotalRow label={fuel ? "Total tagihan (dibayar ke pemasok)" : supplier ? "Netto dibayar ke pemasok" : "Netto dibayar ke mitra"} value={`Rp ${money(preview?.netto_bayar)}`} bold color="primary.main" />
+              {fuel && Math.abs(Number(preview?.price_variance || 0)) >= 1 ? <TotalRow label={Number(preview.price_variance) > 0 ? "Lebih mahal dari harga PO" : "Lebih murah dari harga PO"} value={money(Math.abs(Number(preview.price_variance)))} /> : null}
               {preview?.recognition_mode === "ACCRUAL_DO" && Number(preview?.p2p_unmatched_lines) > 0 ? (
                 <Alert severity="info" sx={{ mt: 2 }}>
                   {preview.p2p_unmatched_lines} baris belum bisa ditagih: qty melebihi qty yang sudah DO. Buat DO dulu untuk item itu, atau kurangi qty. Pratinjau jurnal tampil setelah semua baris valid.

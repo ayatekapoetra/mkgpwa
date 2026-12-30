@@ -112,7 +112,9 @@ export default function FakturPembelianList({ rows = [] }) {
                       ? row.nopd || "Pengajuan Dana"
                       : row.source_type === "manual_ext"
                         ? "Invoice Masukan (mitra)"
-                        : "Manual"}
+                        : row.source_type === "fuel_receipt"
+                          ? "Pembelian BBM"
+                          : "Manual"}
                 </Typography>
                 {row.kode ? (
                   <Typography variant="caption" color="text.secondary" display="block">

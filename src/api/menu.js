@@ -115,6 +115,8 @@ export const FUEL_TRANSAKSI_URLS = [
   "/fuel-management/transfers",
   "/fuel-management/stock",
   "/fuel-management/soundings", // FUEL-007: Sonding Tutup
+  "/fuel-management/opnames", // FUEL-ACC-001: Opname Solar
+  "/fuel-management/period-close", // FUEL-ACC-001: Tutup Bulan Solar
 ];
 
 const normalizePath = (value) =>

@@ -40,7 +40,7 @@ export default function DetailActions({ id, header, permissions = {}, refresh })
   const disabled = busy || inactive || needsRefresh;
   const voidDisabled = disabled || loading || validating || Boolean(error);
   // APEXT-001: faktur hasil Invoice Eksternal dibatalkan lewat menu Invoice Eksternal (server menolak 409 USE_EXT_INVOICE_CANCEL).
-  const isExternal = header?.source_type === "manual_ext";
+  const isExternal = ["manual_ext", "fuel_receipt"].includes(header?.source_type);
   // PRD-APEXT-002: faktur PD kredit menunggu Invoice Masukan — server menonaktifkan can_send_payment dan memberi alasan.
   const paymentBlock = header?.payment_block || null;
   const canSend = isOn(permissions.can_send_payment) && !planned;

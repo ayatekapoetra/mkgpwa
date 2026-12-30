@@ -14,6 +14,8 @@ export const endpoints = {
   poCandidates: '/ap-ext/invoices/po-candidates',
   // PRD-APEXT-002: faktur Pengajuan Dana metode kredit (pemasok) yang menunggu invoice resmi.
   pdCandidates: '/ap-ext/invoices/pd-candidates',
+  // FUEL-ACC-001: penerimaan solar terverifikasi yang belum ditagih, per pemasok + PT.
+  fuelCandidates: '/ap-ext/invoices/fuel-candidates',
   detail: (id) => `/ap-ext/invoices/${id}`,
   action: (id, action) => `/ap-ext/invoices/${id}/${action}`,
   attachments: (id) => `/ap-ext/invoices/${id}/attachments`,
@@ -115,6 +117,15 @@ export function useInvoiceEksternalDetail(id) {
 export function useInvoiceEksternalHistories(id) {
   const { data, error, isLoading, mutate } = useSWR(id ? endpoints.histories(id) : null, fetcher, swrOptions);
   return useMemo(() => ({ rows: data?.rows || [], loading: isLoading, error, refresh: mutate }), [data, error, isLoading, mutate]);
+}
+
+/** FUEL-ACC-001 — penerimaan solar yang menunggu tagihan (jenis PEMBELIAN_BBM). `search` = no penerimaan, no PO, nama pemasok. */
+export function useInvoiceMasukanFuelCandidates(params = {}, enabled = true) {
+  const { data, error, isLoading } = useSWR(enabled ? endpoints.fuelCandidates + buildQuery(params) : null, fetcher, swrOptions);
+  return useMemo(
+    () => ({ rows: data?.rows || [], loading: isLoading, error: error ? invoiceEksternalError(error, 'Gagal memuat penerimaan solar') : null }),
+    [data, error, isLoading]
+  );
 }
 
 // --- Aksi ------------------------------------------------------------------

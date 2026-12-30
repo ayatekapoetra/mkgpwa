@@ -28,7 +28,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 
 import { openNotification } from 'api/notification';
-import { fetchAddressOptions, fetchBranchUsers, saveBranch, saveBranchUsers, useBranchList } from 'api/fuel-management';
+import { fetchAddressOptions, fetchBranchBisnisOptions, fetchBranchUsers, saveBranch, saveBranchUsers, useBranchList } from 'api/fuel-management';
 import FormDialog from './form-dialog';
 import {
   EMPTY_BRANCH_FORM,
@@ -36,6 +36,7 @@ import {
   branchFieldErrors,
   branchToForm,
   branchToPayload,
+  normalizeBisnisOptions,
   normalizeBranchRow,
   normalizeBranchUsers,
   validateBranchForm
@@ -53,6 +54,7 @@ function BranchFormDialog({ row, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [addresses, setAddresses] = useState([]);
   const [addrError, setAddrError] = useState('');
+  const [bisnis, setBisnis] = useState({ ready: false, list: [] });
   const locked = !!b?.locked;
 
   useEffect(() => {
@@ -60,6 +62,9 @@ function BranchFormDialog({ row, onClose, onSaved }) {
     fetchAddressOptions()
       .then((rows) => alive && setAddresses(rows))
       .catch(() => alive && setAddrError('Gagal memuat daftar alamat kirim'));
+    fetchBranchBisnisOptions()
+      .then((rows) => alive && setBisnis(normalizeBisnisOptions(rows)))
+      .catch(() => {}); // server lama: kolom bisnis tidak ditampilkan
     return () => {
       alive = false;
     };
@@ -82,7 +87,7 @@ function BranchFormDialog({ row, onClose, onSaved }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      await saveBranch(edit ? b.id : null, branchToPayload(values, { locked }));
+      await saveBranch(edit ? b.id : null, branchToPayload(values, { locked, withBisnis: bisnis.ready }));
       notify('success', `Cabang ${values.nama.trim()} ${edit ? 'diperbarui' : 'ditambahkan'}.`);
       onSaved();
     } catch (err) {
@@ -133,6 +138,27 @@ function BranchFormDialog({ row, onClose, onSaved }) {
             ))}
           </TextField>
         </Grid>
+        {bisnis.ready && (
+          <Grid item xs={12}>
+            <TextField
+              select
+              fullWidth
+              size="small"
+              label="PT pemilik solar"
+              value={values.bisnis_id}
+              onChange={(e) => set('bisnis_id', e.target.value)}
+              error={!!errors.bisnis_id}
+              helperText={errors.bisnis_id || 'Stok, utang, dan biaya solar cabang ini dicatat di buku PT ini. Terkunci setelah ada penerimaan yang dijurnal.'}
+            >
+              <MenuItem value="">(belum diisi)</MenuItem>
+              {bisnis.list.map((x) => (
+                <MenuItem key={x.id} value={String(x.id)}>
+                  {x.nama}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+        )}
         <Grid item xs={12}>
           <FormControlLabel control={<Checkbox checked={!!values.aktif} onChange={(e) => set('aktif', e.target.checked)} />} label="Aktif" />
         </Grid>
@@ -248,6 +274,8 @@ export default function BranchTab({ access }) {
   const rows = list.rows;
   const canInsert = !!access?.insert;
   const canUpdate = !!access?.update;
+  const showBisnis = rows.some((x) => x.bisnis_id !== undefined);
+  const cols = showBisnis ? 9 : 8;
 
   return (
     <Stack spacing={2} data-testid="master-branches">
@@ -268,6 +296,7 @@ export default function BranchTab({ access }) {
             <TableRow>
               <TableCell>Kode</TableCell>
               <TableCell>Nama cabang</TableCell>
+              {showBisnis && <TableCell>PT pemilik solar</TableCell>}
               <TableCell>Awalan PO</TableCell>
               <TableCell>Alamat kirim default</TableCell>
               <TableCell align="right">Tangki</TableCell>
@@ -279,14 +308,14 @@ export default function BranchTab({ access }) {
           <TableBody>
             {loading && !rows.length && (
               <TableRow>
-                <TableCell colSpan={8}>
+                <TableCell colSpan={cols}>
                   <LinearProgress />
                 </TableCell>
               </TableRow>
             )}
             {error && !loading && (
               <TableRow>
-                <TableCell colSpan={8}>
+                <TableCell colSpan={cols}>
                   <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => mutate()}>Coba lagi</Button>}>
                     {branchErrorMessage(error, 'Gagal memuat data cabang')}
                   </Alert>
@@ -295,7 +324,7 @@ export default function BranchTab({ access }) {
             )}
             {!loading && !error && !rows.length && (
               <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 5 }}>
+                <TableCell colSpan={cols} align="center" sx={{ py: 5 }}>
                   <Typography color="text.secondary">Belum ada cabang{canInsert ? ' — klik + Cabang' : ''}</Typography>
                 </TableCell>
               </TableRow>
@@ -306,6 +335,7 @@ export default function BranchTab({ access }) {
                 <TableRow key={r.id} hover sx={{ '& td': { verticalAlign: 'top' } }}>
                   <TableCell sx={{ fontWeight: 700 }}>{r.kode}</TableCell>
                   <TableCell>{r.nama}</TableCell>
+                  {showBisnis && <TableCell sx={{ color: r.bisnisNama ? undefined : 'warning.main' }}>{r.bisnisNama || 'Belum diisi'}</TableCell>}
                   <TableCell>{r.awalanPo}</TableCell>
                   <TableCell>{r.addressNama || '-'}</TableCell>
                   <TableCell align="right">{r.tangki}</TableCell>

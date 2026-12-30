@@ -32,6 +32,7 @@ export const JENIS_LABELS = {
   HUTANG_LAIN: "Hutang Lain-lain",
   PEMBELIAN_PO: "Purchase Order",
   PENGAJUAN_DANA: "Pengajuan Dana",
+  PEMBELIAN_BBM: "Pembelian BBM",
 };
 
 // PRD-P2PAP-001 Tahap 1: Invoice Masukan pemasok atas PO (lawan pemasok, baris dari item PO, tanpa jurnal baru).
@@ -46,6 +47,46 @@ export const PEMASOK_JENIS = [
   { value: "BADAN", label: "Badan" },
   { value: "PERSEORANGAN", label: "Perseorangan" },
 ];
+
+// FUEL-ACC-001: Invoice Masukan pemasok solar atas penerimaan (BAST) terverifikasi.
+export const FUEL_JENIS = "PEMBELIAN_BBM";
+export const isFuelJenis = (jenis) => jenis === FUEL_JENIS;
+/** Satu invoice = satu PT + satu pemasok (sama dengan `key` dari GET /fuel-candidates). */
+export const fuelGroupKey = (info) => (info ? `${info.bisnis_id}|${info.pemasok?.id}` : "");
+
+/** Kelompok kandidat untuk pemilih; penerimaan milik draf yang sedang diubah ikut tampil (server menganggapnya sudah ditagih). */
+export function fuelGroupsForPicker(groups = [], own = [], info = null) {
+  if (!own.length || !info) return groups;
+  const key = fuelGroupKey(info);
+  const base = groups.find((g) => g.key === key) || { ...info, key, receipts: [] };
+  const ids = new Set(base.receipts.map((r) => String(r.id)));
+  const receipts = [...own.filter((r) => !ids.has(String(r.id))), ...base.receipts].sort((a, b) => `${a.tanggal}${a.nomor}`.localeCompare(`${b.tanggal}${b.nomor}`));
+  return [{ ...base, receipts }, ...groups.filter((g) => g.key !== key)];
+}
+
+/** Jumlah liter ditagih & total rupiah penerimaan (dihitung per sen supaya tidak bergeser). */
+export function fuelTotals(receipts = []) {
+  const cents = (field) => receipts.reduce((sum, r) => sum + Math.round(Number(r[field] || 0) * 100), 0) / 100;
+  return { liter: cents("liter_tagih"), total: cents("total") };
+}
+
+/** Isian form saat penerimaan dipilih: pemasok, tempo, dan data pajak ikut kelompoknya; angka yang diketik dikosongkan. */
+export function fuelHeaderFromPick(prev, group, receipts, bisnisLabel = "") {
+  const samePemasok = String(prev.fuel_info?.pemasok?.id || "") === String(group?.pemasok?.id || "");
+  const pajak = group?.pemasok_pajak || {};
+  return {
+    ...prev,
+    receipts,
+    bisnis_id: group?.bisnis_id ? String(group.bisnis_id) : "",
+    fuel_info: { pemasok: group?.pemasok || null, bisnis_id: group?.bisnis_id || null, bisnis_label: bisnisLabel || prev.fuel_info?.bisnis_label || "", pemasok_pajak: pajak, top_hari: group?.top_hari ?? null },
+    ...(samePemasok ? {} : {
+      top_hari: group?.top_hari != null ? String(group.top_hari) : "", due_date: "",
+      pemasok_jenis: pajak.jenis || "BADAN", pemasok_npwp: pajak.npwp || "", pemasok_nik: pajak.nik || "",
+    }),
+    uraian: prev.uraian && !/^Pembelian solar /.test(prev.uraian) ? prev.uraian : `Pembelian solar ${[...new Set(receipts.map((r) => r.po?.nomor).filter(Boolean))].map((x) => `PO ${x}`).join(", ")}`.slice(0, 255),
+    tagihan: "", ppn_rp_override: "", pph22_rp_override: "", pph_rp_override: "", variance_reason: "",
+  };
+}
 
 /** Ringkasan PD/faktur/pemasok untuk kartu info (dari kandidat pencarian atau detail invoice). Tidak dikirim ke server. */
 export function fundInfoFromCandidate(c, bisnisLabel = "") {
@@ -260,6 +301,20 @@ export const ACCOUNTING_LABELS = {
 
 export const emptyLine = (coaId = "") => ({ coa_id: coaId, equipment_id: "", uraian: "", satuan: "JAM", qty: "", harga: "", hm_awal: "", hm_akhir: "", kena_ppn: "Y", kena_pph: "Y" });
 
+/** Isian PEMBELIAN_BBM dari detail invoice; angka yang sama dengan hitungan PO dikosongkan lagi. */
+function fuelFormFields(inv) {
+  if (!isFuelJenis(inv.jenis)) return { receipts: [], fuel_info: null, tagihan: "", pph22_rp_override: "", pph_rp_override: "" };
+  const calc = inv.calculated || {};
+  const typed = (value, computed) => (value != null && Number(value) !== Number(computed) ? String(Number(value)) : "");
+  return {
+    receipts: (inv.lines || []).map((l) => l.fuel_receipt).filter(Boolean),
+    fuel_info: { pemasok: inv.pemasok || null, bisnis_id: inv.bisnis?.id || null, bisnis_label: inv.bisnis?.nama || "", pemasok_pajak: inv.pemasok_pajak || {}, top_hari: inv.top_hari ?? null },
+    tagihan: typed(inv.netto_bayar, calc.total),
+    pph22_rp_override: typed(inv.pph22_rp, calc.pph22),
+    pph_rp_override: typed(inv.pph_rp, calc.pph23),
+  };
+}
+
 /** Nilai form dari detail invoice (edit draf). */
 export function formFromInvoice(inv) {
   const purchase = isPurchaseJenis(inv.jenis);
@@ -287,6 +342,7 @@ export function formFromInvoice(inv) {
       dpp: inv.pd?.dpp ?? null,
       gross: inv.pd?.gross ?? null,
     } : null,
+    ...fuelFormFields(inv),
     purchase_lines: purchase
       ? (inv.lines || []).map((l) => ({
           poitem_id: String(l.poitem_id),
@@ -341,6 +397,29 @@ export function formFromInvoice(inv) {
 /** Payload request (angka total tidak dikirim — server menghitung ulang). */
 export function payloadFromForm(v) {
   const n = (x) => (x === "" || x === null || x === undefined ? null : x);
+  if (isFuelJenis(v.jenis)) {
+    // PT, pemasok, akun hutang 21003, dan nilai per penerimaan ditentukan server.
+    return {
+      jenis: v.jenis,
+      receipt_ids: (v.receipts || []).map((r) => Number(r.id)),
+      no_invoice_vendor: v.no_invoice_vendor,
+      tgl_invoice: v.tgl_invoice,
+      tgl_terima: n(v.tgl_terima),
+      top_hari: v.top_hari === "" ? null : Number(v.top_hari),
+      due_date: n(v.due_date),
+      uraian: v.uraian,
+      no_faktur_pajak: v.no_faktur_pajak,
+      tgl_faktur_pajak: n(v.tgl_faktur_pajak),
+      pemasok_jenis: v.pemasok_jenis || "BADAN",
+      pemasok_npwp: n(v.pemasok_npwp),
+      pemasok_nik: n(v.pemasok_nik),
+      tagihan: n(v.tagihan),
+      ppn_rp_override: n(v.ppn_rp_override),
+      pph22_rp_override: n(v.pph22_rp_override),
+      pph_rp_override: n(v.pph_rp_override),
+      variance_reason: n(v.variance_reason),
+    };
+  }
   if (isFundJenis(v.jenis)) {
     // PT, cabang, pemasok, PD, rekening dikunci server dari faktur PD; divisi ikut PD.
     return {
@@ -400,7 +479,7 @@ export function payloadFromForm(v) {
       lines: (v.purchase_lines || []).filter((l) => l.selected).map((l) => ({ poitem_id: n(l.poitem_id), qty: n(l.qty), harga: n(l.harga) })),
     };
   }
-  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, bisnis_label, cabang_label, pemasok_label, pemasok_jenis, pemasok_npwp, pemasok_nik, fund_info, ...rest } = v; // eslint-disable-line no-unused-vars
+  const { pemasok_id, po_id, faktur_id, po_label, variance_reason, purchase_lines, bisnis_label, cabang_label, pemasok_label, pemasok_jenis, pemasok_npwp, pemasok_nik, fund_info, receipts, fuel_info, tagihan, pph22_rp_override, pph_rp_override, ...rest } = v; // eslint-disable-line no-unused-vars
   return {
     ...rest,
     bisnis_id: n(v.bisnis_id),

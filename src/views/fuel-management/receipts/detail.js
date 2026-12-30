@@ -25,6 +25,7 @@ import Typography from '@mui/material/Typography';
 import MainCard from 'components/MainCard';
 import { openNotification } from 'api/notification';
 import {
+  cancelVerifyReceipt,
   downloadBastPdf,
   errorMessage,
   fetchReceiptAttachmentBlob,
@@ -38,6 +39,8 @@ import {
 import { AttachmentCard } from '../purchase-orders/PoAttachments';
 import { normalizeAttachmentList } from '../purchase-orders/attachments';
 import { saveBlob } from '../purchase-orders/download';
+import ActionReasonDialog from '../action-reason-dialog';
+import { accountingStatus } from '../accounting-status';
 import PoReceiptCard from './PoReceiptCard';
 import {
   BAST_OPTIONS,
@@ -93,12 +96,14 @@ export default function ReceiptDetail() {
   const [ket, setKet] = useState(null);
   const [verifyError, setVerifyError] = useState('');
   const [dasar, setDasar] = useState('aktual');
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   const detail = useMemo(() => normalizeReceiptDetail(receiptRaw), [receiptRaw]);
   const r = detail?.receipt;
   const tol = toleransiRows(r);
   const acts = receiptActions(r, detail?.permissions, receiptAccess);
   const chip = r ? receiptStatusChip(r.status) : null;
+  const acc = accountingStatus(r?.akunting); // FUEL-ACC-001: null = penerimaan ini tidak dijurnal otomatis
   const events = sortEvents(detail?.events || []);
   const tambahValue = tambah === null ? String(r?.penambahan_liter ?? 0).replace('.', ',') : tambah;
   const ketValue = ket === null ? r?.penambahan_keterangan || '' : ket;
@@ -174,6 +179,13 @@ export default function ReceiptDetail() {
     }
   };
 
+  const onCancelVerify = async (alasanBatal) => {
+    await cancelVerifyReceipt(id, alasanBatal);
+    setCancelOpen(false);
+    notify('success', 'Verifikasi dibatalkan. Penerimaan kembali menunggu verifikasi.');
+    await receiptMutate();
+  };
+
   const onBast = async () => {
     setBusy('bast');
     try {
@@ -202,11 +214,17 @@ export default function ReceiptDetail() {
               Penerimaan Solar {r.nomor}
             </Typography>
             <Chip color={chip.color} label={chip.label} variant="light" />
+            {acc && <Chip color={acc.color} label={acc.label} variant="light" data-testid="receipt-accounting-chip" />}
             <Box sx={{ flexGrow: 1 }} />
             <Button onClick={() => router.push(RECEIPT_LIST_PATH)}>Kembali</Button>
             {acts.edit && (
               <Button variant="outlined" color="secondary" onClick={() => router.push(`${RECEIPT_LIST_PATH}/${id}/edit`)}>
                 Edit
+              </Button>
+            )}
+            {acts.cancelVerify && (
+              <Button variant="outlined" color="error" disabled={!!busy} onClick={() => setCancelOpen(true)}>
+                Batal Verifikasi
               </Button>
             )}
             {acts.submit && (
@@ -217,6 +235,13 @@ export default function ReceiptDetail() {
           </Stack>
 
           {r.status === 'DITOLAK' && r.alasan_tolak && <Alert severity="error">Ditolak: {r.alasan_tolak}</Alert>}
+
+          {r.status === 'MENUNGGU' && r.alasan_batal_verifikasi && (
+            <Alert severity="warning">
+              Verifikasi dibatalkan{r.unverified_by_nama ? ` oleh ${r.unverified_by_nama}` : ''}: {r.alasan_batal_verifikasi}
+            </Alert>
+          )}
+          {acc?.kode === 'GAGAL' && <Alert severity="error">Jurnal penerimaan ini gagal di mkgkeu{acc.message ? `: ${acc.message}` : '. Lihat menu Integrasi Akunting.'}</Alert>}
 
           <Grid container spacing={2}>
             <Grid item xs={12} lg={8}>
@@ -258,6 +283,7 @@ export default function ReceiptDetail() {
                     {tol.tambahan}
                   </Row>
                 )}
+                {acc?.journalNo && <Row label="Nomor jurnal">{acc.journalNo}</Row>}
                 {r.catatan && <Row label="Catatan">{r.catatan}</Row>}
                 <Row label="Dibuat oleh">
                   {r.createdby_nama || '-'} · {formatDateTime(r.created_at)}
@@ -379,6 +405,14 @@ export default function ReceiptDetail() {
         </Stack>
       )}
 
+      <ActionReasonDialog
+        open={cancelOpen}
+        title={`Batalkan verifikasi ${r?.nomor || ''}?`}
+        description={`Solar ${fmtL(r?.total_masuk)} dikeluarkan lagi dari stok tangki${acc ? ' dan jurnalnya dibalik di mkgkeu' : ''}. Penerimaan kembali menunggu verifikasi.`}
+        confirmLabel="Batalkan verifikasi"
+        onClose={() => setCancelOpen(false)}
+        onConfirm={onCancelVerify}
+      />
       <Dialog open={rejectOpen} onClose={() => busy !== 'reject' && setRejectOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Tolak penerimaan {r?.nomor}</DialogTitle>
         <DialogContent>

@@ -68,6 +68,7 @@ export const EVENT_META = {
   DIAJUKAN: { label: 'Diajukan untuk verifikasi', color: 'info' },
   DIVERIFIKASI: { label: 'Diverifikasi', color: 'success' },
   DITOLAK: { label: 'Ditolak', color: 'error' },
+  BATAL_VERIFIKASI: { label: 'Verifikasi dibatalkan', color: 'warning' },
   LAMPIRAN_TAMBAH: { label: 'Lampiran ditambah', color: 'grey' },
   LAMPIRAN_HAPUS: { label: 'Lampiran dihapus', color: 'grey' },
   BAST_UNDUH: { label: 'BAST diunduh', color: 'grey' },
@@ -352,6 +353,7 @@ export const receiptActions = (receipt, permissions, access) => {
     verify: waiting && flag('can_verify', approver),
     reject: waiting && flag('can_reject', approver),
     bast: status === 'TERVERIFIKASI' && flag('can_bast', a.read !== false),
+    cancelVerify: status === 'TERVERIFIKASI' && flag('can_cancel_verify', false),
     close: flag('can_close', approver),
     reason: p.reason_if_disabled || p.verify_reason || ''
   };
