@@ -306,7 +306,10 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
           TIDAK disentuh di task ini). */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <DailyComboChart data={data?.daily || []} />
+          {/* EVALMINING-001-FE-11: compactAxis=true HANYA di sini (Mobile) -> label Y
+              tegak (rotate -90) + label X angka saja + grid vertikal pendamping (AC7).
+              Desktop/TV (index.js) TETAP panggil tanpa prop ini -> default false. */}
+          <DailyComboChart data={data?.daily || []} compactAxis />
         </Box>
       </MobilePage>
     </Box>

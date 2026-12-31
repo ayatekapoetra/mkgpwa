@@ -81,6 +81,15 @@ export function fmtDateShort(isoDate) {
   return `${dd} ${bulan}`;
 }
 
+// EVALMINING-001-FE-11 (owner review Page 6 mobile, 31 Des 2026): sumbu X mobile HANYA
+// angka tanggal, tanpa nama bulan & tanpa leading zero (mis. "1", "15", "31"). Dipakai
+// HANYA saat DailyComboChart compactAxis=true; Desktop/TV TETAP pakai fmtDateShort asli.
+export function fmtDateNumberOnly(isoDate) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return String(d.getUTCDate());
+}
+
 // EVALMINING-001-FE-8: label kategori chart vertikal mobile (MobileProfitLossVerticalChart.js,
 // Page 3 & 4) tumpang tindih utk nama Pit ASLI dari mas_lokasikerja (sampai 23 char, cth
 // "[Kodal] PIT C1 ITAMATRA") krn jauh lebih panjang dr kode mockup/fixture ("MORUT-1"). AC2(d):
