@@ -53,6 +53,12 @@ const PAD_TOP = 14; // ruang di atas svg sblm bar/label bar untung tertinggi
 const LABEL_ROW_H = 48; // baris kategori paling bawah (terpisah dr value label), muat s/d 2 baris
 const LABEL_LINE_H = 12; // jarak antar baris label kategori (dipakai dy tspan baris ke-2)
 const VALUE_GAP = 18; // jarak ujung bar -> value label, SEKALIGUS batas aman thd label kategori
+// EVALMINING-001-FE-13 (AC1): gap kecil antara titik tinta TERENDAH (value label bar negatif,
+// atau zero-line kalau tak ada bar negatif) dgn baris label kategori. labelRowY sekarang dihitung
+// RELATIF thd geometri bar AKTUAL (lihat actualLowestY di bawah), bukan fixed H-10 lagi -> saat
+// semua bar positif/pendek (mis. "Ore Low Rp 0"), label kategori "menempel" dekat zero-line,
+// bukan terdampar jauh di baris bawah SVG yg fixed-height.
+const LABEL_GAP = 16;
 const BAR_W_MAX = 46; // lebar bar mengikuti mockup (rx 8, lebar ~46.2)
 const GAP_MIN = 10;
 const BAR_RADIUS = 8;
@@ -120,9 +126,9 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
   const startX = PAD_L + Math.max(0, (innerW - totalBarsW) / 2);
 
   const zeroY = H * 0.42; // garis zero lebih tinggi dr tengah -> ruang bawah lbh luas (mockup)
-  // EVALMINING-001-FE-8: labelRowY skrg baseline baris TERAKHIR (bawah) label kategori — kalau
-  // label 2 baris, baris pertama dirender LABEL_LINE_H di atasnya (lihat tspan dy di bawah).
-  const labelRowY = H - 10; // baseline baris kategori plg bawah, dlm zona LABEL_ROW_H
+  // EVALMINING-001-FE-13: labelRowY (baseline baris TERAKHIR/bawah label kategori, kalau 2 baris
+  // baris pertama dirender LABEL_LINE_H di atasnya) dihitung RELATIF thd bar di bawah, lihat
+  // actualLowestY setelah scale dihitung (AC1) -- bukan lagi fixed H-10.
   // Perkiraan jumlah karakter yg aman muat 1 baris pd lebar slot NYATA (barW+GAP_MIN, dihitung
   // dr n item & W aktual -> tetap aman walau n item/barW berubah), pakai CHAR_WIDTH_BOLD_10_5
   // yg dikalibrasi dr pengukuran DOM nyata (lihat komentar konstanta di atas), BUKAN tebakan.
@@ -154,6 +160,23 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
   const downRegion = H - LABEL_ROW_H - zeroY - VALUE_GAP;
   const minRegion = Math.max(10, Math.min(upRegion, downRegion));
   const scale = minRegion / maxAbs;
+
+  // EVALMINING-001-FE-13 (AC1): labelRowY sekarang RELATIF thd titik tinta terendah bar AKTUAL
+  // (value label bar negatif), bukan fixed H-10. Kalau semua bar positif/pendek (tak ada bar
+  // negatif), titik terendah jatuh ke zeroY -> label "menempel" dekat zero-line, persis yg owner
+  // minta ("dekatkan narasi ke chartnya"). scale/upRegion/downRegion TIDAK berubah (tetap pakai
+  // LABEL_ROW_H sbg alokasi ruang konservatif) supaya bar tetap TIDAK PERNAH menabrak label
+  // (nol regresi perhitungan tinggi bar) -- hanya POSISI baris label yg digeser naik mendekat.
+  const actualLowestY = Math.max(
+    zeroY,
+    ...list
+      .filter((item) => item.value !== null && item.value !== undefined && item.value < 0)
+      .map((item) => {
+        const barH = Math.max(1, Math.abs(item.value) * scale);
+        return zeroY + barH + VALUE_GAP;
+      })
+  );
+  const labelRowY = Math.min(H - 10, actualLowestY + LABEL_GAP);
 
   return (
     <Paper

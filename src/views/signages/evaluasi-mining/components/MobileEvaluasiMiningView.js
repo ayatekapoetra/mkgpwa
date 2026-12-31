@@ -100,6 +100,15 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
   }
   if (srChunks.length === 0) srChunks.push([]);
 
+  // EVALMINING-001-FE-13 (AC2, instruksi owner persis: "pit yg kamu tampilkan di page 4 harusnya
+  // SAMA spt daftar pit yg muncul di page perhitungan SR" + "tidak perlu baris Lainnya"): Page 4
+  // (profit_loss_per_pit) difilter HANYA menyisakan pit yang JUGA ada di stripping_ratio.rows
+  // (srRows, BUKAN srItems -> baris "TOTAL" sintetis sengaja TIDAK ikut jadi anggota Set match).
+  // Match PERSIS via Set (bukan pola string) sesuai AC2. Total Page 4 BOLEH < KPI (pengecualian
+  // eksplisit dikonfirmasi owner) -> TIDAK ditambah baris "Lainnya"/agregat apapun.
+  const srPitSet = new Set(srRows.map((r) => r.pit));
+  const pitProfitLossFiltered = (data?.pit_profit_loss || []).filter((item) => srPitSet.has(item.pit));
+
   // header+kpi+2 chart P/L+N halaman SR+1 diagram harian
   const totalPages = 4 + srChunks.length + 1;
   let pageCounter = 0;
@@ -276,7 +285,7 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
           sesuai mockup disetujui, BUKAN reuse ProfitLossBarCard.js horizontal desktop) */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <MobileProfitLossVerticalChart title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} />
+          <MobileProfitLossVerticalChart title="Profit / Loss per Lokasi Pit" items={pitProfitLossFiltered} />
         </Box>
       </MobilePage>
 
