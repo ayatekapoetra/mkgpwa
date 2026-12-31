@@ -25,6 +25,7 @@ import KpiCard from './components/KpiCard';
 import ProfitLossBarCard from './components/ProfitLossBarCard';
 import StrippingRatioTable from './components/StrippingRatioTable';
 import DailyComboChart from './components/DailyComboChart';
+import MobileEvaluasiMiningView from './components/MobileEvaluasiMiningView';
 import { defaultEvaluasiMiningFilters, fmtRpShort, fmtNum, fmtPct, todayWita } from './transform';
 
 const NEON_BLUE = '#29e0ff';
@@ -65,6 +66,55 @@ export default function EvaluasiMiningScreen() {
   const kpi = data?.kpi || {};
   const profitPositive = (kpi.profit || 0) >= 0;
   const mobile = viewMode === 'mobile';
+
+  // EVALMINING-001-FE-5 (owner approve mockup mobile 6-halaman, 31 Des 2026 WITA; gap report
+  // "Tidak sesuai mockupnya tadi per page" dikonfirmasi langsung owner di staging): mode Mobile
+  // kini render TOTAL BERBEDA (N halaman terpisah, lihat MobileEvaluasiMiningView.js) — early
+  // return ini terjadi SETELAH semua hooks di atas dipanggil (Rules of Hooks tetap terjaga, pola
+  // sama persis MobileSiteMonitoringView.js), dan JSX TV/Desktop di bawah SAMA SEKALI TIDAK
+  // disentuh/dieksekusi ulang (AC6 — tidak ada regresi TV/Desktop).
+  if (mobile) {
+    return (
+      <Box
+        component="main"
+        sx={{
+          minHeight: '100vh',
+          color: 'text.primary',
+          background: `radial-gradient(circle at 18% 0, ${alpha(theme.palette.primary.main, 0.14)}, transparent 32%), ${
+            dark ? '#07111d' : theme.palette.background.default
+          }`
+        }}
+      >
+        {summary.error && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" onClick={() => summary.mutate && summary.mutate()}>
+                Coba lagi
+              </Button>
+            }
+            sx={{ m: 1.5 }}
+          >
+            {evaluasiMiningErrorMessage(summary.error)}
+          </Alert>
+        )}
+        {!data && summary.loading ? (
+          <Skeleton variant="rounded" height={650} sx={{ m: 1.5 }} aria-label="Memuat Dashboard Evaluasi Mining" />
+        ) : (
+          <MobileEvaluasiMiningView
+            dark={dark}
+            pageHeight={pageHeight}
+            filters={filters}
+            setFilter={setFilter}
+            filterOptions={filterOptions}
+            data={data}
+            kpi={kpi}
+            profitPositive={profitPositive}
+          />
+        )}
+      </Box>
+    );
+  }
 
   const header = (
     <Stack

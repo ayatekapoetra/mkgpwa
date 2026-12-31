@@ -81,6 +81,50 @@ export function fmtDateShort(isoDate) {
   return `${dd} ${bulan}`;
 }
 
+// EVALMINING-001-FE-8: label kategori chart vertikal mobile (MobileProfitLossVerticalChart.js,
+// Page 3 & 4) tumpang tindih utk nama Pit ASLI dari mas_lokasikerja (sampai 23 char, cth
+// "[Kodal] PIT C1 ITAMATRA") krn jauh lebih panjang dr kode mockup/fixture ("MORUT-1"). AC2(d):
+// (1) buang noise prefix berulang "[Tag] " dan "PIT " SEBELUM render (shortenCategoryLabel),
+// (2) kalau MASIH panjang stlh dipendekkan, pecah jadi maks 2 baris di spasi terdekat tengah
+// string (wrapCategoryLabel) utk dirender via <tspan dy=...>, bukan 1 baris horizontal penuh.
+// Ditaruh di sini (bukan di komponen chart) spy testable & reusable, dan AMAN utk label pendek
+// (grade spt "Ore High"/"Limonit" tidak punya prefix "[...] "/"PIT " jadi tidak berubah -> AC4).
+
+/** Buang prefix noise berulang "[Tag] " dan "PIT " (case-insensitive) dr label kategori mentah.
+ * Tidak mengubah string yg tidak match pola ini (mis. grade "Ore High", "Limonit") -> aman utk
+ * dipakai universal di komponen chart kategori manapun tanpa regresi (AC4). */
+export function shortenCategoryLabel(label) {
+  if (label === null || label === undefined) return label;
+  const raw = String(label).trim();
+  if (!raw) return raw;
+  let s = raw.replace(/^\[[^\]]*\]\s*/, ''); // buang "[Kodal] " / "[Apapun] " dr depan
+  s = s.replace(/^PIT\s+/i, ''); // buang "PIT " berulang (sdh jelas dr konteks chart)
+  return s.trim() || raw; // jangan pernah balikin string kosong
+}
+
+/** Pecah label jadi maks 2 baris, dibelah di SPASI terdekat ke tengah string (bukan di tengah
+ * kata). Dipakai sbg fallback kalau label (setelah shortenCategoryLabel) masih > maxLineLen char
+ * shg berisiko tumpang tindih di slot sempit (AC2 opsi a+b = kombinasi d). Tanpa spasi -> tidak
+ * bisa dipecah aman, balikin 1 baris apa adanya (biar tidak motong kata). */
+export function wrapCategoryLabel(label, maxLineLen = 9) {
+  const s = label === null || label === undefined ? '' : String(label);
+  if (s.length <= maxLineLen) return [s];
+  const mid = Math.floor(s.length / 2);
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  for (let i = 0; i < s.length; i += 1) {
+    if (s[i] === ' ') {
+      const d = Math.abs(i - mid);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+  }
+  if (bestIdx === -1) return [s]; // tanpa spasi, tidak ada titik potong aman
+  return [s.slice(0, bestIdx), s.slice(bestIdx + 1)];
+}
+
 /** Skala sumbu "bagus" dgn dukungan rentang negatif (R9: ymin = min(data,0)*margin, jangan clip di 0). */
 export function niceAxisRange(values, { ticks = 5, margin = 1.15 } = {}) {
   const nums = (values || []).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);
