@@ -35,6 +35,7 @@ import { alpha } from '@mui/material/styles';
 
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
+import LiveAlertTicker from '../../site-monitoring/components/LiveAlertTicker';
 import KpiCard from './KpiCard';
 import MobileProfitLossVerticalChart from './MobileProfitLossVerticalChart';
 import DailyComboChart from './DailyComboChart';
@@ -217,18 +218,13 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
             </Box>
           </Stack>
 
-          <Box
-            sx={{
-              bgcolor: '#000',
-              borderTop: '2px solid',
-              borderColor: NEON_BLUE,
-              boxShadow: `0 -6px 18px ${alpha(NEON_BLUE, 0.18)}`,
-              mx: -2,
-              px: 2,
-              py: 1.5
-            }}
-          >
-            <Typography sx={{ color: '#fff', fontWeight: 700, fontStyle: 'italic', fontSize: 12, lineHeight: 1.5 }}>{tickerText}</Typography>
+          {/* EVALMINING-001-FE-9 (instruksi owner persis — "Kalian buat saja agar menjadi
+              running text juga sama seperti pada panel site monitoring"): ticker statis (wrap
+              2 baris) diganti reuse LiveAlertTicker.js (komponen generik site-monitoring, AC1/AC2)
+              — isi tickerText TIDAK berubah, hanya cara tampil jadi marquee scroll + border neon
+              glowing penuh mengelilingi kotak, PERSIS pola MobileSiteMonitoringView.js Page 1. */}
+          <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
+            <LiveAlertTicker slides={[tickerText]} />
           </Box>
         </Stack>
       </MobilePage>
