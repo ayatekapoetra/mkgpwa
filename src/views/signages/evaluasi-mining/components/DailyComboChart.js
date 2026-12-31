@@ -31,7 +31,12 @@ const COST_COMPONENTS = [
   { key: 'solar', label: 'Solar', color: '#90a4ae' },
   { key: 'standby', label: 'Standby', color: '#ffca28' },
   { key: 'overhead', label: 'Overhead', color: '#2979ff' },
-  { key: 'lainnya', label: 'Lainnya', color: '#ff4fa3' }
+  { key: 'lainnya', label: 'Lainnya', color: '#ff4fa3' },
+  // EVALMINING-001-FE-12 (gap QA AC2, t_6159b01a): field BE sparepart_rp sudah benar & terisi
+  // (owner keputusan #3, kartu t_b5616642) tapi belum ada kategori chart-nya -> ditambahkan
+  // paling atas stacking, warna ungu neon #b388ff (disetujui owner 31 Des 2026), 5 warna
+  // existing TIDAK diubah.
+  { key: 'sparepart', label: 'Sparepart', color: '#b388ff' }
 ];
 
 // Garis Pemasukan & Profit/Loss: solid + efek neon glow (drop-shadow), sesuai mockup mobile disetujui.
@@ -63,7 +68,8 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   const barW = Math.min(slot * 0.5, 22);
 
   // Skala gabungan: Pemasukan (garis), Profit/Loss (garis, bisa negatif) dan total Biaya
-  // (jumlah 5 komponen stacked bar) HARUS berbagi satu sumbu Y supaya overlay-nya proporsional.
+  // (jumlah komponen stacked bar, lihat COST_COMPONENTS) HARUS berbagi satu sumbu Y supaya
+  // overlay-nya proporsional.
   const allValues = rows.flatMap((r) => [r.income, r.profit, r.biaya?.total]);
   const { min, max } = niceAxisRange(allValues, { margin: 1.15 });
   const range = max - min || 1;
