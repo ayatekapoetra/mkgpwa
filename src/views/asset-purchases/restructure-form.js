@@ -62,6 +62,7 @@ export default function RestructureForm({ contractId }) {
   const startDate = form.start_date || (current.firstReplaced ? addMonths(String(current.firstReplaced.due_date).slice(0, 10), -1) : today());
   const newPrincipalCents = schedule ? schedule.installments.reduce((sum, row) => sum + cents(row.principal_amount), 0) : 0;
   const deltaCents = newPrincipalCents - current.oldPrincipalCents;
+  const liabilityName = contract.ownership_scheme === 'SGU' ? 'Utang Aset SGU' : 'Utang Angsuran Pinjaman';
   const blockers = [];
   if (!result.permissions.can_manage_contract) blockers.push('Anda tidak memiliki hak mengelola kontrak pembiayaan.');
   if (!['ACTIVE', 'SUSPENDED', 'RESTRUCTURED'].includes(contract.status)) blockers.push(`Kontrak berstatus ${humanize(contract.status)} tidak dapat direstrukturisasi.`);
@@ -143,7 +144,7 @@ export default function RestructureForm({ contractId }) {
             <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Selisih pokok</Typography><Typography fontWeight={700} color={!schedule || deltaCents === 0 ? 'text.primary' : deltaCents > 0 ? 'error.main' : 'success.main'}>{schedule ? `${deltaCents > 0 ? '+' : ''}${money(deltaCents / 100)}` : '-'}</Typography></Grid>
             <Grid item xs={6} md={3}><Typography variant="caption" color="text.secondary">Jatuh tempo baru</Typography><Typography fontWeight={700}>{schedule ? date(addMonths(startDate, schedule.installments.length)) : '-'}</Typography></Grid>
           </Grid>
-          {schedule && deltaCents !== 0 && <Typography variant="caption" color="text.secondary" display="block" mt={1}>{deltaCents > 0 ? 'Pokok naik (mis. bunga/denda tertunggak dijadikan pokok): akuntansi mencatat D Beban Bunga Leasing / K Utang Angsuran Pinjaman.' : 'Pokok turun (keringanan dari leasing): akuntansi mencatat D Utang Angsuran Pinjaman / K Pendapatan Lain-lain.'}</Typography>}
+          {schedule && deltaCents !== 0 && <Typography variant="caption" color="text.secondary" display="block" mt={1}>{deltaCents > 0 ? `Pokok naik (mis. bunga/denda tertunggak dijadikan pokok): akuntansi mencatat D Beban Bunga Leasing / K ${liabilityName}.` : `Pokok turun (keringanan dari leasing): akuntansi mencatat D ${liabilityName} / K Pendapatan Lain-lain.`}</Typography>}
         </Paper>
 
         {schedule && <Box sx={{ maxHeight: 320, overflow: 'auto' }}>
