@@ -41,6 +41,7 @@ import MobileProfitLossVerticalChart from './MobileProfitLossVerticalChart';
 import DailyComboChart from './DailyComboChart';
 import MobileSrCard from './MobileSrCard';
 import { fmtRpShort, fmtNum, fmtPct, todayWita } from '../transform';
+import { buildEvaluasiMiningRunningTextSlides } from '../runningTextNarrative';
 
 const NEON_BLUE = '#29e0ff';
 const NEON_RED = '#ff1744';
@@ -107,10 +108,11 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
     return pageCounter;
   };
 
-  const profitAbs = fmtRpShort(Math.abs(kpi.profit || 0));
-  const tickerText = `${profitPositive ? 'PROFIT' : 'RUGI'} ${profitAbs} dari Pendapatan ${fmtRpShort(kpi.total_pendapatan)} \u00b7 Biaya ${fmtRpShort(
-    kpi.total_biaya
-  )} \u2014 Periode ${filters.start_date} s/d ${filters.stop_date}`;
+  // EVALMINING-001-FE-10 (instruksi owner persis, lanjutan FE-9 — "Pada running text tersebut
+  // kamu narasikan data dan informasi pada masing-masing page"): tickerText 1-slide (FE-9) diganti
+  // 5 slide narasi (runningTextNarrative.js), 1 slide per halaman konten Page 2..6. Logic KPI lama
+  // (tickerText) dipindah ke slide1Kpi di sana, TIDAK hilang (lihat slide pertama hasil fungsi ini).
+  const tickerSlides = buildEvaluasiMiningRunningTextSlides({ data, filters, kpi, profitPositive });
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -224,7 +226,7 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
               — isi tickerText TIDAK berubah, hanya cara tampil jadi marquee scroll + border neon
               glowing penuh mengelilingi kotak, PERSIS pola MobileSiteMonitoringView.js Page 1. */}
           <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
-            <LiveAlertTicker slides={[tickerText]} />
+            <LiveAlertTicker slides={tickerSlides} />
           </Box>
         </Stack>
       </MobilePage>
