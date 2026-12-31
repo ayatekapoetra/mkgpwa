@@ -36,7 +36,7 @@ import { alpha } from '@mui/material/styles';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
 import KpiCard from './KpiCard';
-import ProfitLossBarCard from './ProfitLossBarCard';
+import MobileProfitLossVerticalChart from './MobileProfitLossVerticalChart';
 import DailyComboChart from './DailyComboChart';
 import MobileSrCard from './MobileSrCard';
 import { fmtRpShort, fmtNum, fmtPct, todayWita } from '../transform';
@@ -266,17 +266,19 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
         </Stack>
       </MobilePage>
 
-      {/* PAGE 3 — Profit/Loss per Jenis Muatan (AC3, reuse ProfitLossBarCard.js) */}
+      {/* PAGE 3 — Profit/Loss per Jenis Muatan (EVALMINING-001-FE-6 AC3: bar VERTIKAL
+          sesuai mockup disetujui, BUKAN reuse ProfitLossBarCard.js horizontal desktop) */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <ProfitLossBarCard title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
+          <MobileProfitLossVerticalChart title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
         </Box>
       </MobilePage>
 
-      {/* PAGE 4 — Profit/Loss per Lokasi Pit (AC3, reuse ProfitLossBarCard.js) */}
+      {/* PAGE 4 — Profit/Loss per Lokasi Pit (EVALMINING-001-FE-6 AC3: bar VERTIKAL
+          sesuai mockup disetujui, BUKAN reuse ProfitLossBarCard.js horizontal desktop) */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <ProfitLossBarCard title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} />
+          <MobileProfitLossVerticalChart title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} />
         </Box>
       </MobilePage>
 
