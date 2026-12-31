@@ -20,6 +20,17 @@
 // SELALU (preserveAspectRatio tidak lagi menyebabkan distorsi krn tidak pernah terjadi scale
 // berbeda per sumbu). Konstanta geometri (PAD_L, BAR_W_MAX, dst) tetap brrsatuan px — sudah benar
 // krn sekarang W,H adalah PX ASLI kontainer, bukan unit arbiter 342x360 lama.
+//
+// EVALMINING-001-FE-8: FIX label kategori Pit (item.pit, nama ASLI mas_lokasikerja spt
+// "[Kodal] PIT C1 ITAMATRA", sampai 23 char) tumpang tindih horizontal di baris label bawah —
+// slot per kategori cuma ~56px (BAR_W_MAX+GAP_MIN) sedangkan 1 baris teks 23 char @10.5px jauh
+// lebih lebar dari itu. Fix AC2(d): shortenCategoryLabel() buang prefix noise "[Kodal] "/"PIT "
+// (transform.js, reusable+testable), lalu kalau HASILNYA masih lebih panjang dr perkiraan muat 1
+// baris pd lebar slot NYATA (dihitung dr barW+GAP_MIN aktual, bukan angka tetap — supaya tetap
+// aman kalau n item/barW berubah), wrapCategoryLabel() pecah jadi maks 2 baris di spasi terdekat
+// tengah string, dirender via <tspan dy=...>. LABEL_ROW_H dinaikkan supaya 2 baris muat tanpa
+// nabrak bar di atasnya. Grade (Page 3, "Ore High" dst) tidak punya prefix itu -> TIDAK berubah,
+// TIDAK pernah perlu wrap (AC4, no regresi).
 import { useCallback, useRef, useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -27,7 +38,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { fmtRpShort } from '../transform';
+import { fmtRpShort, shortenCategoryLabel, wrapCategoryLabel } from '../transform';
 
 // Fallback dipakai HANYA sblm ResizeObserver sempat mengukur (first paint/SSR) — bentuknya
 // sengaja SAMA dgn desain asli supaya tidak ada "flash" layout yg terlihat beda.
@@ -36,11 +47,24 @@ const FALLBACK_H = 360;
 const PAD_L = 16;
 const PAD_R = 16;
 const PAD_TOP = 14; // ruang di atas svg sblm bar/label bar untung tertinggi
-const LABEL_ROW_H = 34; // baris kategori paling bawah (terpisah dr value label)
+// EVALMINING-001-FE-8: dinaikkan dari 34 -> 48 supaya muat label kategori 2 baris (pit panjang
+// spt "C1 ITAMATRA") tanpa nabrak bar/value di atasnya. Label pendek (1 baris) tetap center di
+// zona ini spt sebelumnya, cuma zona-nya skrg lbh tinggi.
+const LABEL_ROW_H = 48; // baris kategori paling bawah (terpisah dr value label), muat s/d 2 baris
+const LABEL_LINE_H = 12; // jarak antar baris label kategori (dipakai dy tspan baris ke-2)
 const VALUE_GAP = 18; // jarak ujung bar -> value label, SEKALIGUS batas aman thd label kategori
 const BAR_W_MAX = 46; // lebar bar mengikuti mockup (rx 8, lebar ~46.2)
 const GAP_MIN = 10;
 const BAR_RADIUS = 8;
+// EVALMINING-001-FE-8: konstanta label kategori. DEFAULT_LABEL_FONT (10.5) & MIN_LABEL_FONT (8.5,
+// batas bawah legible per AC2(c)) TIDAK berubah dr sebelumnya utk grade (Page 3), HANYA dipakai
+// utk menghitung scale-down kalau label PIT (Page 4) masih kepanjangan setelah dipendekkan+wrap.
+// CHAR_WIDTH_BOLD_10_5 dikalibrasi dr PENGUKURAN DOM NYATA (bukan tebakan): "ITAMATRA" (8 char
+// huruf besar, kasus terburuk) terukur lebar 60px @ font-size 10.5 bold -> 60/8 = 7.5px/char.
+const DEFAULT_LABEL_FONT = 10.5;
+const MIN_LABEL_FONT = 8.5;
+const CHAR_WIDTH_BOLD_10_5 = 7.5;
+const SLOT_MARGIN = 0.92; // margin aman thd slot tetangga (sisa headroom biar tdk mepet)
 
 // AC2(b): ukur kontainer SVG nyata via ResizeObserver supaya viewBox SELALU match aspect ratio
 // kontainer -> scaleX===scaleY===1, menghilangkan risiko distorsi preserveAspectRatio="none".
@@ -96,7 +120,34 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
   const startX = PAD_L + Math.max(0, (innerW - totalBarsW) / 2);
 
   const zeroY = H * 0.42; // garis zero lebih tinggi dr tengah -> ruang bawah lbh luas (mockup)
-  const labelRowY = H - 10; // baseline baris kategori, dlm zona LABEL_ROW_H
+  // EVALMINING-001-FE-8: labelRowY skrg baseline baris TERAKHIR (bawah) label kategori — kalau
+  // label 2 baris, baris pertama dirender LABEL_LINE_H di atasnya (lihat tspan dy di bawah).
+  const labelRowY = H - 10; // baseline baris kategori plg bawah, dlm zona LABEL_ROW_H
+  // Perkiraan jumlah karakter yg aman muat 1 baris pd lebar slot NYATA (barW+GAP_MIN, dihitung
+  // dr n item & W aktual -> tetap aman walau n item/barW berubah), pakai CHAR_WIDTH_BOLD_10_5
+  // yg dikalibrasi dr pengukuran DOM nyata (lihat komentar konstanta di atas), BUKAN tebakan.
+  const slotPitch = barW + GAP_MIN;
+  const maxLabelLineLen = Math.max(3, Math.floor((slotPitch * SLOT_MARGIN) / CHAR_WIDTH_BOLD_10_5));
+  // EVALMINING-001-FE-8 (AC4): shorten+wrap HANYA diterapkan ke label sumber item.pit (Page 4).
+  // item.grade (Page 3, mis. "Ore High"/"Limonit") dibiarkan TOTAL APA ADANYA — rawLabel 1 baris,
+  // fontSize DEFAULT_LABEL_FONT tetap, PERSIS perilaku sebelum FE-8 -> nol regresi utk Page 3.
+  const categoryInfo = list.map((item) => {
+    const rawLabel = item.grade || item.pit || '-';
+    const isPitLabel = !item.grade && !!item.pit;
+    if (!isPitLabel) return { rawLabel, lines: [rawLabel], isPitLabel: false };
+    const shortened = shortenCategoryLabel(rawLabel);
+    return { rawLabel, lines: wrapCategoryLabel(shortened, maxLabelLineLen).slice(0, 2), isPitLabel: true };
+  });
+  const anyPitLabel = categoryInfo.some((c) => c.isPitLabel);
+  const longestLineLen = Math.max(0, ...categoryInfo.flatMap((c) => c.lines.map((l) => l.length)));
+  // Fallback kalau wrap (1 titik potong di spasi terdekat) TIDAK CUKUP memendekkan baris terpanjang
+  // (mis. 1 token tanpa spasi spt "ITAMATRA" 8 char) -> AC2(c): skala font TURUN proporsional,
+  // dibatasi MIN_LABEL_FONT (8.5px, masih legible). HANYA terjadi kalau ADA label pit & kepanjangan
+  // -> grade (Page 3) TIDAK PERNAH masuk kondisi ini (anyPitLabel selalu false di sana) -> AC4 aman.
+  const categoryFontSize =
+    anyPitLabel && longestLineLen > maxLabelLineLen
+      ? Math.max(MIN_LABEL_FONT, Number((DEFAULT_LABEL_FONT * (maxLabelLineLen / longestLineLen)).toFixed(2)))
+      : DEFAULT_LABEL_FONT;
   // Region tersedia utk bar+value label di tiap arah; scale dihitung dr region TERSEMPIT
   // supaya bar paling ekstrem (maxAbs) di arah manapun TIDAK PERNAH menabrak label kategori.
   const upRegion = zeroY - PAD_TOP - VALUE_GAP;
@@ -132,7 +183,7 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
           <Box component="svg" viewBox={`0 0 ${W} ${H}`} sx={{ width: '100%', height: '100%' }} role="img" aria-label={title}>
             <line x1={PAD_L} x2={W - PAD_R} y1={zeroY} y2={zeroY} stroke={gridColor} strokeWidth="1.5" />
             {list.map((item, i) => {
-              const label = item.grade || item.pit || '-';
+              const { rawLabel, lines: labelLines } = categoryInfo[i];
               const cx = startX + barW / 2 + i * (barW + GAP_MIN);
               const hasValue = item.value !== null && item.value !== undefined;
               const barH = hasValue ? Math.max(1, Math.abs(item.value) * scale) : 0;
@@ -141,7 +192,7 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
               const barY = positive ? zeroY - barH : zeroY;
               const valueY = positive ? barY - (VALUE_GAP - 8) : barY + barH + VALUE_GAP;
               return (
-                <g key={`${label}-${i}`}>
+                <g key={`${rawLabel}-${i}`}>
                   {hasValue ? (
                     <>
                       <rect x={cx - barW / 2} y={barY} width={barW} height={barH} rx={BAR_RADIUS} fill={color} />
@@ -154,8 +205,24 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
                       -
                     </text>
                   )}
-                  <text x={cx} y={labelRowY} textAnchor="middle" fontSize="10.5" fontWeight="700" fill={labelColor}>
-                    {label}
+                  <text
+                    x={cx}
+                    y={labelRowY}
+                    textAnchor="middle"
+                    fontSize={categoryFontSize}
+                    fontWeight="700"
+                    fill={labelColor}
+                    data-cat-label="1"
+                  >
+                    {labelLines.length > 1 ? (
+                      labelLines.map((line, li) => (
+                        <tspan key={li} x={cx} dy={li === 0 ? -LABEL_LINE_H : LABEL_LINE_H}>
+                          {line}
+                        </tspan>
+                      ))
+                    ) : (
+                      labelLines[0]
+                    )}
                   </text>
                 </g>
               );
