@@ -24,20 +24,23 @@ import { fmtRp, fmtDateShort, niceAxisRange } from '../transform';
 const W = 1400;
 
 // Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
+// EVALMINING-001-FE-5 (owner approve mockup mobile 31 Des 2026): palet disamakan dgn mockup mobile
+// yang sudah disetujui — Sewa=hijau, Solar=abu-abu, Standby=kuning, Overhead=biru, Lainnya=pink.
 const COST_COMPONENTS = [
-  { key: 'sewa', label: 'Sewa (alat)', color: '#4fc3f7' },
-  { key: 'solar', label: 'Solar', color: '#ffca28' },
-  { key: 'standby', label: 'Standby', color: '#ab47bc' },
-  { key: 'overhead', label: 'Overhead', color: '#ff7043' },
-  { key: 'lainnya', label: 'Lainnya', color: '#90a4ae' }
+  { key: 'sewa', label: 'Sewa (alat)', color: '#00e676' },
+  { key: 'solar', label: 'Solar', color: '#90a4ae' },
+  { key: 'standby', label: 'Standby', color: '#ffca28' },
+  { key: 'overhead', label: 'Overhead', color: '#2979ff' },
+  { key: 'lainnya', label: 'Lainnya', color: '#ff4fa3' }
 ];
+
+// Garis Pemasukan & Profit/Loss: solid + efek neon glow (drop-shadow), sesuai mockup mobile disetujui.
+const INCOME_LINE_COLOR = '#29e0ff';
+const PROFIT_LINE_COLOR = '#ff9100';
 
 export default function DailyComboChart({ data }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
-  const blue = theme.palette.info.main || '#29e0ff';
-  const green = theme.palette.success.main || '#00e676';
-  const red = theme.palette.error.main || '#ff1744';
   const muted = dark ? '#91a4b7' : theme.palette.text.secondary;
   const gridColor = dark ? 'rgba(145,164,183,0.16)' : theme.palette.divider;
 
@@ -86,8 +89,8 @@ export default function DailyComboChart({ data }) {
       <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.5 }}>
         <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800 }}>Diagram Harian — Biaya (breakdown) vs Pemasukan vs Profit/Loss</Typography>
         <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap rowGap={0.25}>
-          <LegendDot color={blue} label="Pemasukan" shape="line" />
-          <LegendDot color={muted} label="Profit/Loss" shape="line" />
+          <LegendDot color={INCOME_LINE_COLOR} label="Pemasukan" shape="line" glow />
+          <LegendDot color={PROFIT_LINE_COLOR} label="Profit/Loss" shape="line" glow />
           {COST_COMPONENTS.map((c) => (
             <LegendDot key={c.key} color={c.color} label={c.label} />
           ))}
@@ -109,6 +112,22 @@ export default function DailyComboChart({ data }) {
             role="img"
             aria-label="Diagram harian biaya breakdown vs pemasukan vs profit/loss"
           >
+            <defs>
+              <filter id="glowIncome" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="glowProfit" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
             {tickVals.map((v, i) => (
               <g key={i}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke={gridColor} strokeWidth="1" />
@@ -147,10 +166,29 @@ export default function DailyComboChart({ data }) {
               );
             })}
 
-            <polyline points={linePoints('income')} fill="none" stroke={blue} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            <polyline points={linePoints('profit')} fill="none" stroke={muted} strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" strokeLinecap="round" />
+            <polyline
+              points={linePoints('income')}
+              fill="none"
+              stroke={INCOME_LINE_COLOR}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              filter="url(#glowIncome)"
+            />
             {rows.map((r, i) => (
-              <circle key={`pdot${i}`} cx={x(i)} cy={y(r.profit)} r="2.75" fill={(r.profit ?? 0) >= 0 ? green : red} />
+              <circle key={`idot${i}`} cx={x(i)} cy={y(r.income)} r="3.2" fill={INCOME_LINE_COLOR} filter="url(#glowIncome)" />
+            ))}
+            <polyline
+              points={linePoints('profit')}
+              fill="none"
+              stroke={PROFIT_LINE_COLOR}
+              strokeWidth="2.3"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              filter="url(#glowProfit)"
+            />
+            {rows.map((r, i) => (
+              <circle key={`pdot${i}`} cx={x(i)} cy={y(r.profit)} r="3.2" fill={PROFIT_LINE_COLOR} filter="url(#glowProfit)" />
             ))}
 
             {rows.map((r, i) =>
@@ -217,11 +255,11 @@ function DailyTooltip({ row, left, top, dark, gridColor, muted }) {
   );
 }
 
-function LegendDot({ color, label, shape = 'dot' }) {
+function LegendDot({ color, label, shape = 'dot', glow = false }) {
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
       {shape === 'line' ? (
-        <Box sx={{ width: 12, height: 2.5, bgcolor: color, borderRadius: 1, flexShrink: 0 }} />
+        <Box sx={{ width: 12, height: 2.5, bgcolor: color, borderRadius: 1, flexShrink: 0, boxShadow: glow ? `0 0 6px ${color}` : 'none' }} />
       ) : (
         <Box sx={{ width: 9, height: 9, borderRadius: 0.5, bgcolor: color, flexShrink: 0 }} />
       )}
