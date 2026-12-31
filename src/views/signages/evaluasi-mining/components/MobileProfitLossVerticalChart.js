@@ -11,6 +11,16 @@
 // AC1/AC7: komponen BARU, TERPISAH dari ProfitLossBarCard.js (tetap dipakai apa adanya di
 // Desktop/TV, tidak disentuh sama sekali di task ini).
 // AC6: item.value null/undefined -> label "-" tanpa bar (reuse pola ProfitLossBarCard.js).
+//
+// EVALMINING-001-FE-7: FIX risiko distorsi SVG (code review PM, perhitungan manual menunjukkan
+// distortionRatio ~2,17 karena viewBox tetap "342x360" dipaksakan preserveAspectRatio="none" ke
+// kontainer mobile yang bentuknya jauh lebih portrait, ~338x770 nyata). Diperbaiki dgn AC2 pola
+// (b): viewBox SEKARANG DIHITUNG DINAMIS dari ukuran kontainer SVG nyata (clientWidth/clientHeight
+// via ResizeObserver), jadi viewBox SELALU match aspect ratio kontainer -> scaleX===scaleY===1
+// SELALU (preserveAspectRatio tidak lagi menyebabkan distorsi krn tidak pernah terjadi scale
+// berbeda per sumbu). Konstanta geometri (PAD_L, BAR_W_MAX, dst) tetap brrsatuan px — sudah benar
+// krn sekarang W,H adalah PX ASLI kontainer, bukan unit arbiter 342x360 lama.
+import { useCallback, useRef, useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
@@ -19,8 +29,10 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { fmtRpShort } from '../transform';
 
-const W = 342;
-const H = 360;
+// Fallback dipakai HANYA sblm ResizeObserver sempat mengukur (first paint/SSR) — bentuknya
+// sengaja SAMA dgn desain asli supaya tidak ada "flash" layout yg terlihat beda.
+const FALLBACK_W = 342;
+const FALLBACK_H = 360;
 const PAD_L = 16;
 const PAD_R = 16;
 const PAD_TOP = 14; // ruang di atas svg sblm bar/label bar untung tertinggi
@@ -30,6 +42,38 @@ const BAR_W_MAX = 46; // lebar bar mengikuti mockup (rx 8, lebar ~46.2)
 const GAP_MIN = 10;
 const BAR_RADIUS = 8;
 
+// AC2(b): ukur kontainer SVG nyata via ResizeObserver supaya viewBox SELALU match aspect ratio
+// kontainer -> scaleX===scaleY===1, menghilangkan risiko distorsi preserveAspectRatio="none".
+// Pakai CALLBACK ref (bukan useRef+useLayoutEffect dgn dep [] kosong) supaya observer DISAMBUNG
+// ULANG tiap kali node di-mount/unmount — perlu krn kontainer svg ini render KONDISIONAL
+// (hilang saat list kosong "Tidak ada data..."), jadi node DOM bisa berganti identitas saat
+// filter berubah dari kosong -> ada data atau sebaliknya.
+function useMeasuredBox(fallbackW, fallbackH) {
+  const [box, setBox] = useState({ w: fallbackW, h: fallbackH });
+  const roRef = useRef(null);
+
+  const setRef = useCallback((node) => {
+    if (roRef.current) {
+      roRef.current.disconnect();
+      roRef.current = null;
+    }
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const w = Math.round(node.clientWidth);
+      const h = Math.round(node.clientHeight);
+      if (w > 0 && h > 0) {
+        setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    roRef.current = ro;
+  }, []);
+
+  return [setRef, box];
+}
+
 export default function MobileProfitLossVerticalChart({ title, items }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
@@ -38,6 +82,8 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
   const muted = dark ? '#91a4b7' : theme.palette.text.secondary;
   const gridColor = dark ? 'rgba(145,164,183,0.18)' : theme.palette.divider;
   const labelColor = dark ? '#f5f9fc' : theme.palette.text.primary;
+
+  const [setBoxRef, { w: W, h: H }] = useMeasuredBox(FALLBACK_W, FALLBACK_H);
 
   const list = items || [];
   const n = Math.max(1, list.length);
@@ -82,8 +128,8 @@ export default function MobileProfitLossVerticalChart({ title, items }) {
           </Typography>
         </Stack>
       ) : (
-        <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <Box component="svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" sx={{ width: '100%', height: '100%' }} role="img" aria-label={title}>
+        <Box ref={setBoxRef} sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <Box component="svg" viewBox={`0 0 ${W} ${H}`} sx={{ width: '100%', height: '100%' }} role="img" aria-label={title}>
             <line x1={PAD_L} x2={W - PAD_R} y1={zeroY} y2={zeroY} stroke={gridColor} strokeWidth="1.5" />
             {list.map((item, i) => {
               const label = item.grade || item.pit || '-';
