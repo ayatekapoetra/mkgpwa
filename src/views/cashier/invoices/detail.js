@@ -482,7 +482,12 @@ export default function InvoiceDetailPage() {
                               <AttachmentRow key={a.id} file={a} />
                             ))}
                           </Box>
-                          {p.status === "POSTED" && permissions.can_void_payment ? (
+                          {/* Potongan dari Pelunasan BBM Afiliasi hanya bisa dibatalkan dari dokumen asalnya. */}
+                          {p.fuel_settlement_id ? (
+                            <Button size="small" component={Link} href={`/pelunasan-bbm-afiliasi/${p.fuel_settlement_id}`} sx={{ alignSelf: "flex-start" }}>
+                              Lihat pelunasan
+                            </Button>
+                          ) : p.status === "POSTED" && permissions.can_void_payment ? (
                             <Button
                               size="small"
                               color="error"
