@@ -35,11 +35,13 @@ import { alpha } from '@mui/material/styles';
 
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 
+import LiveAlertTicker from '../../site-monitoring/components/LiveAlertTicker';
 import KpiCard from './KpiCard';
 import MobileProfitLossVerticalChart from './MobileProfitLossVerticalChart';
 import DailyComboChart from './DailyComboChart';
 import MobileSrCard from './MobileSrCard';
 import { fmtRpShort, fmtNum, fmtPct, todayWita } from '../transform';
+import { buildEvaluasiMiningRunningTextSlides } from '../runningTextNarrative';
 
 const NEON_BLUE = '#29e0ff';
 const NEON_RED = '#ff1744';
@@ -106,10 +108,11 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
     return pageCounter;
   };
 
-  const profitAbs = fmtRpShort(Math.abs(kpi.profit || 0));
-  const tickerText = `${profitPositive ? 'PROFIT' : 'RUGI'} ${profitAbs} dari Pendapatan ${fmtRpShort(kpi.total_pendapatan)} \u00b7 Biaya ${fmtRpShort(
-    kpi.total_biaya
-  )} \u2014 Periode ${filters.start_date} s/d ${filters.stop_date}`;
+  // EVALMINING-001-FE-10 (instruksi owner persis, lanjutan FE-9 — "Pada running text tersebut
+  // kamu narasikan data dan informasi pada masing-masing page"): tickerText 1-slide (FE-9) diganti
+  // 5 slide narasi (runningTextNarrative.js), 1 slide per halaman konten Page 2..6. Logic KPI lama
+  // (tickerText) dipindah ke slide1Kpi di sana, TIDAK hilang (lihat slide pertama hasil fungsi ini).
+  const tickerSlides = buildEvaluasiMiningRunningTextSlides({ data, filters, kpi, profitPositive });
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -217,18 +220,13 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
             </Box>
           </Stack>
 
-          <Box
-            sx={{
-              bgcolor: '#000',
-              borderTop: '2px solid',
-              borderColor: NEON_BLUE,
-              boxShadow: `0 -6px 18px ${alpha(NEON_BLUE, 0.18)}`,
-              mx: -2,
-              px: 2,
-              py: 1.5
-            }}
-          >
-            <Typography sx={{ color: '#fff', fontWeight: 700, fontStyle: 'italic', fontSize: 12, lineHeight: 1.5 }}>{tickerText}</Typography>
+          {/* EVALMINING-001-FE-9 (instruksi owner persis — "Kalian buat saja agar menjadi
+              running text juga sama seperti pada panel site monitoring"): ticker statis (wrap
+              2 baris) diganti reuse LiveAlertTicker.js (komponen generik site-monitoring, AC1/AC2)
+              — isi tickerText TIDAK berubah, hanya cara tampil jadi marquee scroll + border neon
+              glowing penuh mengelilingi kotak, PERSIS pola MobileSiteMonitoringView.js Page 1. */}
+          <Box sx={{ transform: 'scale(1.15)', transformOrigin: 'center' }}>
+            <LiveAlertTicker slides={tickerSlides} />
           </Box>
         </Stack>
       </MobilePage>
@@ -308,7 +306,10 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
           TIDAK disentuh di task ini). */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <DailyComboChart data={data?.daily || []} />
+          {/* EVALMINING-001-FE-11: compactAxis=true HANYA di sini (Mobile) -> label Y
+              tegak (rotate -90) + label X angka saja + grid vertikal pendamping (AC7).
+              Desktop/TV (index.js) TETAP panggil tanpa prop ini -> default false. */}
+          <DailyComboChart data={data?.daily || []} compactAxis />
         </Box>
       </MobilePage>
     </Box>

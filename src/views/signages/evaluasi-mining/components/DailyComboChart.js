@@ -19,7 +19,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { useRef, useState } from 'react';
-import { fmtRp, fmtDateShort, niceAxisRange } from '../transform';
+import { fmtRp, fmtDateShort, fmtDateNumberOnly, niceAxisRange } from '../transform';
 
 const W = 1400;
 
@@ -38,7 +38,7 @@ const COST_COMPONENTS = [
 const INCOME_LINE_COLOR = '#29e0ff';
 const PROFIT_LINE_COLOR = '#ff9100';
 
-export default function DailyComboChart({ data }) {
+export default function DailyComboChart({ data, compactAxis = false }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const muted = dark ? '#91a4b7' : theme.palette.text.secondary;
@@ -50,7 +50,12 @@ export default function DailyComboChart({ data }) {
   const rows = data || [];
   const H = 380;
   // R9: sumbu X tanggal TANPA caption tambahan -> pad.b hanya utk 1 baris label tanggal.
-  const pad = { l: 64, r: 16, t: 14, b: 30 };
+  // EVALMINING-001-FE-11: saat compactAxis=true (Mobile), label skala Y dirotasi -90°
+  // (tegak) sehingga butuh ruang horizontal JAUH lebih sedikit drpd teks horizontal
+  // "999,9 Jt" penuh -> pad.l dikecilkan khusus utk compactAxis supaya area plot lebih
+  // lega (tidak ada alasan menyisakan ruang kosong besar di kiri). Desktop/TV TIDAK
+  // disentuh (pad.l tetap 64 saat compactAxis=false, behavior identik dgn sebelumnya).
+  const pad = { l: compactAxis ? 30 : 64, r: 16, t: 14, b: 30 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
@@ -131,13 +136,42 @@ export default function DailyComboChart({ data }) {
             {tickVals.map((v, i) => (
               <g key={i}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke={gridColor} strokeWidth="1" />
-                <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill={muted}>
-                  {fmtRp(v / 1e6, 0).replace('Rp ', '')} Jt
-                </text>
+                {/* EVALMINING-001-FE-11: compactAxis (Mobile) -> label tegak (rotate -90,
+                    dibaca bottom-to-top standar chart), anchor di titik (pad.l-14, y(v))
+                    supaya center vertikal pas di garis grid. Desktop/TV (compactAxis=false)
+                    TETAP horizontal persis sebelumnya (tidak ada perubahan). */}
+                {compactAxis ? (
+                  <text
+                    x={pad.l - 14}
+                    y={y(v)}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fill={muted}
+                    transform={`rotate(-90 ${pad.l - 14} ${y(v)})`}
+                  >
+                    {fmtRp(v / 1e6, 0).replace('Rp ', '')} Jt
+                  </text>
+                ) : (
+                  <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill={muted}>
+                    {fmtRp(v / 1e6, 0).replace('Rp ', '')} Jt
+                  </text>
+                )}
               </g>
             ))}
             {/* garis nol tebal: batas negatif/positif (R9) */}
             <line x1={pad.l} x2={W - pad.r} y1={yZero} y2={yZero} stroke={muted} strokeWidth="1.5" />
+
+            {/* AC7 (instruksi owner tambahan, Page 6 Mobile): grid vertikal pendamping tiap
+                label tanggal yang tampil, SAMA style dgn grid horizontal Y (stroke/strokeWidth
+                identik) -> "sama seperti skala pada sumbu y" secara visual. Dirender SEBELUM
+                bar/garis chart supaya tetap "di belakang" (tidak menimpa warna bar). Hanya
+                utk compactAxis=true -> Desktop/TV tidak berubah sama sekali. */}
+            {compactAxis &&
+              rows.map((r, i) =>
+                i % labelEvery === 0 ? (
+                  <line key={`xg${i}`} x1={x(i)} x2={x(i)} y1={pad.t} y2={H - pad.b} stroke={gridColor} strokeWidth="1" />
+                ) : null
+              )}
 
             {rows.map((r, i) => {
               const biaya = r.biaya || {};
@@ -194,7 +228,7 @@ export default function DailyComboChart({ data }) {
             {rows.map((r, i) =>
               i % labelEvery === 0 ? (
                 <text key={`x${i}`} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10.5" fill={muted}>
-                  {fmtDateShort(r.date)}
+                  {compactAxis ? fmtDateNumberOnly(r.date) : fmtDateShort(r.date)}
                 </text>
               ) : null
             )}
