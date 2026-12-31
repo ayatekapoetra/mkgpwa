@@ -83,8 +83,8 @@ function mapSrRow(row) {
 
 // EVALMINING-001-FE-4: gabungkan diagram_harian (income/outcome/profit, sudah ada) dengan
 // biaya_breakdown_harian (BE kartu t_e3b54a1c, field per hari: tanggal, sewa_rp, solar_rp,
-// standby_rp, overhead_rp, lainnya_rp, total_rp) by TANGGAL -> satu baris `daily` per tanggal
-// berisi { date, income, outcome, profit, biaya:{sewa,solar,standby,overhead,lainnya,total} }
+// standby_rp, overhead_rp, lainnya_rp, sparepart_rp, total_rp) by TANGGAL -> satu baris `daily`
+// per tanggal berisi { date, income, outcome, profit, biaya:{sewa,solar,standby,overhead,lainnya,sparepart,total} }
 // dipakai DailyComboChart utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null —
 // lihat EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
 // dan tidak menyamarkan data hilang jadi "-" (beda dgn kpi/grade yang memang pakai sentinel '-').
@@ -103,6 +103,9 @@ function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
         standby: nullableNumber(b?.standby_rp) ?? 0,
         overhead: nullableNumber(b?.overhead_rp) ?? 0,
         lainnya: nullableNumber(b?.lainnya_rp) ?? 0,
+        // EVALMINING-001-FE-12 (gap QA AC2, t_6159b01a): sparepart_rp sudah ada & benar di BE
+        // (owner keputusan #3, kartu t_b5616642) tapi belum di-map ke objek chart -> ditambahkan.
+        sparepart: nullableNumber(b?.sparepart_rp) ?? 0,
         total: nullableNumber(b?.total_rp) ?? 0
       }
     };
