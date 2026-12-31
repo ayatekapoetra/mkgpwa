@@ -21,14 +21,16 @@
 // site-monitoring), BUKAN crash/undefined. Array kosong (sudah fetch, memang tidak ada data) ->
 // kalimat "Tidak ada data..." (beda dari "Memuat...", sama prinsip slide5LocationNarrative sana).
 
-import { fmtRpShort, fmtRatio, fmtDateShort, shortenCategoryLabel } from './transform';
+import { fmtRpShort, fmtNum, fmtRatio, fmtDateShort, shortenCategoryLabel } from './transform';
 
 function slide1Kpi({ filters, kpi, profitPositive }) {
   if (!kpi) return 'Memuat ringkasan KPI...';
   const profitAbs = fmtRpShort(Math.abs(kpi.profit || 0));
+  // Volume Produksi = kuantitas MT (bukan Rupiah) — pakai fmtNum+" MT", KONSISTEN dgn KpiCard
+  // Page 2 (MobileEvaluasiMiningView.js: `${fmtNum(kpi.volume_produksi)} MT`), BUKAN fmtRpShort.
   return (
     `${profitPositive ? 'PROFIT' : 'RUGI'} ${profitAbs} dari Pendapatan ${fmtRpShort(kpi.total_pendapatan)} \u00b7 ` +
-    `Biaya ${fmtRpShort(kpi.total_biaya)} \u00b7 Volume Produksi ${fmtRpShort(kpi.volume_produksi)} \u2014 ` +
+    `Biaya ${fmtRpShort(kpi.total_biaya)} \u00b7 Volume Produksi ${fmtNum(kpi.volume_produksi)} MT \u2014 ` +
     `Periode ${filters?.start_date} s/d ${filters?.stop_date}`
   );
 }
