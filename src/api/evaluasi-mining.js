@@ -150,7 +150,19 @@ export function decodeEvaluasiMiningSummary(payload) {
     // chart "Biaya Harian" (BE kartu t_e3b54a1c, EvaluasiMiningCalc.assemble() field
     // biaya_breakdown_harian/biaya_breakdown_model_pending). Komponen OPSIONAL -> 0 (BUKAN null)
     // selama model-nya belum lengkap (lihat biayaBreakdownModelPending di bawah), konsisten dgn BE.
-    biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending
+    biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending,
+    // EVALMINING-001-FE-20 (Page 8 Mobile, OverheadBreakdownChart.js): 8 kelompok penyusun
+    // Overhead bulanan (BE-19, field overhead_breakdown, lihat EvaluasiMiningCalc.js §905-907).
+    // nilai_rp/urutan_tampil SUDAH numeric dari BE (bukan sentinel '-') -> nullableNumber(...) ?? 0
+    // aman (konsisten pola mergeDailyWithBiayaBreakdown di atas). Di-sort ulang by urutan_tampil
+    // scr defensif (BE sudah ORDER BY, tapi FE tidak boleh asumsikan urutan response tetap terjaga).
+    overheadBreakdown: (rows.overhead_breakdown || [])
+      .map((item) => ({
+        kelompok: item.kelompok,
+        nilaiRp: nullableNumber(item.nilai_rp) ?? 0,
+        urutanTampil: nullableNumber(item.urutan_tampil) ?? 0
+      }))
+      .sort((a, b) => a.urutanTampil - b.urutanTampil)
   };
 }
 

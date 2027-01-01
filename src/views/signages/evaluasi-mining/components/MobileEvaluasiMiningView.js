@@ -39,6 +39,7 @@ import LiveAlertTicker from '../../site-monitoring/components/LiveAlertTicker';
 import KpiCard from './KpiCard';
 import MobileProfitLossVerticalChart from './MobileProfitLossVerticalChart';
 import DailyComboChart from './DailyComboChart';
+import OverheadBreakdownChart from './OverheadBreakdownChart';
 import MobileSrCard from './MobileSrCard';
 import { fmtRpShort, fmtNum, fmtPct, todayWita } from '../transform';
 import { buildEvaluasiMiningRunningTextSlides } from '../runningTextNarrative';
@@ -109,8 +110,9 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
   const srPitSet = new Set(srRows.map((r) => r.pit));
   const pitProfitLossFiltered = (data?.pit_profit_loss || []).filter((item) => srPitSet.has(item.pit));
 
-  // header+kpi+2 chart P/L+N halaman SR+1 diagram harian
-  const totalPages = 4 + srChunks.length + 1;
+  // header+kpi+2 chart P/L+N halaman SR+1 diagram harian+1 EVALMINING-001-FE-20 (Page 8/8 BARU:
+  // Overhead, stacked bar tunggal 8 kelompok) -> geser page counter "7/7" lama jadi "8/8".
+  const totalPages = 4 + srChunks.length + 2;
   let pageCounter = 0;
   const nextIndex = () => {
     pageCounter += 1;
@@ -311,7 +313,7 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
         </MobilePage>
       ))}
 
-      {/* PAGE terakhir — Diagram Harian (DailyComboChart.js REUSE apa adanya, AC5: warna FINAL
+      {/* PAGE ke-7 — Diagram Harian (DailyComboChart.js REUSE apa adanya, AC5: warna FINAL
           TIDAK disentuh di task ini). */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
@@ -319,6 +321,15 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
               tegak (rotate -90) + label X angka saja + grid vertikal pendamping (AC7).
               Desktop/TV (index.js) TETAP panggil tanpa prop ini -> default false. */}
           <DailyComboChart data={data?.daily || []} compactAxis />
+        </Box>
+      </MobilePage>
+
+      {/* PAGE 8/8 BARU — EVALMINING-001-FE-20: Overhead, 1 stacked bar vertikal tunggal 8
+          kelompok penyusun (field API overhead_breakdown, BE-19). AC2: array kosong -> state
+          "Tidak ada data Overhead untuk periode ini" (handle internal komponen). */}
+      <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
+        <Box sx={{ flex: 1, minHeight: 0 }}>
+          <OverheadBreakdownChart items={data?.overheadBreakdown || []} filters={filters} />
         </Box>
       </MobilePage>
     </Box>
