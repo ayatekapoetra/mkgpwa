@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { Add, Filter, SearchNormal1 } from 'iconsax-react';
 
-import { assetEndpoints, getAssetErrorMessage, runGiroBulkAction, runResourceAction, useAssetContracts, useAssetGiros, useAssetPayments } from 'api/asset-purchases';
+import { assetEndpoints, getAssetErrorMessage, runGiroBulkAction, runResourceAction, useAssetGiros, useAssetPayments } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
@@ -14,18 +14,6 @@ import { date, humanize, money, rowValue } from './presentation';
 import { ResponsiveResourceRows, StateContent, StatusChip } from './shared';
 
 const definitions = {
-  contracts: {
-    title: 'Kontrak Pembiayaan', base: '/asset-financing-contracts', hook: useAssetContracts,
-    createPath: null,
-    statuses: ['DRAFT', 'ACTIVE', 'SUSPENDED', 'RESTRUCTURED', 'SETTLEMENT_PENDING', 'OWNERSHIP_TRANSFER_PENDING', 'COMPLETED', 'DEFAULTED'],
-    columns: [
-      { label: 'Nomor kontrak', render: (row) => <><Typography fontWeight={700}>{rowValue(row, 'contract_number', 'number')}</Typography><Typography variant="caption" color="text.secondary">{row.provider_name || row.financing_provider_name || '-'}</Typography></> },
-      { label: 'Pengajuan', render: (row) => row.purchase_document_number || row.asset_purchase_number || row.asset_purchase_id || '-' },
-      { label: 'Jatuh tempo', render: (row) => date(row.maturity_date) },
-      { label: 'Outstanding', render: (row) => money(row.outstanding_principal ?? row.principal_amount, row.currency_code) },
-      { label: 'Status', render: (row) => <StatusChip status={row.status} /> }
-    ]
-  },
   payments: {
     title: 'Instruksi Pembayaran Aset', base: '/asset-payment-instructions', hook: useAssetPayments,
     createPermission: 'can_create_payment_instruction', createPath: '/asset-payment-instructions/create',
