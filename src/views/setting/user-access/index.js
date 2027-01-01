@@ -24,6 +24,8 @@ import ListDom from './list';
 import FilterDom from './filter';
 import { countActivePerms } from './permission-config';
 import { useGetUserAccess } from 'api/menu';
+import { useUserKaryawan } from 'api/users';
+import { toIdList } from 'utils/id-list';
 
 const breadcrumbLinks = [
   { title: 'Home', to: APP_DEFAULT_PATH },
@@ -82,8 +84,7 @@ const PermissionScreen = () => {
   const theme = useTheme();
   const [openFilter, setOpenFilter] = useState(false);
   const [params, setParams, resetParams] = useFilterStorage('mkg_filter_setting_user_access', {
-    keyword: '',
-    user_id: '',
+    user_id: [],
     menu_id: '',
     submenu_id: '',
     page: 1,
@@ -91,6 +92,7 @@ const PermissionScreen = () => {
   });
 
   const { data, dataLoading, dataError, dataEmpty } = useGetUserAccess(params);
+  const { data: users } = useUserKaryawan();
   const rows = useMemo(() => (Array.isArray(data?.data) ? data.data : []), [data]);
 
   const stats = useMemo(() => {
@@ -108,15 +110,23 @@ const PermissionScreen = () => {
 
   const activeFilters = useMemo(() => {
     const chips = [];
+    // Input keyword sudah dihapus; label ini hanya untuk nilai lama yang masih tersimpan di sessionStorage.
     if (params.keyword) chips.push({ key: 'keyword', label: `Keyword: ${params.keyword}` });
-    if (params.user_id) chips.push({ key: 'user_id', label: `User ID: ${params.user_id}` });
+    toIdList(params.user_id).forEach((id) => {
+      const nama = users?.find((user) => String(user.id) === id)?.nmlengkap;
+      chips.push({ key: 'user_id', id, label: `User: ${nama || `#${id}`}` });
+    });
     if (params.menu_id) chips.push({ key: 'menu_id', label: `Menu ID: ${params.menu_id}` });
     if (params.submenu_id) chips.push({ key: 'submenu_id', label: `Submenu ID: ${params.submenu_id}` });
     return chips;
-  }, [params]);
+  }, [params, users]);
 
-  const clearFilter = (key) => {
-    setParams((prev) => ({ ...prev, [key]: '', page: 1 }));
+  const clearFilter = ({ key, id }) => {
+    setParams((prev) => ({
+      ...prev,
+      [key]: id ? toIdList(prev[key]).filter((item) => item !== id) : '',
+      page: 1
+    }));
   };
 
   if (dataError) {
@@ -250,7 +260,7 @@ const PermissionScreen = () => {
           {activeFilters.length > 0 && (
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ px: 2.5, pt: 2 }}>
               {activeFilters.map((f) => (
-                <Chip key={f.key} size="small" label={f.label} onDelete={() => clearFilter(f.key)} />
+                <Chip key={`${f.key}-${f.id || ''}`} size="small" label={f.label} onDelete={() => clearFilter(f)} />
               ))}
               <Chip
                 size="small"
