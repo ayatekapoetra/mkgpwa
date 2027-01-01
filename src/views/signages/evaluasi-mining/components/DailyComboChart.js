@@ -70,7 +70,11 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // (verifikasi DOM getBoundingClientRect, bukan visual) -> 18 menghilangkan clipping itu.
   // pad.b 30->22: label tanggal tetap di y=H-8 (tidak berubah), jarak ke batas bawah
   // area plot (H-pad.b) masih cukup (>=6px) supaya tidak tumpang tindih garis nol/bar.
-  const pad = { l: compactAxis ? 30 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
+  // EVALMINING-001-FE-15 (owner review, PM vision_analyze): font label sumbu Y/X Mobile
+  // (compactAxis) dinaikkan 10.5->13 krn terlalu kecil dibaca di layar mobile. pad.l
+  // dinaikkan 30->34 supaya teks Y rotated -90 (sekarang lebih tebal krn font lebih besar)
+  // tidak nabrak garis grid/tepi kiri. Desktop/TV (compactAxis=false) TIDAK disentuh.
+  const pad = { l: compactAxis ? 34 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
@@ -88,7 +92,10 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   const yZero = y(0);
   const ticks = 5;
   const tickVals = Array.from({ length: ticks + 1 }, (_, i) => min + (range / ticks) * i);
-  const labelEvery = Math.max(1, Math.ceil(n / 10));
+  // EVALMINING-001-FE-15 (AC3): font label X compactAxis naik 10.5->13 -> teks lebih
+  // lebar, jumlah label ditampilkan dikurangi (n/10 -> n/7) KHUSUS Mobile supaya antar
+  // tanggal tidak berhimpitan. Desktop/TV (compactAxis=false) TETAP n/10, tidak berubah.
+  const labelEvery = compactAxis ? Math.max(1, Math.ceil(n / 7)) : Math.max(1, Math.ceil(n / 10));
 
   const linePoints = (key) => rows.map((r, i) => `${x(i)},${y(r[key])}`).join(' ');
 
@@ -167,7 +174,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                     x={pad.l - 14}
                     y={y(v)}
                     textAnchor="middle"
-                    fontSize="10.5"
+                    fontSize="13"
                     fill={muted}
                     transform={`rotate(-90 ${pad.l - 14} ${y(v)})`}
                   >
@@ -249,7 +256,14 @@ export default function DailyComboChart({ data, compactAxis = false }) {
 
             {rows.map((r, i) =>
               i % labelEvery === 0 ? (
-                <text key={`x${i}`} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10.5" fill={muted}>
+                <text
+                  key={`x${i}`}
+                  x={x(i)}
+                  y={H - 8}
+                  textAnchor="middle"
+                  fontSize={compactAxis ? '13' : '10.5'}
+                  fill={muted}
+                >
                   {compactAxis ? fmtDateNumberOnly(r.date) : fmtDateShort(r.date)}
                 </text>
               ) : null
