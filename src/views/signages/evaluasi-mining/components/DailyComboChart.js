@@ -19,9 +19,21 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { fmtRp, fmtDateShort, fmtDateNumberOnly, niceAxisRange } from '../transform';
+import { fmtRp, fmtDateShort, fmtDateNumberOnly, buildVariableTicks, filterTicksByPixelDistance } from '../transform';
 
 const W = 1400;
+
+// EVALMINING-001-FE-18 (owner 1 Jan 2027, mockup "evalmining-nonlinear-scale-v3.png" disetujui):
+// sumbu Y jadi skala POWER non-linear -- nilai kecil dapat ruang visual lebih besar (mudah
+// dibedakan), nilai besar/outlier dimampatkan. fwd(v) = sign(v)*|v|^P, P<1 (default 0.58, dipakai
+// di mockup yg disetujui owner). HARUS dipakai KONSISTEN di semua elemen yg posisinya bergantung
+// pada y(v) (bar stack, garis Pemasukan/Profit-Loss, garis nol, grid & label) supaya data TETAP
+// akurat diplot -- yang berubah cuma SKALA PIKSEL, bukan nilai datanya (AC1/AC5).
+const SCALE_POWER = 0.58;
+const fwd = (v) => {
+  const n = Number(v) || 0;
+  return Math.sign(n) * Math.pow(Math.abs(n), SCALE_POWER);
+};
 
 // Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
 // EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027): susunan & palet DIROTASI TOTAL jadi
@@ -106,14 +118,27 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // Skala gabungan: Pemasukan (garis), Profit/Loss (garis, bisa negatif) dan total Biaya
   // (jumlah komponen stacked bar, lihat COST_COMPONENTS) HARUS berbagi satu sumbu Y supaya
   // overlay-nya proporsional.
-  const allValues = rows.flatMap((r) => [r.income, r.profit, r.biaya?.total]);
-  const { min, max } = niceAxisRange(allValues, { margin: 1.15 });
-  const range = max - min || 1;
-  const y = (v) => pad.t + innerH - ((v - min) / range) * innerH;
+  // EVALMINING-001-FE-18: rentang data mentah (rawMin/rawMax, + margin headroom 1.15 spt
+  // niceAxisRange lama) dipakai sbg batas atas/bawah skala SETELAH ditransform fwd() (power
+  // scale) -- y(v) jadi interpolasi LINEAR di ruang fwd(), bukan di ruang nilai asli lagi.
+  const allValues = rows
+    .flatMap((r) => [r.income, r.profit, r.biaya?.total])
+    .filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v)))
+    .map(Number);
+  const rawMaxData = allValues.length ? Math.max(...allValues) : 0;
+  const rawMinData = allValues.length ? Math.min(...allValues) : 0;
+  const max = Math.max(rawMaxData, 0) * 1.15 || 1;
+  const min = Math.min(rawMinData, 0) * 1.15;
+  const fMax = fwd(max);
+  const fMin = fwd(min);
+  const fRange = fMax - fMin || 1;
+  const y = (v) => pad.t + innerH - ((fwd(v) - fMin) / fRange) * innerH;
   const x = (i) => pad.l + slot * i + slot / 2;
   const yZero = y(0);
-  const ticks = 5;
-  const tickVals = Array.from({ length: ticks + 1 }, (_, i) => min + (range / ticks) * i);
+  // AC2: ticks non-uniform dihitung OTOMATIS dari rentang data aktual (bukan hardcode) lalu
+  // AC4: disaring supaya jarak piksel antar tick (hasil power-transform) >=24px (anti-overlap
+  // label rotated -90deg). Dipanggil ulang tiap render krn rawMin/rawMax berubah per filter.
+  const tickVals = filterTicksByPixelDistance(buildVariableTicks(min, max), y, 24);
   // EVALMINING-001-FE-15 (AC3): font label X compactAxis naik 10.5->13 -> teks lebih
   // lebar, jumlah label ditampilkan dikurangi (n/10 -> n/7) KHUSUS Mobile supaya antar
   // tanggal tidak berhimpitan. Desktop/TV (compactAxis=false) TETAP n/10, tidak berubah.
@@ -186,6 +211,12 @@ export default function DailyComboChart({ data, compactAxis = false }) {
         <Stack spacing={0}>
           <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Diagram Harian</Typography>
           <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Biaya vs Pemasukan vs Profit/Loss</Typography>
+          {/* EVALMINING-001-FE-18 (AC6, owner 1 Jan 2027): catatan kecil supaya user tidak
+              salah tafsir jarak visual sumbu Y = proporsional nilai (skala sekarang NON-LINEAR,
+              power scale -- nilai kecil diberi ruang lebih besar, nilai besar dimampatkan). */}
+          <Typography sx={{ fontSize: 9.5, color: muted, fontStyle: 'italic', lineHeight: 1.1, mt: 0.15 }}>
+            *Skala sumbu Y non-linear — jarak visual tidak proporsional dgn nilai
+          </Typography>
         </Stack>
         <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap rowGap={0.25}>
           <LegendDot color={INCOME_LINE_COLOR} label="Pemasukan" shape="line" glow />

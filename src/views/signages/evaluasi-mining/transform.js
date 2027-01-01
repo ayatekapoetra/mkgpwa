@@ -143,3 +143,138 @@ export function niceAxisRange(values, { ticks = 5, margin = 1.15 } = {}) {
   const min = Math.min(rawMin, 0) * margin;
   return { min, max };
 }
+
+// EVALMINING-001-FE-18 (owner 1 Jan 2027, mockup "evalmining-nonlinear-scale-v3.png" disetujui):
+// skala sumbu Y jadi NON-LINEAR (power scale) -- lihat fwd(v) di DailyComboChart.js. niceAxisRange
+// di atas TIDAK dipakai lagi utk generate ticks (hanya linear), diganti buildVariableTicks di bawah
+// yang generate ticks non-uniform (step kecil di rentang rendah, step besar di rentang tinggi),
+// dihitung OTOMATIS dari rawMin/rawMax data aktual tiap render (BUKAN hardcode nilai bulan tertentu).
+
+/** Bulatkan ke angka "enak dibaca" terdekat (1/1.5/2/2.5/3/4/5/7.5/10 x 10^n), jaga tanda. */
+function roundNice(v) {
+  if (!Number.isFinite(v) || v === 0) return 0;
+  const sign = Math.sign(v);
+  const abs = Math.abs(v);
+  const mag = Math.pow(10, Math.floor(Math.log10(abs)));
+  const norm = abs / mag;
+  let niceNorm;
+  if (norm <= 1) niceNorm = 1;
+  else if (norm <= 1.5) niceNorm = 1.5;
+  else if (norm <= 2) niceNorm = 2;
+  else if (norm <= 2.5) niceNorm = 2.5;
+  else if (norm <= 3) niceNorm = 3;
+  else if (norm <= 4) niceNorm = 4;
+  else if (norm <= 5) niceNorm = 5;
+  else if (norm <= 7.5) niceNorm = 7.5;
+  else niceNorm = 10;
+  return sign * niceNorm * mag;
+}
+
+/**
+ * Bangun ticks non-uniform utk skala power (AC2): step BERTAMBAH dari 0 menuju rawMax/rawMin --
+ * step kecil dulu (detail di rentang rendah, nilai kecil lebih sering muncul/penting dibedakan),
+ * lalu step membesar progresif (rentang tinggi dimampatkan scr visual lewat fwd(), jadi ticks boleh
+ * lebih jarang scr NILAI di sana). Bekerja generik utk sembarang rawMin/rawMax (tidak hardcode
+ * array), dipanggil ulang tiap render dgn rentang data filter aktif. Hasil BELUM final -- pemanggil
+ * (DailyComboChart.js) WAJIB collision-check via posisi piksel fwd() (AC4) sebelum dirender.
+ */
+export function buildVariableTicks(rawMin, rawMax) {
+  const max = Math.max(Number(rawMax) || 0, 0);
+  const min = Math.min(Number(rawMin) || 0, 0);
+  if (max <= 0 && min >= 0) return [0]; // semua data 0/kosong -> 1 tick saja, hindari noise
+  const posTicks = [];
+  const negTicks = [];
+
+  if (max > 0) {
+    const unit = Math.pow(10, Math.floor(Math.log10(max)));
+    // step progresif dlm kelipatan unit: kecil(1/5) dulu utk detail rendah, lalu membesar.
+    const stepMultipliers = [1 / 5, 1 / 5, 1 / 10, 1 / 4, 1 / 4, 1 / 3, 1 / 3, 1 / 2, 1 / 2, 1, 1, 1, 1, 1];
+    let cur = 0;
+    let idx = 0;
+    while (cur < max && idx < stepMultipliers.length + 20 && posTicks.length < 24) {
+      cur += unit * stepMultipliers[Math.min(idx, stepMultipliers.length - 1)];
+      posTicks.push(cur);
+      idx += 1;
+    }
+    // pastikan tick terakhir melewati rawMax (puncak data tetap kebagian ruang/headroom).
+    if (!posTicks.length || posTicks[posTicks.length - 1] < max) {
+      const candidate = roundNice(max * 1.08);
+      if (!posTicks.length || candidate > posTicks[posTicks.length - 1]) posTicks.push(candidate);
+    }
+    // clamp tick terakhir ke max persis -- step generik bisa overshoot tipis melewati max,
+    // yg kalau dibiarkan bikin tick dirender DI LUAR area plot (y < pad.t) krn fwd(range)
+    // dipakai sbg batas atas skala. max di sini SUDAH termasuk margin headroom pemanggil.
+    if (posTicks.length) posTicks[posTicks.length - 1] = Math.min(posTicks[posTicks.length - 1], max);
+  }
+
+  if (min < 0) {
+    const absMin = Math.abs(min);
+    const unit = Math.pow(10, Math.floor(Math.log10(absMin)));
+    // sisi negatif: step lebih kecil/rapat krn rentang negatif biasanya lebih sempit dari positif.
+    const stepMultipliers = [1 / 5, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 1, 1, 1];
+    let cur = 0;
+    let idx = 0;
+    while (cur > min && idx < stepMultipliers.length + 20 && negTicks.length < 24) {
+      cur -= unit * stepMultipliers[Math.min(idx, stepMultipliers.length - 1)];
+      negTicks.push(cur);
+      idx += 1;
+    }
+    if (!negTicks.length || negTicks[negTicks.length - 1] > min) {
+      const candidate = -roundNice(absMin * 1.08);
+      if (!negTicks.length || candidate < negTicks[negTicks.length - 1]) negTicks.push(candidate);
+    }
+    // clamp simetris sisi negatif (lihat komentar clamp sisi positif di atas).
+    if (negTicks.length) negTicks[negTicks.length - 1] = Math.max(negTicks[negTicks.length - 1], min);
+  }
+
+  return [...negTicks.reverse(), 0, ...posTicks];
+}
+
+/**
+ * Saring ticks (AC4) berdasar jarak piksel NYATA (hasil yFn, yg sudah lewat power-transform fwd())
+ * supaya tidak overlap (min 24px, ruang label rotated -90deg font 11px hasil FE-17). Jalan dari 0
+ * ke luar scr terpisah tiap sisi (positif/negatif) supaya tick yg dibuang konsisten yg PALING DEKAT
+ * dgn tetangga yg sudah dipertahankan, bukan penghapusan acak.
+ */
+export function filterTicksByPixelDistance(ticks, yFn, minDist = 24) {
+  const unique = Array.from(new Set((ticks || []).filter((v) => Number.isFinite(v)))).sort((a, b) => a - b);
+  const pos = unique.filter((v) => v > 0);
+  const neg = unique.filter((v) => v < 0).sort((a, b) => b - a); // terdekat ke 0 duluan
+  const y0 = yFn(0);
+
+  const keptPos = [];
+  let lastY = y0;
+  pos.forEach((v) => {
+    const py = yFn(v);
+    if (Math.abs(py - lastY) >= minDist) {
+      keptPos.push(v);
+      lastY = py;
+    }
+  });
+
+  const keptNeg = [];
+  lastY = y0;
+  neg.forEach((v) => {
+    const py = yFn(v);
+    if (Math.abs(py - lastY) >= minDist) {
+      keptNeg.push(v);
+      lastY = py;
+    }
+  });
+
+  let result = [...keptNeg.reverse(), 0, ...keptPos];
+  // AC5/target 6-9 ticks: kalau masih kelebihan (data sangat landai), buang tiap tick kedua dari
+  // yang BUKAN 0/ujung (pertahankan sebaran, bukan cuma ujung) sampai <=9.
+  while (result.length > 9) {
+    const zeroIdx = result.indexOf(0);
+    let removed = false;
+    for (let i = result.length - 2; i > 0; i -= 1) {
+      if (i === zeroIdx) continue;
+      result = result.slice(0, i).concat(result.slice(i + 1));
+      removed = true;
+      break;
+    }
+    if (!removed) break;
+  }
+  return result;
+}
