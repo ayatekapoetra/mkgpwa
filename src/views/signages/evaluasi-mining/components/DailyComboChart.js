@@ -18,7 +18,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { fmtRp, fmtDateShort, fmtDateNumberOnly, niceAxisRange } from '../transform';
 
 const W = 1400;
@@ -51,6 +51,14 @@ export default function DailyComboChart({ data, compactAxis = false }) {
 
   const containerRef = useRef(null);
   const [hover, setHover] = useState(null); // { index, left, top }
+  // EVALMINING-001-FE-16 (owner 1 Jan 2027): SVG preserveAspectRatio="none" membuat scaleX
+  // != scaleY saat container Mobile tidak proporsional dgn viewBox (1400x380) -> SEMUA <text>
+  // axis (yg ikut koordinat SVG) ikut ter-distorsi non-uniform (digit jadi garis tipis).
+  // renderScale = rasio real render (getBoundingClientRect) vs viewBox, diukur via
+  // ResizeObserver supaya re-hitung saat resize/orientation change. HANYA dipakai saat
+  // compactAxis=true (Mobile) -> Desktop/TV (compactAxis=false) TIDAK diukur/disentuh sama
+  // sekali (AC4: 0 regresi), transform text Desktop/TV tetap undefined seperti sebelumnya.
+  const [renderScale, setRenderScale] = useState({ sx: 1, sy: 1 });
 
   const rows = data || [];
   const H = 380;
@@ -98,6 +106,49 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   const labelEvery = compactAxis ? Math.max(1, Math.ceil(n / 7)) : Math.max(1, Math.ceil(n / 10));
 
   const linePoints = (key) => rows.map((r, i) => `${x(i)},${y(r[key])}`).join(' ');
+
+  // EVALMINING-001-FE-16: ukur ukuran render NYATA container (bukan viewBox) via
+  // ResizeObserver, hanya saat compactAxis=true (Mobile) -> Desktop/TV tidak pernah
+  // memanggil setRenderScale sama sekali, sehingga transform axis-nya tetap undefined
+  // (identik perilaku sebelum fix ini, AC4).
+  useLayoutEffect(() => {
+    if (!compactAxis) return undefined;
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setRenderScale((prev) => {
+          const sx = rect.width / W;
+          const sy = rect.height / H;
+          if (Math.abs(prev.sx - sx) < 0.0005 && Math.abs(prev.sy - sy) < 0.0005) return prev;
+          return { sx, sy };
+        });
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [compactAxis, rows.length]);
+
+  // AC1: koreksi scale non-uniform HANYA utk <text> axis (Mobile). invSx/invSy = 1/scaleX,
+  // 1/scaleY -> membangun transform anchor-centered supaya glyph tetap proporsional walau
+  // viewBox di-stretch non-uniform (derivasi: net visual scale jadi 1:1 di sekitar anchor,
+  // lihat komentar kartu t_8f89d0b0). Bekerja utk fontSize berapapun (13 hasil FE-15,
+  // bukan hardcode 10.5 lama) krn koreksi murni berdasar rasio render vs viewBox.
+  const invSx = 1 / (renderScale.sx || 1);
+  const invSy = 1 / (renderScale.sy || 1);
+  // Teks TANPA rotasi (sumbu X Mobile): scale lokal (invSx, invSy) di sekitar anchor (ax,ay)
+  // SEBELUM viewBox transform -> net scale di layar = 1 (tidak gepeng/melar).
+  const axisTextTransform = (ax, ay) =>
+    `translate(${ax} ${ay}) scale(${invSx} ${invSy}) translate(${-ax} ${-ay})`;
+  // Teks DIROTASI -90 (sumbu Y Mobile): rotasi menukar sumbu lokal x<->y SEBELUM viewBox
+  // transform menstretch, jadi faktor koreksi jg ditukar (invSy utk x, invSx utk y) supaya
+  // hasil akhir tetap scale seragam meski sudah dirotasi. rotate() TETAP di luar, anchor sama.
+  const axisTextTransformRotated = (ax, ay) =>
+    `rotate(-90 ${ax} ${ay}) translate(${ax} ${ay}) scale(${invSy} ${invSx}) translate(${-ax} ${-ay})`;
 
   const showTooltip = (index, evt) => {
     const el = containerRef.current;
@@ -176,7 +227,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                     textAnchor="middle"
                     fontSize="13"
                     fill={muted}
-                    transform={`rotate(-90 ${pad.l - 14} ${y(v)})`}
+                    transform={axisTextTransformRotated(pad.l - 14, y(v))}
                   >
                     {fmtRp(v / 1e6, 0).replace('Rp ', '')} Jt
                   </text>
@@ -263,6 +314,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                   textAnchor="middle"
                   fontSize={compactAxis ? '13' : '10.5'}
                   fill={muted}
+                  transform={compactAxis ? axisTextTransform(x(i), H - 8) : undefined}
                 >
                   {compactAxis ? fmtDateNumberOnly(r.date) : fmtDateShort(r.date)}
                 </text>
