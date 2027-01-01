@@ -16,7 +16,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useViewMode } from 'contexts/ViewModeContext';
 import ViewModeSwitcher from 'components/ViewModeSwitcher';
 import { useEvaluasiMiningFilterOptions, useEvaluasiMiningSummary, evaluasiMiningErrorMessage } from 'api/evaluasi-mining';
@@ -66,6 +66,38 @@ export default function EvaluasiMiningScreen() {
   const kpi = data?.kpi || {};
   const profitPositive = (kpi.profit || 0) >= 0;
   const mobile = viewMode === 'mobile';
+
+  // EVALMINING-001-FE-25 (owner 1 Jan 2027 WITA): ukur baris NYATA (getBoundingClientRect)
+  // StrippingRatioTable via ref DOM biasa (TIDAK mengubah StrippingRatioTable.js — scope murni
+  // file ini + ProfitLossBarCard.js, AC7) supaya posisi Y tiap bar "Profit/Loss per Lokasi Pit"
+  // bisa disamakan PERSIS dgn posisi Y tiap baris tabel SR yg sejajar (AC1). offsetTop = jarak
+  // dari atas Box pembungkus SR ke atas baris tabel PERTAMA (tbody tr), rowHeight = tinggi nyata
+  // 1 baris tabel (px layar, AC2/AC5). Diukur ulang saat resize (ResizeObserver) & saat jumlah
+  // baris SR berubah (data?.sr_rows.length) supaya tetap akurat kalau data SR berubah.
+  const srBoxRef = useRef(null);
+  const [srRowMetrics, setSrRowMetrics] = useState({ rowCenterY: undefined, rowHeight: undefined });
+  const srRowCount = (data?.sr_rows || []).length;
+  useLayoutEffect(() => {
+    const el = srBoxRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const rows = el.querySelectorAll('tbody tr');
+      if (!rows.length) return;
+      const firstRect = rows[0].getBoundingClientRect();
+      const rowHeight = firstRect.height;
+      const rowCenterY = firstRect.top + rowHeight / 2;
+      if (rowHeight > 0) {
+        setSrRowMetrics((prev) =>
+          Math.abs((prev.rowCenterY || 0) - rowCenterY) < 0.5 && Math.abs((prev.rowHeight || 0) - rowHeight) < 0.5 ? prev : { rowCenterY, rowHeight }
+        );
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [srRowCount, mobile]);
 
   // EVALMINING-001-FE-5 (owner approve mockup mobile 6-halaman, 31 Des 2026 WITA; gap report
   // "Tidak sesuai mockupnya tadi per page" dikonfirmasi langsung owner di staging): mode Mobile
@@ -220,9 +252,24 @@ export default function EvaluasiMiningScreen() {
     // nama pit yang sudah tampil di StrippingRatioTable. "per Jenis Muatan" turun ke bawah,
     // mengisi sisa ruang ('1 1 auto') selaras DailyComboChart. Mobile TIDAK terdampak (early
     // return di atas memakai MobileEvaluasiMiningView, JSX ini cuma utk Desktop/TV).
+    //
+    // EVALMINING-001-FE-25 (owner 1 Jan 2027 WITA): flex-basis fixed '42%' (FE-24) DIGANTI
+    // '0 0 auto' (tinggi mengikuti KONTEN NYATA: pad.t (hasil ukur SR) + rowH_FIXED*n + pad.b)
+    // supaya kartu BISA MEMBESAR kalau jumlah pit bertambah (AC6) TANPA overflow/terpotong —
+    // sibling "Jenis Muatan" (flex '1 1 auto') otomatis menyusut mengisi sisa ruang saat kartu
+    // Lokasi Pit ini tumbuh. StrippingRatioTable (rightColumn) disamakan jg jadi '0 0 auto'
+    // (lihat komentar di rightColumn) supaya KEDUANYA tumbuh BERSAMA & tetap segaris (AC1) utk
+    // jumlah pit berapapun, bukan cuma n=3 (kasus default saat ini).
     <Stack spacing={1} sx={{ height: mobile ? 'auto' : '100%', minHeight: 0 }}>
-      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '0 0 42%' }}>
-        <ProfitLossBarCard title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} showCategoryLabel={false} />
+      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '0 0 auto' }}>
+        <ProfitLossBarCard
+          title="Profit / Loss per Lokasi Pit"
+          items={data?.pit_profit_loss || []}
+          showCategoryLabel={false}
+          showCaption={false}
+          fixedRowH={srRowMetrics.rowHeight}
+          targetRowCenterY={srRowMetrics.rowCenterY}
+        />
       </Box>
       <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
         <ProfitLossBarCard title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
@@ -232,7 +279,13 @@ export default function EvaluasiMiningScreen() {
 
   const rightColumn = (
     <Stack spacing={1} sx={{ height: mobile ? 'auto' : '100%', minHeight: 0 }}>
-      <Box sx={{ minHeight: mobile ? 320 : 0, flex: mobile ? 'none' : '0 0 42%' }}>
+      {/* EVALMINING-001-FE-25: '0 0 42%' (FE-24) -> '0 0 auto' — lihat komentar leftColumn di
+          atas: SR table kini tumbuh mengikuti jumlah baris NYATA (sinkron dgn kartu Lokasi Pit
+          di sebelahnya yg memakai rowH sama) alih-alih dipaksa 42% tetap (yg dulu bisa bikin
+          scroll internal tersembunyi kalau pit bertambah, dan TIDAK tumbuh sinkron dgn bar chart
+          di sebelahnya). StrippingRatioTable.js SENDIRI TIDAK disentuh (AC7) — hanya Box
+          pembungkusnya di index.js ini yg berubah strategi sizing-nya. */}
+      <Box ref={srBoxRef} sx={{ minHeight: mobile ? 320 : 0, flex: mobile ? 'none' : '0 0 auto' }}>
         <StrippingRatioTable rows={data?.sr_rows || []} total={data?.sr_total} />
       </Box>
       <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
