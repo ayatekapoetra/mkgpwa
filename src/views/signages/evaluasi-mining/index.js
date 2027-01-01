@@ -221,7 +221,7 @@ export default function EvaluasiMiningScreen() {
     // mengisi sisa ruang ('1 1 auto') selaras DailyComboChart. Mobile TIDAK terdampak (early
     // return di atas memakai MobileEvaluasiMiningView, JSX ini cuma utk Desktop/TV).
     <Stack spacing={1} sx={{ height: mobile ? 'auto' : '100%', minHeight: 0 }}>
-      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '0 0 auto', maxHeight: mobile ? 'none' : '42%' }}>
+      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '0 0 42%' }}>
         <ProfitLossBarCard title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} showCategoryLabel={false} />
       </Box>
       <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
@@ -232,7 +232,7 @@ export default function EvaluasiMiningScreen() {
 
   const rightColumn = (
     <Stack spacing={1} sx={{ height: mobile ? 'auto' : '100%', minHeight: 0 }}>
-      <Box sx={{ minHeight: mobile ? 320 : 0, flex: mobile ? 'none' : '0 0 auto', maxHeight: mobile ? 'none' : '42%' }}>
+      <Box sx={{ minHeight: mobile ? 320 : 0, flex: mobile ? 'none' : '0 0 42%' }}>
         <StrippingRatioTable rows={data?.sr_rows || []} total={data?.sr_total} />
       </Box>
       <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
