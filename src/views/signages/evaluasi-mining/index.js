@@ -271,7 +271,19 @@ export default function EvaluasiMiningScreen() {
           targetRowCenterY={srRowMetrics.rowCenterY}
         />
       </Box>
-      <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
+      {/* EVALMINING-001-FE-26 (PM review FE-25 ditemukan valid): "Lokasi Pit" (sibling di atas)
+          sekarang '0 0 auto' dan BISA TUMBUH mengikuti jumlah pit (FE-25, AC6) — saat pit
+          banyak (mis. n=10) sisa ruang utk kartu "Jenis Muatan" ini bisa SANGAT KECIL, padahal
+          ProfitLossBarCard.js sendiri pakai Paper height:'auto' (svg tinggi = rowH_FIXED*n,
+          TIDAK ikut menyusut mengikuti box, by design AC2/AC5 FE-25 — anti-scale). Tanpa
+          overflow-y di SINI, kelebihan tinggi itu "melukis" keluar Box lalu DIPOTONG diam-diam
+          oleh overflow:'hidden' level halaman (AC6 dilarang). Fix: overflowY:'auto' pada Box
+          pembungkus ini SAJA (bukan ubah ProfitLossBarCard.js/strategi flex Lokasi Pit-SR yg
+          sudah benar, diff minimal) — kalau grade-muatan banyak & ruang sempit, kartu ini
+          scroll INTERNAL (AC1), bukan terpotong tak terlihat. DailyComboChart (rightColumn)
+          TIDAK perlu fix sama: Paper-nya height:'100%' + svg width/height:'100%' (scale
+          proporsional ke box, tidak content-sized) — tidak overflow secara desain. */}
+      <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto', overflowY: mobile ? 'visible' : 'auto' }}>
         <ProfitLossBarCard title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
       </Box>
     </Stack>
