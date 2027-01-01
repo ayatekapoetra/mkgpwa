@@ -1,6 +1,6 @@
 'use client';
 
-// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Biaya (breakdown) vs Profit/Loss" —
+// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Biaya vs Profit/Loss" —
 // border tipis abu-abu DATAR (tanpa glow).
 // R9: sumbu Y WAJIB render rentang negatif penuh (ymin = min(data,0)*margin, TIDAK clip di 0).
 // Sumbu X tanggal TANPA caption tambahan di bawah skala (area chart dimaksimalkan, lihat mockup).
@@ -24,19 +24,19 @@ import { fmtRp, fmtDateShort, fmtDateNumberOnly, niceAxisRange } from '../transf
 const W = 1400;
 
 // Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
-// EVALMINING-001-FE-5 (owner approve mockup mobile 31 Des 2026): palet disamakan dgn mockup mobile
-// yang sudah disetujui — Sewa=hijau, Solar=abu-abu, Standby=kuning, Overhead=biru, Lainnya=pink.
+// EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027): susunan & palet DIROTASI TOTAL jadi
+// 7 komponen (Sewa dipecah jadi Sewa HE + Sewa DT, field API baru dari BE-17 sewa_he_rp/sewa_dt_rp).
+// Mapping warna lama TIDAK dipakai lagi — mis. Sparepart dulu ungu jadi kuning, Standby dulu
+// kuning jadi biru, Overhead dulu biru jadi pink, Lainnya dulu pink jadi ungu. Garis Pemasukan
+// & Profit/Loss TIDAK berubah (lihat INCOME_LINE_COLOR/PROFIT_LINE_COLOR di bawah).
 const COST_COMPONENTS = [
-  { key: 'sewa', label: 'Sewa (alat)', color: '#00e676' },
+  { key: 'sewaHe', label: 'Sewa HE', color: '#00c853' },
+  { key: 'sewaDt', label: 'Sewa DT', color: '#00e676' },
   { key: 'solar', label: 'Solar', color: '#90a4ae' },
-  { key: 'standby', label: 'Standby', color: '#ffca28' },
-  { key: 'overhead', label: 'Overhead', color: '#2979ff' },
-  { key: 'lainnya', label: 'Lainnya', color: '#ff4fa3' },
-  // EVALMINING-001-FE-12 (gap QA AC2, t_6159b01a): field BE sparepart_rp sudah benar & terisi
-  // (owner keputusan #3, kartu t_b5616642) tapi belum ada kategori chart-nya -> ditambahkan
-  // paling atas stacking, warna ungu neon #b388ff (disetujui owner 31 Des 2026), 5 warna
-  // existing TIDAK diubah.
-  { key: 'sparepart', label: 'Sparepart', color: '#b388ff' }
+  { key: 'sparepart', label: 'Sparepart', color: '#ffca28' },
+  { key: 'standby', label: 'Standby', color: '#2979ff' },
+  { key: 'overhead', label: 'Overhead', color: '#ff4fa3' },
+  { key: 'lainnya', label: 'Lainnya', color: '#b388ff' }
 ];
 
 // Garis Pemasukan & Profit/Loss: solid + efek neon glow (drop-shadow), sesuai mockup mobile disetujui.
@@ -60,7 +60,17 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // "999,9 Jt" penuh -> pad.l dikecilkan khusus utk compactAxis supaya area plot lebih
   // lega (tidak ada alasan menyisakan ruang kosong besar di kiri). Desktop/TV TIDAK
   // disentuh (pad.l tetap 64 saat compactAxis=false, behavior identik dgn sebelumnya).
-  const pad = { l: compactAxis ? 30 : 64, r: 16, t: 14, b: 30 };
+  // EVALMINING-001-FE-14 (owner 1 Jan 2027, AC8/AC10): pad.t/pad.b dipadatkan supaya area
+  // plot lebih tinggi — fontSize label axis (10.5, lihat <text> di bawah) TIDAK disentuh.
+  // pad.t untuk Desktop/TV (compactAxis=false, label horizontal) dikecilkan 14->10 (slack
+  // lama lebih besar dari perlu, terverifikasi 0 clipping via getBoundingClientRect).
+  // pad.t untuk Mobile (compactAxis=true, label ROTATE -90 -> lebar teks jadi tinggi visual)
+  // TETAP dinaikkan jadi 18 (bukan diturunkan) karena rotasi butuh ruang vertikal lebih besar
+  // drpd horizontal; nilai 14 lama & 10 sempat terbukti clip tipis di tick tertinggi
+  // (verifikasi DOM getBoundingClientRect, bukan visual) -> 18 menghilangkan clipping itu.
+  // pad.b 30->22: label tanggal tetap di y=H-8 (tidak berubah), jarak ke batas bawah
+  // area plot (H-pad.b) masih cukup (>=6px) supaya tidak tumpang tindih garis nol/bar.
+  const pad = { l: compactAxis ? 30 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
@@ -95,10 +105,16 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   return (
     <Paper
       variant="outlined"
-      sx={{ borderColor: gridColor, boxShadow: 'none', bgcolor: dark ? '#0c1a29' : theme.palette.background.paper, borderRadius: 1.5, p: 1.25, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      sx={{ borderColor: gridColor, boxShadow: 'none', bgcolor: dark ? '#0c1a29' : theme.palette.background.paper, borderRadius: 1.5, p: 1, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.5 }}>
-        <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800 }}>Diagram Harian — Biaya (breakdown) vs Pemasukan vs Profit/Loss</Typography>
+      {/* EVALMINING-001-FE-14 (owner, AC8): Paper p 1.25->1 & header mb 0.5->0.25 & title
+          lineHeight dirapatkan -> memadatkan ruang vertikal non-plot (BUKAN fontSize axis)
+          supaya area chart di bawah bisa lebih tinggi tanpa menyentuh font label skala. */}
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.25 }}>
+        <Stack spacing={0}>
+          <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Diagram Harian</Typography>
+          <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Biaya vs Pemasukan vs Profit/Loss</Typography>
+        </Stack>
         <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap rowGap={0.25}>
           <LegendDot color={INCOME_LINE_COLOR} label="Pemasukan" shape="line" glow />
           <LegendDot color={PROFIT_LINE_COLOR} label="Profit/Loss" shape="line" glow />
@@ -121,7 +137,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
             preserveAspectRatio="none"
             sx={{ width: '100%', height: '100%', display: 'block' }}
             role="img"
-            aria-label="Diagram harian biaya breakdown vs pemasukan vs profit/loss"
+            aria-label="Diagram harian biaya vs pemasukan vs profit/loss"
           >
             <defs>
               <filter id="glowIncome" x="-60%" y="-60%" width="220%" height="220%">

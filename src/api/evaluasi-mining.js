@@ -84,10 +84,16 @@ function mapSrRow(row) {
 // EVALMINING-001-FE-4: gabungkan diagram_harian (income/outcome/profit, sudah ada) dengan
 // biaya_breakdown_harian (BE kartu t_e3b54a1c, field per hari: tanggal, sewa_rp, solar_rp,
 // standby_rp, overhead_rp, lainnya_rp, sparepart_rp, total_rp) by TANGGAL -> satu baris `daily`
-// per tanggal berisi { date, income, outcome, profit, biaya:{sewa,solar,standby,overhead,lainnya,sparepart,total} }
-// dipakai DailyComboChart utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null —
-// lihat EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
+// per tanggal berisi { date, income, outcome, profit, biaya:{...,total} } dipakai DailyComboChart
+// utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null — lihat
+// EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
 // dan tidak menyamarkan data hilang jadi "-" (beda dgn kpi/grade yang memang pakai sentinel '-').
+//
+// EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027, chart jadi 7 komponen): field
+// sewa_rp dipecah BE-17 (t_30e2676c, SHA cf80b98c) jadi sewa_he_rp + sewa_dt_rp -> di-map jadi
+// DUA key terpisah sewaHe/sewaDt (sewa_rp lama tetap ada di response sbg backward-compat, tidak
+// dipakai lagi di sini). total tetap dari total_rp BE (sudah termasuk HE+DT, lihat AC5 — tidak
+// ada double-count krn BE yg menjumlahkan, bukan FE).
 function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
   const breakdownByDate = new Map((biayaBreakdownHarian || []).map((item) => [item.tanggal, item]));
   return (diagramHarian || []).map((item) => {
@@ -98,14 +104,13 @@ function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
       outcome: nullableNumber(item.outcome_rp),
       profit: nullableNumber(item.profit_loss_rp),
       biaya: {
-        sewa: nullableNumber(b?.sewa_rp) ?? 0,
+        sewaHe: nullableNumber(b?.sewa_he_rp) ?? 0,
+        sewaDt: nullableNumber(b?.sewa_dt_rp) ?? 0,
         solar: nullableNumber(b?.solar_rp) ?? 0,
+        sparepart: nullableNumber(b?.sparepart_rp) ?? 0,
         standby: nullableNumber(b?.standby_rp) ?? 0,
         overhead: nullableNumber(b?.overhead_rp) ?? 0,
         lainnya: nullableNumber(b?.lainnya_rp) ?? 0,
-        // EVALMINING-001-FE-12 (gap QA AC2, t_6159b01a): sparepart_rp sudah ada & benar di BE
-        // (owner keputusan #3, kartu t_b5616642) tapi belum di-map ke objek chart -> ditambahkan.
-        sparepart: nullableNumber(b?.sparepart_rp) ?? 0,
         total: nullableNumber(b?.total_rp) ?? 0
       }
     };
