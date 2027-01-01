@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ArrowDown2, ArrowSwapHorizontal, CardTick, MoneySend, ReceiptText, Refresh2, Shield, TickCircle, Wallet3 } from 'iconsax-react';
 import moment from 'moment';
 import Link from 'next/link';
-import { Alert, Box, Button, Dialog, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Dialog, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
 
 import { assetEndpoints, getAssetErrorMessage, isVersionConflict, reversePaymentInstruction, runResourceAction, useAssetContract, useAssetGiro, useAssetPayment } from 'api/asset-purchases';
 import { openNotification } from 'api/notification';
@@ -14,6 +14,7 @@ import LoadingScreen from 'components/screens/LoadingScreen';
 import ErrorScreen from 'components/screens/ErrorScreen';
 import { APP_DEFAULT_PATH } from 'config';
 import useUser from 'hooks/useUser';
+import InstallmentList, { canPayContract, isPayableInstallment, payHref, PAYABLE_CONTRACT_STATUSES } from './installment-list';
 import { date, humanize, money, rowValue } from './presentation';
 import { StatusChip } from './shared';
 
@@ -177,30 +178,21 @@ const fieldValue = (row, key, value) => {
 };
 
 /** Jadwal aktif (bukan RESTRUCTURED) + riwayat versi yang diganti restrukturisasi. */
-/** Kontrak yang menerima pembayaran angsuran. */
-const PAYABLE_CONTRACT_STATUSES = ['ACTIVE', 'RESTRUCTURED', 'SUSPENDED', 'SETTLEMENT_PENDING'];
-const PAYABLE_INSTALLMENT = (item) => !['RESTRUCTURED', 'PAID', 'WAIVED', 'CANCELLED'].includes(item.status) && Number(item.outstanding_amount) > 0;
-const payHref = (contract, installmentId) => `/asset-payment-instructions/create?purchase=${contract.purchase_id || contract.asset_purchase_id}&contract=${contract.id}${installmentId ? `&installment=${installmentId}` : ''}`;
-
 function InstallmentSchedule({ contract, canPay = false }) {
   const [showHistory, setShowHistory] = useState(false);
   const rows = contract.installments || [];
   const active = rows.filter((item) => item.status !== 'RESTRUCTURED');
   const history = rows.filter((item) => item.status === 'RESTRUCTURED');
   const versions = [...new Set(history.map((item) => Number(item.schedule_version)))].sort((a, b) => a - b);
-  // Teks satu baris; tabel bergulir horizontal bila kolom tidak muat.
-  const cellSx = { '& th, & td': { whiteSpace: 'nowrap', px: 1.25 } };
-  const row = (item) => <TableRow key={item.id}><TableCell>{item.installment_number}</TableCell><TableCell>{date(item.due_date)}</TableCell><TableCell align="right">{money(item.principal_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.interest_amount, contract.currency_code)}</TableCell><TableCell align="right">{money(item.total_due, contract.currency_code)}</TableCell><TableCell align="right">{money(item.outstanding_amount, contract.currency_code)}</TableCell><TableCell><StatusChip status={item.status} /></TableCell>{canPay && <TableCell align="right">{PAYABLE_INSTALLMENT(item) && <Button size="small" component={Link} href={payHref(contract, item.id)}>Bayar</Button>}</TableCell>}</TableRow>;
-  const head = <TableHead><TableRow><TableCell>No</TableCell><TableCell>Jatuh tempo</TableCell><TableCell align="right">Pokok</TableCell><TableCell align="right">Bunga</TableCell><TableCell align="right">Angsuran</TableCell><TableCell align="right">Sisa</TableCell><TableCell>Status</TableCell>{canPay && <TableCell />}</TableRow></TableHead>;
   return <Paper variant="outlined" sx={{ p: 2.5, mt: 2 }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
       <Typography variant="h5">Jadwal angsuran{active.length ? ` (${active.length} angsuran)` : ''}</Typography>
       {history.length > 0 && <Button size="small" onClick={() => setShowHistory((v) => !v)}>{showHistory ? 'Sembunyikan riwayat' : `Riwayat restrukturisasi (${versions.length} versi)`}</Button>}
     </Stack>
-    {active.length ? <Box sx={{ overflowX: 'auto', maxHeight: 480 }}><Table size="small" stickyHeader sx={cellSx}>{head}<TableBody>{active.map(row)}</TableBody></Table></Box> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk saat kontrak diaktifkan.</Typography>}
+    {active.length ? <Box sx={{ overflowX: 'auto', maxHeight: 480 }}><InstallmentList contract={contract} rows={active} stickyHeader canPay={canPay} /></Box> : <Typography color="text.secondary">Jadwal belum tersedia. Jadwal dibentuk saat kontrak diaktifkan.</Typography>}
     {showHistory && versions.map((version) => <Box key={version} sx={{ mt: 2 }}>
       <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>Jadwal versi {version} — diganti restrukturisasi</Typography>
-      <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><Table size="small" sx={cellSx}>{head}<TableBody>{history.filter((item) => Number(item.schedule_version) === version).map(row)}</TableBody></Table></Box>
+      <Box sx={{ overflowX: 'auto', maxHeight: 320, opacity: 0.75 }}><InstallmentList rows={history.filter((item) => Number(item.schedule_version) === version)} contract={contract} canPay={canPay} /></Box>
     </Box>)}
   </Paper>;
 }
@@ -231,7 +223,7 @@ function ContractActions({ row, id, permissions, onAction }) {
   const items = [
     visible('activate') && { key: 'activate', group: 'Kontrak', label: 'Aktifkan kontrak', hint: 'Bentuk jadwal angsuran & jurnal kontrak di akuntansi', icon: TickCircle, action: ['activate', 'Aktifkan', 'can_manage_contract'] },
     payable && permissions.can_create_payment_instruction && !installments.some((item) => Number(item.paid_amount) > 0) && { key: 'initial', group: 'Pembayaran', label: 'Pembayaran awal', hint: 'DP, biaya admin & asuransi, angsuran pertama — satu transfer', icon: Wallet3, href: `${payHref(row)}&initial=1` },
-    payable && permissions.can_create_payment_instruction && installments.some(PAYABLE_INSTALLMENT) && { key: 'pay', group: 'Pembayaran', label: 'Bayar angsuran', hint: 'Buat instruksi pembayaran angsuran berikutnya', icon: MoneySend, href: payHref(row) },
+    payable && permissions.can_create_payment_instruction && installments.some(isPayableInstallment) && { key: 'pay', group: 'Pembayaran', label: 'Bayar angsuran', hint: 'Buat instruksi pembayaran angsuran berikutnya', icon: MoneySend, href: payHref(row) },
     permissions.can_manage_giro && PAYABLE_CONTRACT_STATUSES.concat('DRAFT').includes(row.status) && { key: 'giro', group: 'Pembayaran', label: 'Giro jaminan', hint: 'Terbitkan giro jaminan untuk leasing (maks. 20)', icon: CardTick, href: `/asset-giros/create?contract=${id}` },
     visible('restructure') && { key: 'restructure', group: 'Kontrak', label: 'Restrukturisasi', hint: 'Ganti sisa jadwal angsuran dengan tabel baru dari leasing', icon: Refresh2, href: `/asset-financing-contracts/${id}/restructure` },
     visible('request-ownership-transfer') && { key: 'request-ownership-transfer', group: 'Kontrak', label: 'Ajukan transfer ownership', hint: 'Mulai proses balik nama setelah angsuran lunas', icon: ArrowSwapHorizontal, action: ['request-ownership-transfer', 'Ajukan transfer ownership', 'can_manage_contract'] },
@@ -415,7 +407,7 @@ export default function AssetRegisterDetail({ type, id }) {
   return <>
     <Breadcrumbs custom heading={definition.title} links={[{ title: 'Home', to: APP_DEFAULT_PATH }, { title: definition.title, to: definition.base }, { title: String(id) }]} />
     <MainCard content={false}><Box sx={{ p: { xs: 2.5, md: 3 }, bgcolor: 'primary.lighter' }}><Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}><Box><Typography variant="overline">{definition.title}</Typography><Typography variant="h2">{rowValue(row, 'contract_number', 'instruction_number', 'document_number', 'masked_giro_number', 'giro_number', 'number')}</Typography><Stack direction="row" gap={1} sx={{ mt: 1 }}><StatusChip status={row.status} />{row.purpose && <StatusChip status={row.purpose} />}</Stack></Box><Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ md: 'center' }}>{type === 'giros' && <ActionMenu actions={definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status, row))} onSelect={setAction} />}{type === 'contracts' && <ContractActions row={row} id={id} permissions={result.permissions} onAction={setAction} />}{!['giros', 'contracts'].includes(type) && definition.actions.filter((item) => result.permissions[item[2]] && actionVisible(type, item[0], row.status, row)).map((item) => <Button key={item[0]} variant={item[0] === 'activate' || item[0] === 'execute' || item[0] === 'clear' ? 'contained' : 'outlined'} color={['void', 'bounce'].includes(item[0]) ? 'error' : 'primary'} onClick={() => setAction(item)}>{item[1]}</Button>)}{type === 'payments' && row.payment_channel === 'GIRO' && row.status === 'APPROVED' && result.permissions.can_manage_giro && <Button variant="contained" component={Link} href={`/asset-giros/create?instruction=${id}`}>Terbitkan giro</Button>}{type === 'payments' && REVERSIBLE_PAYMENT_STATUSES.includes(row.status) && <Button variant="contained" color="error" onClick={() => setReverseOpen(true)}>Batalkan/Reversal Pembayaran</Button>}</Stack></Stack></Box>
-      <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{fieldLabel(type, key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{value === null || value === '' ? '-' : clipped(fieldValue(row, key, value))}</Typography></Grid>)}</Grid></Paper>{type === 'contracts' && <InstallmentSchedule contract={row} canPay={result.permissions.can_create_payment_instruction && PAYABLE_CONTRACT_STATUSES.includes(row.status)} />}</Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper><FeatureGuide type={type} status={row.status} /></Grid></Grid>
+      <Box sx={{ p: { xs: 2, md: 3 } }}><Grid container spacing={2}><Grid item xs={12} lg={8}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5" sx={{ mb: 2 }}>Informasi</Typography><Grid container spacing={2}>{values.map(([key, value]) => <Grid item xs={6} md={4} key={key}><Typography variant="caption" color="text.secondary">{fieldLabel(type, key)}</Typography><Typography fontWeight={650} sx={{ wordBreak: 'break-word' }}>{value === null || value === '' ? '-' : clipped(fieldValue(row, key, value))}</Typography></Grid>)}</Grid></Paper>{type === 'contracts' && <InstallmentSchedule contract={row} canPay={canPayContract(row, result.permissions)} />}</Grid><Grid item xs={12} lg={4}><Paper variant="outlined" sx={{ p: 2.5 }}><Typography variant="h5">Keterkaitan</Typography><Divider sx={{ my: 2 }} /><Stack spacing={1}><Typography variant="body2">Pengajuan: {row.asset_purchase_number || row.asset_purchase_id || '-'}</Typography>{row.asset_purchase_id && <Button component={Link} href={`/asset-purchases/${row.asset_purchase_id}`} variant="outlined">Buka pengajuan</Button>}</Stack></Paper><FeatureGuide type={type} status={row.status} /></Grid></Grid>
       </Box>
     </MainCard><MutationDialog action={action} open={Boolean(action)} onClose={() => setAction(null)} onSubmit={process} loading={loading} />
     <ReversePaymentDialog open={reverseOpen} onClose={() => setReverseOpen(false)} onSubmit={handleReverse} loading={reverseLoading} user={user} permissions={result.permissions} instructionNumber={rowValue(row, 'instruction_number', 'number')} />

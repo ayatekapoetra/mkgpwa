@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import moment from 'moment';
 import 'moment/locale/id';
@@ -13,6 +13,7 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Collapse,
   Divider,
   Drawer,
   IconButton,
@@ -34,7 +35,7 @@ import {
   useMediaQuery,
   useTheme
 } from '@mui/material';
-import { Add, Calendar, DocumentDownload, Filter, Refresh, DocumentText, Chart21 } from 'iconsax-react';
+import { Add, ArrowDown2, ArrowUp2, Calendar, DocumentDownload, Filter, Refresh, DocumentText, Chart21 } from 'iconsax-react';
 
 import Breadcrumbs from 'components/@extended/Breadcrumbs';
 import MainCard from 'components/MainCard';
@@ -50,6 +51,7 @@ import { downloadSummaryBreakdownPdf } from 'api/summary-breakdown';
 import useFilterStorage from 'hooks/useFilterStorage';
 import useDebouncedValue from 'hooks/useDebouncedValue';
 import EquipmentAutocomplete from './equipment-autocomplete';
+import WorkOrderRows, { activeWorkOrders } from './work-order-rows';
 import {
   ALL_BREAKDOWN_STATUSES,
   BREAKDOWN_STATUS,
@@ -84,12 +86,15 @@ const SUMMARY_CARDS = [
   { key: 9, label: 'Selesai', color: '#064e3b', bg: '#d1fae5', field: 'completed', statusCode: 9 }
 ];
 
+const COLUMN_COUNT = 10;
+
 export default function BreakdownList() {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const [filters, setFilters, resetFilters] = useFilterStorage('mkg_filter_daily_breakdown', defaultFilters, { preservePagination: true });
   const [filterOpen, setFilterOpen] = useState(false);
+  const [expanded, setExpanded] = useState(() => new Set());
   const [reportAnchor, setReportAnchor] = useState(null);
   const [downloadingReport, setDownloadingReport] = useState('');
   const [masters, setMasters] = useState({ cabangs: [], equipments: [], lokasis: [], penyewas: [], shifts: [], pengawases: [] });
@@ -198,6 +203,12 @@ export default function BreakdownList() {
 
   const rows = useMemo(() => data || [], [data]);
 
+  const toggleWorkOrders = (id) => setExpanded((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
   const equipmentOption = (id) => masters.equipments.find((item) => String(item.id) === String(id)) || null;
   const cabangOption = (row) => {
     if (!row?.cabang) return null;
@@ -272,10 +283,11 @@ export default function BreakdownList() {
               const issueText = formatBreakdownIssues(row.items);
               const durationText = calculateDuration(row.breakdown_at, row.ready_at).text;
               const locationName = lk?.nama || row.lokasi?.nama || '-';
+              const open = expanded.has(row.id);
 
               return (
-                <Card key={row.id} variant="outlined" component={Link} href={`/daily-breakdown/${row.id}`} sx={{ textDecoration: 'none', color: 'inherit' }}>
-                  <CardContent>
+                <Card key={row.id} variant="outlined">
+                  <CardContent component={Link} href={`/daily-breakdown/${row.id}`} sx={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                       <Box>
                         <Typography variant="subtitle1" fontWeight={700}>
@@ -329,6 +341,13 @@ export default function BreakdownList() {
                       </Typography>
                     </Stack>
                   </CardContent>
+                  <Divider />
+                  <Button fullWidth size="small" endIcon={open ? <ArrowUp2 size={16} /> : <ArrowDown2 size={16} />} onClick={() => toggleWorkOrders(row.id)} aria-expanded={open}>
+                    Work order ({activeWorkOrders(row.items).length})
+                  </Button>
+                  <Collapse in={open} timeout="auto" unmountOnExit>
+                    <Box sx={{ p: 1.5, pt: 1 }}><WorkOrderRows breakdownId={row.id} items={row.items} /></Box>
+                  </Collapse>
                 </Card>
               );
             })}
@@ -336,10 +355,11 @@ export default function BreakdownList() {
         )}
 
         {!dataLoading && !mobile && rows.length > 0 && (
-          <TableContainer>
-            <Table size="small">
+          <TableContainer sx={{ containerType: 'inline-size' }}>
+            <Table size="small" data-testid="breakdown-table">
               <TableHead>
                 <TableRow sx={{ bgcolor: theme.palette.grey[100] }}>
+                  <TableCell sx={{ width: 48 }} />
                   <TableCell>No</TableCell>
                   <TableCell>Equipment</TableCell>
                   <TableCell>Cabang</TableCell>
@@ -361,74 +381,92 @@ export default function BreakdownList() {
                   const issueText = formatBreakdownIssues(row.items);
                   const durationText = calculateDuration(row.breakdown_at, row.ready_at).text;
                   const locationName = lk?.nama || row.lokasi?.nama || '-';
+                  const open = expanded.has(row.id);
 
                   return (
-                    <TableRow key={row.id} hover>
-                      <TableCell>{no}</TableCell>
-                      <TableCell>
-                        <Typography variant="body2" fontWeight={600}>
-                          {row.equipment?.kode || eq?.kode || '-'}
-                        </Typography>
-                        <Typography variant="body2" color={"text.secondary"} sx={{ fontSize: 10, lineHeight: 1.2 }}>
-                          {row.equipment?.model || eq?.manufaktur || '-'}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="overline" color="text.primary">
-                          {cb?.nama || row.cabang?.nama || '-'}
-                        </Typography>
-                        <Typography variant="body2" color={"text.secondary"} sx={{ fontSize: 10, lineHeight: 1.2 }}>
-                          {cb?.area || row.cabang?.area || '-'}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{formatDateIssue(row.date_issue)}</TableCell>
-                      <TableCell>{formatBreakdownAt(row.breakdown_at)}</TableCell>
-                      <TableCell sx={{ minWidth: 200, maxWidth: 360 }}>
-                        {issueText !== '-' ? (
-                          <Tooltip title={issueText} arrow placement="top">
-                            <Typography
-                              variant="body2"
-                              sx={{
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                wordBreak: 'break-word',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {issueText}
-                            </Typography>
-                          </Tooltip>
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">
-                            -
+                    <Fragment key={row.id}>
+                      <TableRow hover>
+                        <TableCell sx={{ pr: 0 }}>
+                          <IconButton size="small" onClick={() => toggleWorkOrders(row.id)} aria-expanded={open} aria-label={`${open ? 'Tutup' : 'Lihat'} work order ${row.equipment?.kode || eq?.kode || row.id}`}>
+                            {open ? <ArrowUp2 size={16} /> : <ArrowDown2 size={16} />}
+                          </IconButton>
+                        </TableCell>
+                        <TableCell>{no}</TableCell>
+                        <TableCell>
+                          <Typography variant="body2" fontWeight={600}>
+                            {row.equipment?.kode || eq?.kode || '-'}
                           </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" fontWeight={500}>
-                          {locationName}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                          {durationText}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Chip label={statusInfo.label} size="small" sx={{ bgcolor: statusInfo.bg, color: statusInfo.text, fontWeight: 600 }} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Stack direction="row" spacing={0.5} justifyContent="center">
-                          <Button size="small" variant="outlined" component={Link} href={`/daily-breakdown/${row.id}`}>
-                            Detail
-                          </Button>
-                          <Button size="small" variant="contained" color="warning" component={Link} href={`/daily-breakdown/${row.id}/edit`}>
-                            Edit
-                          </Button>
-                        </Stack>
-                      </TableCell>
-                    </TableRow>
+                          <Typography variant="body2" color={"text.secondary"} sx={{ fontSize: 10, lineHeight: 1.2 }}>
+                            {row.equipment?.model || eq?.manufaktur || '-'}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="overline" color="text.primary">
+                            {cb?.nama || row.cabang?.nama || '-'}
+                          </Typography>
+                          <Typography variant="body2" color={"text.secondary"} sx={{ fontSize: 10, lineHeight: 1.2 }}>
+                            {cb?.area || row.cabang?.area || '-'}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>{formatDateIssue(row.date_issue)}</TableCell>
+                        <TableCell>{formatBreakdownAt(row.breakdown_at)}</TableCell>
+                        <TableCell sx={{ minWidth: 200, maxWidth: 360 }}>
+                          {issueText !== '-' ? (
+                            <Tooltip title={issueText} arrow placement="top">
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  wordBreak: 'break-word',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {issueText}
+                              </Typography>
+                            </Tooltip>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary">
+                              -
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2" fontWeight={500}>
+                            {locationName}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                            {durationText}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Chip label={statusInfo.label} size="small" sx={{ bgcolor: statusInfo.bg, color: statusInfo.text, fontWeight: 600 }} />
+                        </TableCell>
+                        <TableCell align="center">
+                          <Stack direction="row" spacing={0.5} justifyContent="center">
+                            <Button size="small" variant="outlined" component={Link} href={`/daily-breakdown/${row.id}`}>
+                              Detail
+                            </Button>
+                            <Button size="small" variant="contained" color="warning" component={Link} href={`/daily-breakdown/${row.id}/edit`}>
+                              Edit
+                            </Button>
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell colSpan={COLUMN_COUNT} style={{ padding: 0 }} sx={{ borderBottom: open ? undefined : 'unset' }}>
+                          {/* Selebar area yang terlihat, agar kolom Status & Aksi work order tidak ikut tergeser. */}
+                          <Box sx={{ position: 'sticky', left: 0, width: '100cqw' }}>
+                            <Collapse in={open} timeout="auto" unmountOnExit>
+                              <Box sx={{ py: 2, pr: 2, pl: 6 }}><WorkOrderRows breakdownId={row.id} items={row.items} /></Box>
+                            </Collapse>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    </Fragment>
                   );
                 })}
               </TableBody>

@@ -320,8 +320,8 @@ export default function AssetPaymentForm({ initialPurchaseId = '', initialContra
     }
     const byType = form.allocations.reduce((acc, row) => {
       const label = row.allocation_type === 'DOWN_PAYMENT' ? 'Uang muka aset (penampung, sampai kapitalisasi)'
-        : ['PRINCIPAL', 'INTEREST'].includes(row.allocation_type) && sgu ? 'Utang Aset SGU (pokok + bunga)'
-          : row.allocation_type === 'PRINCIPAL' ? 'Hutang pembiayaan (pokok)' : row.allocation_type === 'INTEREST' ? 'Beban bunga pembiayaan'
+        : row.allocation_type === 'PRINCIPAL' ? (sgu ? 'Utang Aset SGU (pokok)' : 'Hutang pembiayaan (pokok)')
+          : row.allocation_type === 'INTEREST' ? 'Beban bunga pembiayaan'
             : 'Beban asuransi, notaris & administrasi (admin/asuransi/denda)';
       acc[label] = (acc[label] || 0) + cents(row.planned_amount) / 100;
       return acc;
