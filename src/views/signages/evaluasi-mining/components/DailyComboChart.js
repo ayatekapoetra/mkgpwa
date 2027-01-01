@@ -82,7 +82,21 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // (compactAxis) dinaikkan 10.5->13 krn terlalu kecil dibaca di layar mobile. pad.l
   // dinaikkan 30->34 supaya teks Y rotated -90 (sekarang lebih tebal krn font lebih besar)
   // tidak nabrak garis grid/tepi kiri. Desktop/TV (compactAxis=false) TIDAK disentuh.
-  const pad = { l: compactAxis ? 34 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
+  // EVALMINING-001-FE-17 (AC6, owner 1 Jan 2027): font axis Mobile diturunkan 13->11
+  // supaya SAMA PERSIS dgn fontSize LegendDot (baris ±403, fontSize:11) -- permintaan owner
+  // konsistensi ukuran teks. AC7/AC2: pad.l diukur ulang via DOM nyata (Playwright, formula
+  // rotasi axisTextTransformRotated PERSIS sama dgn kode, lihat scratch/fe17_sweep2.js) --
+  // TERNYATA label Y rotated -90 clip ke kiri BUKAN krn lebar glyph, tapi krn asimetri
+  // ascent/descent font yang SETELAH rotasi -90 jadi asimetri horizontal (ascent font jadi
+  // sisi KIRI, descent jadi sisi kanan dari titik anchor) -- efek ini KONSTAN (~10px layar,
+  // independen dari renderScale sx/sy, terverifikasi lewat sweep berbagai kombinasi
+  // containerWidth/Height) sehingga pad.l LAMA (30/34) tidak pernah cukup di lebar
+  // container Mobile nyata (~300-366px stlh px MobilePage+Paper, lihat perhitungan di
+  // scratch/fe17_sweep2.js). pad.l dinaikkan ke 82 -> sisa margin kiri >=4px (AC2) utk
+  // SEMUA lebar container yg mungkin (diuji 300-366px) & SEMUA nilai tick (termasuk
+  // "-1.264 Jt"). Desktop/TV (compactAxis=false, label horizontal TIDAK dirotasi -> tidak
+  // kena bug asimetri ascent/descent ini) TIDAK disentuh, pad.l tetap 64.
+  const pad = { l: compactAxis ? 82 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
@@ -225,7 +239,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                     x={pad.l - 14}
                     y={y(v)}
                     textAnchor="middle"
-                    fontSize="13"
+                    fontSize="11"
                     fill={muted}
                     transform={axisTextTransformRotated(pad.l - 14, y(v))}
                   >
@@ -246,10 +260,25 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                 identik) -> "sama seperti skala pada sumbu y" secara visual. Dirender SEBELUM
                 bar/garis chart supaya tetap "di belakang" (tidak menimpa warna bar). Hanya
                 utk compactAxis=true -> Desktop/TV tidak berubah sama sekali. */}
+            {/* EVALMINING-001-FE-17 (AC1): strokeWidth atribut SVG "1" sama persis dgn grid
+                horizontal di atas, TAPI garis VERTIKAL ikut di-stretch oleh scaleX yg kecil
+                (preserveAspectRatio="none", lihat renderScale dari FE-16) -> ketebalan VISUAL
+                jadi jauh lebih tipis drpd grid horizontal (yg ikut scaleY besar, tetap tebal).
+                Koreksi: kalikan strokeWidth dgn invSx (1/scaleX, reuse dari FE-16, TIDAK
+                dihitung ulang) supaya ketebalan visual balik ke 1px asli. Garis horizontal
+                (y1===y2 di atas & garis nol baris ±242) TIDAK disentuh -- sudah benar. */}
             {compactAxis &&
               rows.map((r, i) =>
                 i % labelEvery === 0 ? (
-                  <line key={`xg${i}`} x1={x(i)} x2={x(i)} y1={pad.t} y2={H - pad.b} stroke={gridColor} strokeWidth="1" />
+                  <line
+                    key={`xg${i}`}
+                    x1={x(i)}
+                    x2={x(i)}
+                    y1={pad.t}
+                    y2={H - pad.b}
+                    stroke={gridColor}
+                    strokeWidth={invSx}
+                  />
                 ) : null
               )}
 
@@ -312,7 +341,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                   x={x(i)}
                   y={H - 8}
                   textAnchor="middle"
-                  fontSize={compactAxis ? '13' : '10.5'}
+                  fontSize={compactAxis ? '11' : '10.5'}
                   fill={muted}
                   transform={compactAxis ? axisTextTransform(x(i), H - 8) : undefined}
                 >
