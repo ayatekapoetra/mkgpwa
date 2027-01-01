@@ -151,21 +151,22 @@ export function decodeEvaluasiMiningSummary(payload) {
     // biaya_breakdown_harian/biaya_breakdown_model_pending). Komponen OPSIONAL -> 0 (BUKAN null)
     // selama model-nya belum lengkap (lihat biayaBreakdownModelPending di bawah), konsisten dgn BE.
     biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending,
-    // EVALMINING-001-FE-21 (owner review 1 Jan 2027: Page 8 HARUS 1 batang per periode bulan,
-    // bukan 1 total gabungan -- konsep sama Page 6/biaya_breakdown_harian). BE-20 (t_3f8a4a30,
-    // SHA dcfed18f) RESTRUKTURISASI response: field lama `overhead_breakdown` (array flat) SUDAH
-    // DIHAPUS (tidak ada backward-compat), diganti `overhead_breakdown_periods` (array per
-    // periode bulan mas_overhead_bulanan): [{periode_mulai, periode_selesai, total_overhead_rp,
-    // items:[{kelompok,nilai_rp,urutan_tampil}]}]. Di-map jadi array `overheadPeriods` camelCase
-    // (1 elemen = 1 periode/bulan yang overlap filter tanggal, BISA >1 kalau filter span >1 bulan
-    // master; BISA 0 kalau filter tidak overlap periode manapun -> AC4 empty state). Item tiap
-    // periode di-sort by urutanTampil scr defensif (sama pola lama, BE sudah ORDER BY tapi FE
-    // tidak boleh asumsikan urutan response tetap terjaga).
-    overheadPeriods: (rows.overhead_breakdown_periods || []).map((period) => ({
-      periodeMulai: period.periode_mulai,
-      periodeSelesai: period.periode_selesai,
-      totalOverheadRp: nullableNumber(period.total_overhead_rp) ?? 0,
-      items: (period.items || [])
+    // EVALMINING-001-FE-22 (koreksi owner 1 Jan 2027 WITA): "Seharusnya harian, tapi hasilnya
+    // akumulasi bulanan (month to date)" -- Page 8 HARUS 1 batang per HARI, PERSIS granularity
+    // Page 6/7 (diagram_harian/biaya_breakdown_harian), BUKAN 1 batang per periode bulan (FE-21
+    // SALAH INTERPRETASI, field & konsep itu dihapus total). BE-21 (t_24dcc967, SHA 079a163f)
+    // RESTRUKTURISASI response: field FE-21 `overhead_breakdown_periods` (array per periode
+    // bulan) SUDAH DIHAPUS (tidak ada backward-compat), diganti `overhead_breakdown_harian`
+    // (1 entri per TANGGAL filter, REUSE spreadMonthlyLump per kelompok, SAMA dates[] dgn
+    // diagram_harian/biaya_breakdown_harian): [{tanggal, items:[{kelompok,nilai_rp,urutan_tampil}]}].
+    // Di-map jadi array `overheadHarian` camelCase -- SELALU 1 elemen per tanggal dalam rentang
+    // filter (AC4: hari tanpa data overhead -> items:[] TAPI entri tanggalnya TETAP ada, TIDAK
+    // di-skip, supaya sumbu tanggal di chart tetap lengkap konsisten Page 6). Item tiap hari
+    // di-sort by urutanTampil scr defensif (sama pola lama, BE sudah ORDER BY tapi FE tidak boleh
+    // asumsikan urutan response tetap terjaga).
+    overheadHarian: (rows.overhead_breakdown_harian || []).map((hari) => ({
+      tanggal: hari.tanggal,
+      items: (hari.items || [])
         .map((item) => ({
           kelompok: item.kelompok,
           nilaiRp: nullableNumber(item.nilai_rp) ?? 0,
