@@ -8,11 +8,12 @@ const { transform } = require('next/dist/build/swc');
 
 const utilsFile = 'src/views/maintenance/breakdown/utils.js';
 const indexFile = 'src/views/maintenance/breakdown/index.js';
+const workOrderFile = 'src/views/maintenance/breakdown/work-order-rows.js';
 
 let compiledCache = null;
 async function getCompiled() {
   if (compiledCache) return compiledCache;
-  const files = [utilsFile, indexFile];
+  const files = [utilsFile, indexFile, workOrderFile];
   const entries = await Promise.all(
     files.map(async (file) => {
       const code = fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
@@ -232,6 +233,10 @@ test('AC-BD-10, 11, 12, 13, 14 Table structure & Mobile Card verification', asyn
     'api/notification': { openNotification: () => {} },
     'api/daily-breakdown-form': mockApi,
     'api/summary-breakdown': { downloadSummaryBreakdownPdf: async () => ({ blob: {}, filename: 'summary.pdf' }) },
+    'hooks/useFilterStorage': (_key, defaults) => [defaults, () => {}, () => {}],
+    'hooks/useDebouncedValue': (value) => value,
+    './equipment-autocomplete': getMockComponent('EquipmentAutocomplete'),
+    './work-order-rows': { __esModule: true, default: getMockComponent('WorkOrderRows'), activeWorkOrders: (items) => items || [] },
     './utils': utils
   });
 
@@ -276,6 +281,20 @@ test('AC-BD-10, 11, 12, 13, 14 Table structure & Mobile Card verification', asyn
   assert.ok(pitNorth, 'Location Pit North 2 should be rendered');
   assert.equal(pitNorth.props.fontWeight, 500);
 
+  // Baris nested: satu WorkOrderRows per breakdown, tertutup sampai tombolnya diklik.
+  const nested = () => nodes.filter((n) => n.type === getMockComponent('WorkOrderRows'));
+  const openStates = () => nodes.filter((n) => n.type === getMockComponent('Collapse')).map((n) => n.props.in);
+  assert.deepEqual(nested().map((n) => n.props.breakdownId), [101, 102]);
+  assert.equal(nested()[0].props.items.length, 2);
+  assert.deepEqual(openStates(), [false, false]);
+  const toggle = () => nodes.find((n) => n.type === getMockComponent('IconButton') && /work order EX-01$/.test(n.props['aria-label'] || ''));
+  toggle().props.onClick();
+  nodes = h.render(() => walk(BreakdownList()));
+  assert.deepEqual(openStates(), [true, false], 'hanya baris yang diklik yang terbuka');
+  toggle().props.onClick();
+  nodes = h.render(() => walk(BreakdownList()));
+  assert.deepEqual(openStates(), [false, false]);
+
   // 2. Mobile View Test (currentMobile = true)
   currentMobile = true;
   nodes = h.render(() => walk(BreakdownList()));
@@ -288,4 +307,37 @@ test('AC-BD-10, 11, 12, 13, 14 Table structure & Mobile Card verification', asyn
 
   const mobileTooltips = nodes.filter((n) => n.type === getMockComponent('Tooltip') && n.props.title && n.props.title.includes('Kebocoran radiator hose'));
   assert.equal(mobileTooltips.length, 1, 'Mobile card should support tooltip for long issue text');
+});
+
+test('Nested work order: isi baris, WO nonaktif, durasi, dan tautan detail', async () => {
+  const utils = await load(utilsFile);
+  const mui = new Proxy({}, { get: (_, name) => getMockComponent(name) });
+  const link = function NextLink() {};
+  const { default: WorkOrderRows, activeWorkOrders } = await load(workOrderFile, { 'next/link': link, '@mui/material': mui, './utils': utils });
+
+  const items = [
+    { id: 7, kode_wo: 'WO-7', problem_issue: 'Oli bocor', status: 'DONE', services_at: '01-12-2026 08:00', ready_at: '01-12-2026 10:30', teknisi: [{ karyawan: { nama: 'Andi' } }, { nama: 'Budi' }, { nama: 'Cici', aktif: 'N' }] },
+    { id: 8, kode_wo: 'WO-8', problem_issue: '', status: 'DONE', services_at: '01-12-2026 08:00', ready_at: null, teknisi: [] },
+    { id: 9, kode_wo: 'WO-9', status: 'WT', aktif: 'N' }
+  ];
+  assert.deepEqual(Array.from(activeWorkOrders(items), (item) => item.id), [7, 8]);
+  assert.equal(activeWorkOrders(null).length, 0);
+
+  const nodes = walk(WorkOrderRows({ breakdownId: 101, items }));
+  const body = nodes.find((n) => n.type === getMockComponent('TableBody'));
+  const rows = walk(body).filter((n) => n.type === getMockComponent('TableRow'));
+  assert.equal(rows.length, 2);
+  const cells = (row) => walk(row).filter((n) => n.type === getMockComponent('TableCell')).map((n) => n.props.children);
+  const [kode, issue, teknisi, mulai, selesai, durasi] = cells(rows[0]);
+  assert.equal(kode.props.children, 'WO-7');
+  assert.equal(issue.props.text, 'Oli bocor');
+  assert.equal(teknisi.props.text, 'Andi, Budi');
+  assert.match(mulai, /^01 \S+ 2026, 08:00$/);
+  assert.match(selesai, /10:30$/);
+  assert.equal(durasi, '2 jam 30 mnt');
+  assert.equal(cells(rows[1])[5], '-', 'WO selesai tanpa waktu selesai tidak dihitung sampai sekarang');
+  assert.equal(walk(rows[0]).find((n) => n.type === getMockComponent('Button')).props.href, '/daily-breakdown/101/work-order/7');
+
+  const empty = WorkOrderRows({ breakdownId: 102, items: [] });
+  assert.match(empty.props.children, /Belum ada work order/);
 });
