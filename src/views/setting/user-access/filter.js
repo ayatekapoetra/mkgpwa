@@ -3,7 +3,6 @@
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
-import InputLabel from '@mui/material/InputLabel';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import CardActions from '@mui/material/CardActions';
@@ -14,7 +13,6 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { Add, SecurityUser, MenuBoard, FilterSearch } from 'iconsax-react';
 
 import MainCard from 'components/MainCard';
-import InputSearch from 'components/InputSearch';
 import FilterUser from 'components/FilterUser';
 import FilterMenu from 'components/FilterMenu';
 import FilterSubmenu from 'components/FilterSubmenu';
@@ -27,8 +25,7 @@ export default function FilterUserAccess({ count, open, onClose, data, setData, 
       onReset();
     } else {
       setData({
-        keyword: '',
-        user_id: '',
+        user_id: [],
         menu_id: '',
         submenu_id: '',
         page: 1,
@@ -79,16 +76,6 @@ export default function FilterUserAccess({ count, open, onClose, data, setData, 
           }
         >
           <Grid container spacing={2}>
-            <Grid item xs={12}>
-              <InputLabel htmlFor="search-keyword">Keyword</InputLabel>
-              <InputSearch
-                size="medium"
-                type="text"
-                value={data.keyword || ''}
-                onChange={(e) => patchData({ keyword: e.target.value })}
-                placeholder="Nama user / submenu..."
-              />
-            </Grid>
             <Grid item xs={12}>
               <FilterUser
                 value={data.user_id}

@@ -44,10 +44,10 @@ const FilterSubmenu = ({
             setData((prev) => ({ ...prev, [name]: newValue?.id || "" }));
           }}
           isOptionEqualToValue={(option, value) => option.id === value?.id}
-          getOptionLabel={(option) => option.submenu || option.nama || ""}
+          getOptionLabel={(option) => option.title || option.name || ""}
           sx={{ "& .MuiInputBase-root": { py: 0.9 } }}
           renderOption={(props, option) => (
-            <li {...props} key={`${option.id}-${option.submenu}`}>
+            <li {...props} key={option.id}>
               <Box
                 sx={{
                   display: "flex",
@@ -57,7 +57,7 @@ const FilterSubmenu = ({
                 }}
               >
                 <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                  {option.submenu || option.nama}
+                  {option.title || option.name}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {option.url || ""}

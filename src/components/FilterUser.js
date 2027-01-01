@@ -8,9 +8,10 @@ import {
   InputAdornment,
 } from "@mui/material";
 import { useUserKaryawan } from "api/users";
+import { toIdList } from "utils/id-list";
 
 const FilterUser = ({
-  value = "",
+  value = [],
   label = "User Karyawan",
   name = "user_id",
   startAdornment = null,
@@ -22,21 +23,41 @@ const FilterUser = ({
     return <div>Loading...</div>;
   }
 
+  const selected = toIdList(value).map(
+    (id) =>
+      array.find((option) => String(option?.id) === id) || {
+        id,
+        nmlengkap: `User #${id}`,
+      },
+  );
+
+  // User terpilih yang tidak ada di daftar tetap disertakan agar tidak hilang dari filter.
+  const options = [
+    ...array,
+    ...selected.filter((item) => !array.includes(item)),
+  ];
+
   return (
     <Stack mt={2} justifyContent="flex-start" alignItems="flex-start">
       <FormControl fullWidth variant="outlined">
         <Autocomplete
+          multiple
           fullWidth
-          options={array || []}
-          value={array?.find((option) => option?.id == value) || null}
+          disableCloseOnSelect
+          limitTags={3}
+          options={options}
+          value={selected}
           onChange={(_, newValue) => {
-            setData((prev) => ({ ...prev, [name]: newValue?.id || "" }));
+            setData((prev) => ({
+              ...prev,
+              [name]: toIdList(newValue.map((option) => option.id)),
+            }));
           }}
-          isOptionEqualToValue={(option, value) => option.id === value?.id}
+          isOptionEqualToValue={(option, value) => String(option.id) === String(value?.id)}
           getOptionLabel={(option) => option.nmlengkap || option.nama || ""}
           sx={{ "& .MuiInputBase-root": { py: 0.9 } }}
           renderOption={(props, option) => (
-            <li {...props} key={`${option.id}-${option.nmlengkap}`}>
+            <li {...props} key={option.id}>
               <Box
                 sx={{
                   display: "flex",
@@ -61,11 +82,13 @@ const FilterUser = ({
                 label={label}
                 InputProps={{
                   ...params.InputProps,
-                  startAdornment: startAdornment && (
+                  startAdornment: (
                     <>
-                      <InputAdornment position="start">
-                        {startAdornment}
-                      </InputAdornment>
+                      {startAdornment && (
+                        <InputAdornment position="start">
+                          {startAdornment}
+                        </InputAdornment>
+                      )}
                       {params.InputProps.startAdornment}
                     </>
                   ),

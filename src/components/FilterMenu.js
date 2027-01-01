@@ -33,10 +33,10 @@ const FilterMenu = ({
             setData((prev) => ({ ...prev, [name]: newValue?.id || "" }));
           }}
           isOptionEqualToValue={(option, value) => option.id === value?.id}
-          getOptionLabel={(option) => option.menu || option.nama || ""}
+          getOptionLabel={(option) => option.title || option.name || ""}
           sx={{ "& .MuiInputBase-root": { py: 0.9 } }}
           renderOption={(props, option) => (
-            <li {...props} key={`${option.id}-${option.menu}`}>
+            <li {...props} key={option.id}>
               <Box
                 sx={{
                   display: "flex",
@@ -46,10 +46,10 @@ const FilterMenu = ({
                 }}
               >
                 <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                  {option.menu || option.nama}
+                  {option.title || option.name}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {option.url || ""}
+                  {option.url && option.url !== "#" ? option.url : ""}
                 </Typography>
               </Box>
             </li>
