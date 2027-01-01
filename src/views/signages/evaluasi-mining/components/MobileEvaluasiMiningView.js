@@ -324,12 +324,15 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
         </Box>
       </MobilePage>
 
-      {/* PAGE 8/8 BARU — EVALMINING-001-FE-20: Overhead, 1 stacked bar vertikal tunggal 8
-          kelompok penyusun (field API overhead_breakdown, BE-19). AC2: array kosong -> state
-          "Tidak ada data Overhead untuk periode ini" (handle internal komponen). */}
+      {/* PAGE 8/8 — EVALMINING-001-FE-21 (owner review 1 Jan 2027): Overhead, N stacked bar (1
+          per periode bulan yg overlap filter tanggal, konsep SAMA Page 6/DailyComboChart.js),
+          BUKAN 1 bar tunggal lagi (FE-20 lama). Field API BE-20 overhead_breakdown_periods,
+          di-map api/evaluasi-mining.js jadi overheadPeriods (array per periode). AC4: array
+          periode kosong seluruhnya -> state "Tidak ada data Overhead untuk periode ini" (handle
+          internal komponen). */}
       <MobilePage index={nextIndex()} total={totalPages} height={pageHeight}>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <OverheadBreakdownChart items={data?.overheadBreakdown || []} filters={filters} />
+          <OverheadBreakdownChart periods={data?.overheadPeriods || []} />
         </Box>
       </MobilePage>
     </Box>

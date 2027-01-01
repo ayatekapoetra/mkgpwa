@@ -151,18 +151,28 @@ export function decodeEvaluasiMiningSummary(payload) {
     // biaya_breakdown_harian/biaya_breakdown_model_pending). Komponen OPSIONAL -> 0 (BUKAN null)
     // selama model-nya belum lengkap (lihat biayaBreakdownModelPending di bawah), konsisten dgn BE.
     biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending,
-    // EVALMINING-001-FE-20 (Page 8 Mobile, OverheadBreakdownChart.js): 8 kelompok penyusun
-    // Overhead bulanan (BE-19, field overhead_breakdown, lihat EvaluasiMiningCalc.js §905-907).
-    // nilai_rp/urutan_tampil SUDAH numeric dari BE (bukan sentinel '-') -> nullableNumber(...) ?? 0
-    // aman (konsisten pola mergeDailyWithBiayaBreakdown di atas). Di-sort ulang by urutan_tampil
-    // scr defensif (BE sudah ORDER BY, tapi FE tidak boleh asumsikan urutan response tetap terjaga).
-    overheadBreakdown: (rows.overhead_breakdown || [])
-      .map((item) => ({
-        kelompok: item.kelompok,
-        nilaiRp: nullableNumber(item.nilai_rp) ?? 0,
-        urutanTampil: nullableNumber(item.urutan_tampil) ?? 0
-      }))
-      .sort((a, b) => a.urutanTampil - b.urutanTampil)
+    // EVALMINING-001-FE-21 (owner review 1 Jan 2027: Page 8 HARUS 1 batang per periode bulan,
+    // bukan 1 total gabungan -- konsep sama Page 6/biaya_breakdown_harian). BE-20 (t_3f8a4a30,
+    // SHA dcfed18f) RESTRUKTURISASI response: field lama `overhead_breakdown` (array flat) SUDAH
+    // DIHAPUS (tidak ada backward-compat), diganti `overhead_breakdown_periods` (array per
+    // periode bulan mas_overhead_bulanan): [{periode_mulai, periode_selesai, total_overhead_rp,
+    // items:[{kelompok,nilai_rp,urutan_tampil}]}]. Di-map jadi array `overheadPeriods` camelCase
+    // (1 elemen = 1 periode/bulan yang overlap filter tanggal, BISA >1 kalau filter span >1 bulan
+    // master; BISA 0 kalau filter tidak overlap periode manapun -> AC4 empty state). Item tiap
+    // periode di-sort by urutanTampil scr defensif (sama pola lama, BE sudah ORDER BY tapi FE
+    // tidak boleh asumsikan urutan response tetap terjaga).
+    overheadPeriods: (rows.overhead_breakdown_periods || []).map((period) => ({
+      periodeMulai: period.periode_mulai,
+      periodeSelesai: period.periode_selesai,
+      totalOverheadRp: nullableNumber(period.total_overhead_rp) ?? 0,
+      items: (period.items || [])
+        .map((item) => ({
+          kelompok: item.kelompok,
+          nilaiRp: nullableNumber(item.nilai_rp) ?? 0,
+          urutanTampil: nullableNumber(item.urutan_tampil) ?? 0
+        }))
+        .sort((a, b) => a.urutanTampil - b.urutanTampil)
+    }))
   };
 }
 
