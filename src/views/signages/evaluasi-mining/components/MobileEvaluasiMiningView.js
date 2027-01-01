@@ -252,7 +252,7 @@ export default function MobileEvaluasiMiningView({ dark, pageHeight, filters, se
             />
           </Box>
           <Box sx={{ flex: 1, minHeight: 0 }}>
-            <KpiCard label="Total Biaya" value={fmtRpShort(kpi.total_biaya)} accentColor={NEON_RED} note="Sewa+Solar+Standby+Overhead+Lainnya+Sparepart" />
+            <KpiCard label="Total Biaya" value={fmtRpShort(kpi.total_biaya)} accentColor={NEON_RED} note="Sewa HE+Sewa DT+Solar+Sparepart+Standby+Overhead+Lainnya" />
           </Box>
           <Box sx={{ flex: 1, minHeight: 0 }}>
             <KpiCard

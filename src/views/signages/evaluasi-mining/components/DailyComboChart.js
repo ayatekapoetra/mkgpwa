@@ -24,19 +24,19 @@ import { fmtRp, fmtDateShort, fmtDateNumberOnly, niceAxisRange } from '../transf
 const W = 1400;
 
 // Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
-// EVALMINING-001-FE-5 (owner approve mockup mobile 31 Des 2026): palet disamakan dgn mockup mobile
-// yang sudah disetujui — Sewa=hijau, Solar=abu-abu, Standby=kuning, Overhead=biru, Lainnya=pink.
+// EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027): susunan & palet DIROTASI TOTAL jadi
+// 7 komponen (Sewa dipecah jadi Sewa HE + Sewa DT, field API baru dari BE-17 sewa_he_rp/sewa_dt_rp).
+// Mapping warna lama TIDAK dipakai lagi — mis. Sparepart dulu ungu jadi kuning, Standby dulu
+// kuning jadi biru, Overhead dulu biru jadi pink, Lainnya dulu pink jadi ungu. Garis Pemasukan
+// & Profit/Loss TIDAK berubah (lihat INCOME_LINE_COLOR/PROFIT_LINE_COLOR di bawah).
 const COST_COMPONENTS = [
-  { key: 'sewa', label: 'Sewa (alat)', color: '#00e676' },
+  { key: 'sewaHe', label: 'Sewa HE', color: '#00c853' },
+  { key: 'sewaDt', label: 'Sewa DT', color: '#00e676' },
   { key: 'solar', label: 'Solar', color: '#90a4ae' },
-  { key: 'standby', label: 'Standby', color: '#ffca28' },
-  { key: 'overhead', label: 'Overhead', color: '#2979ff' },
-  { key: 'lainnya', label: 'Lainnya', color: '#ff4fa3' },
-  // EVALMINING-001-FE-12 (gap QA AC2, t_6159b01a): field BE sparepart_rp sudah benar & terisi
-  // (owner keputusan #3, kartu t_b5616642) tapi belum ada kategori chart-nya -> ditambahkan
-  // paling atas stacking, warna ungu neon #b388ff (disetujui owner 31 Des 2026), 5 warna
-  // existing TIDAK diubah.
-  { key: 'sparepart', label: 'Sparepart', color: '#b388ff' }
+  { key: 'sparepart', label: 'Sparepart', color: '#ffca28' },
+  { key: 'standby', label: 'Standby', color: '#2979ff' },
+  { key: 'overhead', label: 'Overhead', color: '#ff4fa3' },
+  { key: 'lainnya', label: 'Lainnya', color: '#b388ff' }
 ];
 
 // Garis Pemasukan & Profit/Loss: solid + efek neon glow (drop-shadow), sesuai mockup mobile disetujui.
