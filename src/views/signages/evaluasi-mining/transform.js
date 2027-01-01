@@ -134,6 +134,21 @@ export function wrapCategoryLabel(label, maxLineLen = 9) {
   return [s.slice(0, bestIdx), s.slice(bestIdx + 1)];
 }
 
+// EVALMINING-001-FE-18 (owner 1 Jan 2027, mockup "evalmining-nonlinear-scale-v3.png" disetujui):
+// sumbu Y jadi skala POWER non-linear -- nilai kecil dapat ruang visual lebih besar (mudah
+// dibedakan), nilai besar/outlier dimampatkan. fwd(v) = sign(v)*|v|^P, P<1 (default 0.58, dipakai
+// di mockup yg disetujui owner). HARUS dipakai KONSISTEN di semua elemen yg posisinya bergantung
+// pada y(v) (bar stack, garis Pemasukan/Profit-Loss, garis nol, grid & label) supaya data TETAP
+// akurat diplot -- yang berubah cuma SKALA PIKSEL, bukan nilai datanya (AC1/AC5).
+// EVALMINING-001-FE-20: dipindah dari DailyComboChart.js ke sini supaya bisa di-REUSE persis
+// (satu sumber kebenaran) oleh OverheadBreakdownChart.js (Page 8 Mobile, stacked bar tunggal
+// Overhead) -- bukan duplikat/hardcode ulang. DailyComboChart.js sekarang import dari sini.
+export const SCALE_POWER = 0.58;
+export function fwd(v) {
+  const n = Number(v) || 0;
+  return Math.sign(n) * Math.pow(Math.abs(n), SCALE_POWER);
+}
+
 /** Skala sumbu "bagus" dgn dukungan rentang negatif (R9: ymin = min(data,0)*margin, jangan clip di 0). */
 export function niceAxisRange(values, { ticks = 5, margin = 1.15 } = {}) {
   const nums = (values || []).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);

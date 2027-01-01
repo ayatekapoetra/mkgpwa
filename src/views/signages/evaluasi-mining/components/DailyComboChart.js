@@ -19,7 +19,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { fmtRp, fmtDateShort, fmtDateNumberOnly, buildVariableTicks, filterTicksByPixelDistance } from '../transform';
+import { fmtRp, fmtDateShort, fmtDateNumberOnly, buildVariableTicks, filterTicksByPixelDistance, fwd } from '../transform';
 
 const W = 1400;
 
@@ -29,11 +29,8 @@ const W = 1400;
 // di mockup yg disetujui owner). HARUS dipakai KONSISTEN di semua elemen yg posisinya bergantung
 // pada y(v) (bar stack, garis Pemasukan/Profit-Loss, garis nol, grid & label) supaya data TETAP
 // akurat diplot -- yang berubah cuma SKALA PIKSEL, bukan nilai datanya (AC1/AC5).
-const SCALE_POWER = 0.58;
-const fwd = (v) => {
-  const n = Number(v) || 0;
-  return Math.sign(n) * Math.pow(Math.abs(n), SCALE_POWER);
-};
+// EVALMINING-001-FE-20: fwd() dipindah ke transform.js (REUSE oleh OverheadBreakdownChart.js,
+// Page 8 Mobile) -- definisi TIDAK berubah, hanya lokasinya (impor di atas).
 
 // Urutan stacking (bawah -> atas) + warna tetap per komponen, dipakai juga di legenda/tooltip.
 // EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027): susunan & palet DIROTASI TOTAL jadi
