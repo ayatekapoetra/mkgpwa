@@ -60,12 +60,17 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // "999,9 Jt" penuh -> pad.l dikecilkan khusus utk compactAxis supaya area plot lebih
   // lega (tidak ada alasan menyisakan ruang kosong besar di kiri). Desktop/TV TIDAK
   // disentuh (pad.l tetap 64 saat compactAxis=false, behavior identik dgn sebelumnya).
-  // EVALMINING-001-FE-14 (owner 1 Jan 2027, AC8): pad.t/pad.b dipadatkan supaya area
+  // EVALMINING-001-FE-14 (owner 1 Jan 2027, AC8/AC10): pad.t/pad.b dipadatkan supaya area
   // plot lebih tinggi — fontSize label axis (10.5, lihat <text> di bawah) TIDAK disentuh.
-  // pad.t 14->10: slack di atas tick tertinggi sebelumnya lebih besar dari perlu.
+  // pad.t untuk Desktop/TV (compactAxis=false, label horizontal) dikecilkan 14->10 (slack
+  // lama lebih besar dari perlu, terverifikasi 0 clipping via getBoundingClientRect).
+  // pad.t untuk Mobile (compactAxis=true, label ROTATE -90 -> lebar teks jadi tinggi visual)
+  // TETAP dinaikkan jadi 18 (bukan diturunkan) karena rotasi butuh ruang vertikal lebih besar
+  // drpd horizontal; nilai 14 lama & 10 sempat terbukti clip tipis di tick tertinggi
+  // (verifikasi DOM getBoundingClientRect, bukan visual) -> 18 menghilangkan clipping itu.
   // pad.b 30->22: label tanggal tetap di y=H-8 (tidak berubah), jarak ke batas bawah
   // area plot (H-pad.b) masih cukup (>=6px) supaya tidak tumpang tindih garis nol/bar.
-  const pad = { l: compactAxis ? 30 : 64, r: 16, t: 10, b: 22 };
+  const pad = { l: compactAxis ? 30 : 64, r: 16, t: compactAxis ? 18 : 10, b: 22 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
