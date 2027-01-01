@@ -83,11 +83,17 @@ function mapSrRow(row) {
 
 // EVALMINING-001-FE-4: gabungkan diagram_harian (income/outcome/profit, sudah ada) dengan
 // biaya_breakdown_harian (BE kartu t_e3b54a1c, field per hari: tanggal, sewa_rp, solar_rp,
-// standby_rp, overhead_rp, lainnya_rp, total_rp) by TANGGAL -> satu baris `daily` per tanggal
-// berisi { date, income, outcome, profit, biaya:{sewa,solar,standby,overhead,lainnya,total} }
-// dipakai DailyComboChart utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null —
-// lihat EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
+// standby_rp, overhead_rp, lainnya_rp, sparepart_rp, total_rp) by TANGGAL -> satu baris `daily`
+// per tanggal berisi { date, income, outcome, profit, biaya:{...,total} } dipakai DailyComboChart
+// utk stacked bar. Komponen BE SELALU angka (0 default, bukan '-'/null — lihat
+// EvaluasiMiningCalc.computeBiayaBreakdownHarian), jadi nullableNumber(...) ?? 0 di sini aman
 // dan tidak menyamarkan data hilang jadi "-" (beda dgn kpi/grade yang memang pakai sentinel '-').
+//
+// EVALMINING-001-FE-14 (keputusan final owner 1 Jan 2027, chart jadi 7 komponen): field
+// sewa_rp dipecah BE-17 (t_30e2676c, SHA cf80b98c) jadi sewa_he_rp + sewa_dt_rp -> di-map jadi
+// DUA key terpisah sewaHe/sewaDt (sewa_rp lama tetap ada di response sbg backward-compat, tidak
+// dipakai lagi di sini). total tetap dari total_rp BE (sudah termasuk HE+DT, lihat AC5 — tidak
+// ada double-count krn BE yg menjumlahkan, bukan FE).
 function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
   const breakdownByDate = new Map((biayaBreakdownHarian || []).map((item) => [item.tanggal, item]));
   return (diagramHarian || []).map((item) => {
@@ -98,8 +104,10 @@ function mergeDailyWithBiayaBreakdown(diagramHarian, biayaBreakdownHarian) {
       outcome: nullableNumber(item.outcome_rp),
       profit: nullableNumber(item.profit_loss_rp),
       biaya: {
-        sewa: nullableNumber(b?.sewa_rp) ?? 0,
+        sewaHe: nullableNumber(b?.sewa_he_rp) ?? 0,
+        sewaDt: nullableNumber(b?.sewa_dt_rp) ?? 0,
         solar: nullableNumber(b?.solar_rp) ?? 0,
+        sparepart: nullableNumber(b?.sparepart_rp) ?? 0,
         standby: nullableNumber(b?.standby_rp) ?? 0,
         overhead: nullableNumber(b?.overhead_rp) ?? 0,
         lainnya: nullableNumber(b?.lainnya_rp) ?? 0,
@@ -142,7 +150,30 @@ export function decodeEvaluasiMiningSummary(payload) {
     // chart "Biaya Harian" (BE kartu t_e3b54a1c, EvaluasiMiningCalc.assemble() field
     // biaya_breakdown_harian/biaya_breakdown_model_pending). Komponen OPSIONAL -> 0 (BUKAN null)
     // selama model-nya belum lengkap (lihat biayaBreakdownModelPending di bawah), konsisten dgn BE.
-    biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending
+    biayaBreakdownModelPending: !!rows.biaya_breakdown_model_pending,
+    // EVALMINING-001-FE-22 (koreksi owner 1 Jan 2027 WITA): "Seharusnya harian, tapi hasilnya
+    // akumulasi bulanan (month to date)" -- Page 8 HARUS 1 batang per HARI, PERSIS granularity
+    // Page 6/7 (diagram_harian/biaya_breakdown_harian), BUKAN 1 batang per periode bulan (FE-21
+    // SALAH INTERPRETASI, field & konsep itu dihapus total). BE-21 (t_24dcc967, SHA 079a163f)
+    // RESTRUKTURISASI response: field FE-21 `overhead_breakdown_periods` (array per periode
+    // bulan) SUDAH DIHAPUS (tidak ada backward-compat), diganti `overhead_breakdown_harian`
+    // (1 entri per TANGGAL filter, REUSE spreadMonthlyLump per kelompok, SAMA dates[] dgn
+    // diagram_harian/biaya_breakdown_harian): [{tanggal, items:[{kelompok,nilai_rp,urutan_tampil}]}].
+    // Di-map jadi array `overheadHarian` camelCase -- SELALU 1 elemen per tanggal dalam rentang
+    // filter (AC4: hari tanpa data overhead -> items:[] TAPI entri tanggalnya TETAP ada, TIDAK
+    // di-skip, supaya sumbu tanggal di chart tetap lengkap konsisten Page 6). Item tiap hari
+    // di-sort by urutanTampil scr defensif (sama pola lama, BE sudah ORDER BY tapi FE tidak boleh
+    // asumsikan urutan response tetap terjaga).
+    overheadHarian: (rows.overhead_breakdown_harian || []).map((hari) => ({
+      tanggal: hari.tanggal,
+      items: (hari.items || [])
+        .map((item) => ({
+          kelompok: item.kelompok,
+          nilaiRp: nullableNumber(item.nilai_rp) ?? 0,
+          urutanTampil: nullableNumber(item.urutan_tampil) ?? 0
+        }))
+        .sort((a, b) => a.urutanTampil - b.urutanTampil)
+    }))
   };
 }
 
