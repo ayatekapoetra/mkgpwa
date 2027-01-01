@@ -266,11 +266,20 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                     supaya center vertikal pas di garis grid. Desktop/TV (compactAxis=false)
                     TETAP horizontal persis sebelumnya (tidak ada perubahan). */}
                 {compactAxis ? (
+                  // EVALMINING-001-FE-19 (owner 1 Jan 2027): fontSize diturunkan 11->10.
+                  // Verifikasi DOM nyata (Playwright, qa_e2e_mobile, 390px): attribute &
+                  // tight-glyph bbox axis vs LegendDot SUDAH identik (16px) di fontSize 11,
+                  // font-family/weight computed SAMA PERSIS (Poppins 400) -- jadi selisih
+                  // murni soal kesan visual SVG <text> vs HTML Typography (anti-aliasing/
+                  // "chunkier" rendering SVG, bukan distorsi scale: lihat fe19_font_compare
+                  // & fe19_tight hasil di kartu t_52198233). Owner minta axis TERLIHAT
+                  // <= legend -> turunkan nominal fontSize 1pt (11->10) supaya ada margin
+                  // aman walau bbox attribute sudah sama (AC1/AC2). Desktop/TV TIDAK disentuh.
                   <text
                     x={pad.l - 14}
                     y={y(v)}
                     textAnchor="middle"
-                    fontSize="11"
+                    fontSize="10"
                     fill={muted}
                     transform={axisTextTransformRotated(pad.l - 14, y(v))}
                   >
@@ -372,7 +381,10 @@ export default function DailyComboChart({ data, compactAxis = false }) {
                   x={x(i)}
                   y={H - 8}
                   textAnchor="middle"
-                  fontSize={compactAxis ? '11' : '10.5'}
+                  // EVALMINING-001-FE-19: sumbu X Mobile ikut diturunkan 11->10 (konsisten
+                  // dgn sumbu Y di atas, permintaan owner "samakan dgn legend"). Desktop/TV
+                  // (10.5) TIDAK disentuh.
+                  fontSize={compactAxis ? '10' : '10.5'}
                   fill={muted}
                   transform={compactAxis ? axisTextTransform(x(i), H - 8) : undefined}
                 >
