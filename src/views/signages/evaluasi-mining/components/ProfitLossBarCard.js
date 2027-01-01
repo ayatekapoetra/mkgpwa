@@ -15,7 +15,7 @@ import { fmtRp } from '../transform';
 
 const W = 520;
 
-export default function ProfitLossBarCard({ title, items }) {
+export default function ProfitLossBarCard({ title, items, showCategoryLabel = true }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const green = theme.palette.success.main || '#00e676';
@@ -25,7 +25,7 @@ export default function ProfitLossBarCard({ title, items }) {
 
   const numeric = (items || []).filter((i) => i.value !== null && i.value !== undefined);
   const maxAbs = Math.max(1, ...numeric.map((i) => Math.abs(i.value)));
-  const pad = { l: 92, r: 18, t: 10, b: 26 };
+  const pad = { l: showCategoryLabel ? 92 : 18, r: 18, t: 10, b: 26 };
   const rowH = 46;
   const innerW = W - pad.l - pad.r;
   const H = pad.t + rowH * Math.max(1, (items || []).length) + pad.b;
@@ -85,9 +85,11 @@ export default function ProfitLossBarCard({ title, items }) {
               const color = positive ? green : red;
               return (
                 <g key={item.grade || item.pit}>
-                  <text x={pad.l - 10} y={cy + 4} textAnchor="end" fontSize="12" fontWeight="700" fill={dark ? '#f5f9fc' : theme.palette.text.primary}>
-                    {item.grade || item.pit}
-                  </text>
+                  {showCategoryLabel && (
+                    <text x={pad.l - 10} y={cy + 4} textAnchor="end" fontSize="12" fontWeight="700" fill={dark ? '#f5f9fc' : theme.palette.text.primary}>
+                      {item.grade || item.pit}
+                    </text>
+                  )}
                   {hasValue ? (
                     <>
                       <rect x={barX} y={cy - 11} width={Math.max(1, barW)} height={22} rx={3} fill={color} />

@@ -214,12 +214,18 @@ export default function EvaluasiMiningScreen() {
   );
 
   const leftColumn = (
+    // EVALMINING-001-FE-23 (owner 1 Jan 2027 WITA): "per Lokasi Pit" dipindah ke ATAS supaya
+    // berdampingan dgn StrippingRatioTable (rightColumn row atas) & mengikuti tinggi '42%' yg
+    // sama persis, dan label pit dihapus (showCategoryLabel=false) karena kini redundan dgn
+    // nama pit yang sudah tampil di StrippingRatioTable. "per Jenis Muatan" turun ke bawah,
+    // mengisi sisa ruang ('1 1 auto') selaras DailyComboChart. Mobile TIDAK terdampak (early
+    // return di atas memakai MobileEvaluasiMiningView, JSX ini cuma utk Desktop/TV).
     <Stack spacing={1} sx={{ height: mobile ? 'auto' : '100%', minHeight: 0 }}>
-      <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 50%' }}>
-        <ProfitLossBarCard title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
+      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '0 0 auto', maxHeight: mobile ? 'none' : '42%' }}>
+        <ProfitLossBarCard title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} showCategoryLabel={false} />
       </Box>
-      <Box sx={{ minHeight: mobile ? 260 : 0, flex: mobile ? 'none' : '1 1 50%' }}>
-        <ProfitLossBarCard title="Profit / Loss per Lokasi Pit" items={data?.pit_profit_loss || []} />
+      <Box sx={{ minHeight: mobile ? 340 : 0, flex: mobile ? 'none' : '1 1 auto' }}>
+        <ProfitLossBarCard title="Profit / Loss per Jenis Muatan" items={data?.grade_profit_loss || []} />
       </Box>
     </Stack>
   );
