@@ -1,3 +1,3 @@
-import AssetRegisterList from 'views/asset-purchases/register-list';
+import AssetContractList from 'views/asset-purchases/contract-list';
 
-export default function Page() { return <AssetRegisterList type="contracts" />; }
+export default function Page() { return <AssetContractList />; }
