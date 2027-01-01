@@ -1,6 +1,6 @@
 'use client';
 
-// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Biaya (breakdown) vs Profit/Loss" —
+// EVALMINING-001: kartu #4 "Diagram Harian — Pemasukan vs Biaya vs Profit/Loss" —
 // border tipis abu-abu DATAR (tanpa glow).
 // R9: sumbu Y WAJIB render rentang negatif penuh (ymin = min(data,0)*margin, TIDAK clip di 0).
 // Sumbu X tanggal TANPA caption tambahan di bawah skala (area chart dimaksimalkan, lihat mockup).
@@ -60,7 +60,12 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   // "999,9 Jt" penuh -> pad.l dikecilkan khusus utk compactAxis supaya area plot lebih
   // lega (tidak ada alasan menyisakan ruang kosong besar di kiri). Desktop/TV TIDAK
   // disentuh (pad.l tetap 64 saat compactAxis=false, behavior identik dgn sebelumnya).
-  const pad = { l: compactAxis ? 30 : 64, r: 16, t: 14, b: 30 };
+  // EVALMINING-001-FE-14 (owner 1 Jan 2027, AC8): pad.t/pad.b dipadatkan supaya area
+  // plot lebih tinggi — fontSize label axis (10.5, lihat <text> di bawah) TIDAK disentuh.
+  // pad.t 14->10: slack di atas tick tertinggi sebelumnya lebih besar dari perlu.
+  // pad.b 30->22: label tanggal tetap di y=H-8 (tidak berubah), jarak ke batas bawah
+  // area plot (H-pad.b) masih cukup (>=6px) supaya tidak tumpang tindih garis nol/bar.
+  const pad = { l: compactAxis ? 30 : 64, r: 16, t: 10, b: 22 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const n = Math.max(1, rows.length);
@@ -95,10 +100,16 @@ export default function DailyComboChart({ data, compactAxis = false }) {
   return (
     <Paper
       variant="outlined"
-      sx={{ borderColor: gridColor, boxShadow: 'none', bgcolor: dark ? '#0c1a29' : theme.palette.background.paper, borderRadius: 1.5, p: 1.25, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      sx={{ borderColor: gridColor, boxShadow: 'none', bgcolor: dark ? '#0c1a29' : theme.palette.background.paper, borderRadius: 1.5, p: 1, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.5 }}>
-        <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800 }}>Diagram Harian — Biaya (breakdown) vs Pemasukan vs Profit/Loss</Typography>
+      {/* EVALMINING-001-FE-14 (owner, AC8): Paper p 1.25->1 & header mb 0.5->0.25 & title
+          lineHeight dirapatkan -> memadatkan ruang vertikal non-plot (BUKAN fontSize axis)
+          supaya area chart di bawah bisa lebih tinggi tanpa menyentuh font label skala. */}
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0, mb: 0.25 }}>
+        <Stack spacing={0}>
+          <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Diagram Harian</Typography>
+          <Typography sx={{ fontSize: 'clamp(12px, 1.2vh, 15px)', fontWeight: 800, lineHeight: 1.05 }}>Biaya vs Pemasukan vs Profit/Loss</Typography>
+        </Stack>
         <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap rowGap={0.25}>
           <LegendDot color={INCOME_LINE_COLOR} label="Pemasukan" shape="line" glow />
           <LegendDot color={PROFIT_LINE_COLOR} label="Profit/Loss" shape="line" glow />
@@ -121,7 +132,7 @@ export default function DailyComboChart({ data, compactAxis = false }) {
             preserveAspectRatio="none"
             sx={{ width: '100%', height: '100%', display: 'block' }}
             role="img"
-            aria-label="Diagram harian biaya breakdown vs pemasukan vs profit/loss"
+            aria-label="Diagram harian biaya vs pemasukan vs profit/loss"
           >
             <defs>
               <filter id="glowIncome" x="-60%" y="-60%" width="220%" height="220%">
