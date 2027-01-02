@@ -1,10 +1,25 @@
-import { BoxRemove, DocumentText, EmptyWallet } from "iconsax-react";
+import { Box1, BoxRemove, Buildings2, CalendarTick, ChartSquare, ClipboardTick, Convert, DocumentText, EmptyWallet, GasStation, Routing2, RulerPen, Setting4, TruckFast } from "iconsax-react";
+
+import invoiceMasukanToc from "./invoice-masukan/toc";
+import pettyCashExpensesToc from "./petty-cash-expenses/toc";
+import sparepartSelisihKirimToc from "./sparepart-selisih-kirim/toc";
+import fuelAlurToc from "./fuel-alur/toc";
+import fuelMasterToc from "./fuel-master/toc";
+import fuelCabangToc from "./fuel-cabang/toc";
+import fuelPurchaseOrderToc from "./fuel-purchase-order/toc";
+import fuelPenerimaanToc from "./fuel-penerimaan/toc";
+import fuelSolarKeluarToc from "./fuel-solar-keluar/toc";
+import fuelTransferToc from "./fuel-transfer/toc";
+import fuelStokToc from "./fuel-stok/toc";
+import fuelSondingToc from "./fuel-sonding/toc";
+import fuelOpnameToc from "./fuel-opname/toc";
+import fuelTutupBulanToc from "./fuel-tutup-bulan/toc";
+import fuelLaporanToc from "./fuel-laporan/toc";
 
 /**
  * Daftar dokumen mkgapp: satu-satunya sumber untuk menu samping, beranda, daftar isi, dan pencarian.
- * Menambah dokumen = tambah satu entri di sini + halaman di app/(dokumentasi)/dokumentasi/<slug>.
- * Judul bagian harus sama dengan DocSection/SubTitle/CaseCard di views/dokumentasi/<slug>
- * (dijaga test/dokumentasi.test.cjs).
+ * Menambah dokumen = tambah satu entri di sini dan di search-index.js + halaman di app/(dokumentasi)/dokumentasi/<slug>.
+ * Daftar isi (toc.js) dibuat dari judul di halaman: node scripts/docs-toc.cjs (dijaga test/dokumentasi.test.cjs).
  */
 export const DOCS = [
   {
@@ -17,67 +32,7 @@ export const DOCS = [
     scope: "Berlaku untuk PT MKG dan MTK",
     updated: "Desember 2026",
     links: [{ label: "Buka Invoice Masukan", href: "/invoice-eksternal" }],
-    sections: [
-      {
-        id: "ringkasan", title: "Apa itu Invoice Masukan", items: [
-          { id: "ringkasan-jenis", title: "1.1 Jenis invoice" },
-          { id: "ringkasan-beda", title: "1.2 Perbedaan utama Purchase Order dan jenis mitra" },
-          { id: "ringkasan-jenis-mitra", title: "1.3 Perbedaan Sewa Dump Truck, Sewa Alat Berat, Sewa Kendaraan, dan Hutang Lain-lain" },
-          { id: "ringkasan-pd", title: "1.4 Jenis Pengajuan Dana (PD metode Kredit)" },
-        ]
-      },
-      { id: "peran", title: "Siapa melakukan apa", items: [] },
-      {
-        id: "alur", title: "Alur bisnis", items: [
-          { id: "alur-status", title: "3.1 Status invoice" },
-          { id: "alur-setuju", title: "3.2 Apa yang terjadi saat invoice disetujui" },
-          { id: "alur-batal", title: "3.3 Membatalkan invoice yang sudah disetujui" },
-          { id: "alur-ujung", title: "3.4 Gambaran ujung ke ujung" },
-        ]
-      },
-      {
-        id: "form", title: "Keterangan form", items: [
-          { id: "form-umum", title: "4.1 Jenis invoice (semua jenis)" },
-          { id: "form-po", title: "4.2 Jenis Purchase Order" },
-          { id: "form-mitra", title: "4.3 Jenis Sewa dan Hutang Lain-lain (mitra)" },
-          { id: "form-pajak", title: "4.4 Bagian pajak" },
-          { id: "form-lampiran", title: "4.5 Lampiran" },
-          { id: "form-pd", title: "4.6 Jenis Pengajuan Dana" },
-        ]
-      },
-      {
-        id: "entry", title: "Cara entry data", items: [
-          { id: "entry-po", title: "5.1 Invoice pembelian dari pemasok (PO)" },
-          { id: "entry-mitra", title: "5.2 Invoice sewa unit dari mitra" },
-          { id: "entry-setuju", title: "5.3 Memeriksa dan menyetujui" },
-          { id: "entry-pajak", title: "5.4 Faktur pajak yang datang belakangan" },
-          { id: "entry-batal", title: "5.5 Mengubah atau membatalkan" },
-        ]
-      },
-      {
-        id: "hitung", title: "Perhitungan dan akun", items: [
-          { id: "hitung-rumus", title: "6.1 Rumus" },
-          { id: "hitung-pajak", title: "6.2 Tarif pajak" },
-          { id: "hitung-akun-po", title: "6.3 Akun hutang faktur PO (kategori pemasok)" },
-          { id: "hitung-akun-mitra", title: "6.4 Jurnal invoice mitra" },
-        ]
-      },
-      {
-        id: "kasus", title: "Contoh kasus", items: [
-          { id: "kasus-1", title: "Kasus 1: Invoice pemasok sesuai PO" },
-          { id: "kasus-2", title: "Kasus 2: Harga di invoice beda dengan PO" },
-          { id: "kasus-3", title: "Kasus 3: Pemasok hanya menagih sebagian item" },
-          { id: "kasus-4", title: "Kasus 4: Sewa dump truck dengan PPh 23" },
-          { id: "kasus-5", title: "Kasus 5: Faktur pajak belum diterima" },
-          { id: "kasus-6", title: "Kasus 6: Sewa gudang dari perorangan, PPh 4(2)" },
-          { id: "kasus-7", title: "Kasus 7: Invoice dikembalikan, lalu invoice dobel ditolak" },
-          { id: "kasus-8", title: "Kasus 8: Membatalkan invoice yang sudah disetujui" },
-          { id: "kasus-9", title: "Kasus 9: Invoice pemasok atas Pengajuan Dana kredit" },
-        ]
-      },
-      { id: "error", title: "Pesan error dan cara mengatasinya", items: [] },
-      { id: "faq", title: "Pertanyaan yang sering muncul", items: [] },
-    ],
+    sections: invoiceMasukanToc,
   },
   {
     slug: "petty-cash-expenses",
@@ -92,54 +47,7 @@ export const DOCS = [
       { label: "Buka Petty Cash Expenses", href: "/petty-cash-expenses" },
       { label: "Buka Transfer Bank-Kas", href: "/transfer-bank-kas" },
     ],
-    sections: [
-      {
-        id: "ringkasan", title: "Apa itu Petty Cash Expenses", items: [
-          { id: "ringkasan-posisi", title: "1.1 Posisi dalam siklus kas kecil" },
-          { id: "ringkasan-hasil", title: "1.2 Yang terjadi saat diajukan" },
-        ]
-      },
-      { id: "peran", title: "Siapa melakukan apa", items: [] },
-      {
-        id: "alur", title: "Alur dan status", items: [
-          { id: "alur-status", title: "3.1 Status dokumen" },
-          { id: "alur-akuntansi", title: "3.2 Status di akuntansi" },
-          { id: "alur-batal", title: "3.3 Membatalkan dokumen yang sudah Diajukan" },
-        ]
-      },
-      {
-        id: "form", title: "Keterangan layar", items: [
-          { id: "form-daftar", title: "4.1 Daftar" },
-          { id: "form-buat", title: "4.2 Form buat / ubah draf" },
-          { id: "form-detail", title: "4.3 Detail dokumen" },
-        ]
-      },
-      { id: "entry", title: "Cara entry data", items: [] },
-      {
-        id: "saldo", title: "Saldo kas kecil", items: [
-          { id: "saldo-sumber", title: "6.1 Sumber saldo" },
-          { id: "saldo-aturan", title: "6.2 Aturan pemeriksaan" },
-          { id: "saldo-kurang", title: "6.3 Bila saldo kurang" },
-        ]
-      },
-      {
-        id: "jurnal", title: "Perhitungan dan jurnal", items: [
-          { id: "jurnal-hitung", title: "7.1 Perhitungan" },
-          { id: "jurnal-bentuk", title: "7.2 Jurnal di mkgkeu" },
-          { id: "jurnal-batal", title: "7.3 Saat dibatalkan" },
-        ]
-      },
-      {
-        id: "kasus", title: "Contoh kasus", items: [
-          { id: "kasus-1", title: "Kasus 1: Belanja konsumsi dan ATK dalam satu nota" },
-          { id: "kasus-2", title: "Kasus 2: Saldo kas kecil tidak cukup" },
-          { id: "kasus-3", title: "Kasus 3: Dua pengajuan berturut-turut" },
-          { id: "kasus-4", title: "Kasus 4: Salah nominal setelah diajukan" },
-        ]
-      },
-      { id: "error", title: "Pesan error", items: [] },
-      { id: "faq", title: "Pertanyaan umum", items: [] },
-    ],
+    sections: pettyCashExpensesToc,
   },
   {
     slug: "sparepart-selisih-kirim",
@@ -151,58 +59,163 @@ export const DOCS = [
     scope: "Jurnal untuk PT MKG dan MTK",
     updated: "Desember 2026",
     links: [{ label: "Buka Tutup Selisih Kirim", href: "/tutup-selisih-kirim" }],
-    sections: [
-      {
-        id: "ringkasan", title: "Apa itu Tutup Selisih Kirim", items: [
-          { id: "ringkasan-kenapa", title: "1.1 Kenapa perlu ditutup" },
-          { id: "ringkasan-tahap", title: "1.2 Dua jenis selisih (Tahap)" },
-          { id: "ringkasan-disposisi", title: "1.3 Disposisi: siapa menanggung kerugian" },
-          { id: "ringkasan-mode", title: "1.4 PO cara lama dan PO cara baru" },
-        ]
-      },
-      { id: "peran", title: "Siapa melakukan apa", items: [] },
-      {
-        id: "alur", title: "Alur dan status", items: [
-          { id: "alur-status", title: "3.1 Status dokumen" },
-          { id: "alur-setuju", title: "3.2 Apa yang terjadi saat disetujui" },
-          { id: "alur-tidak-berubah", title: "3.3 Yang tidak berubah" },
-          { id: "alur-ujung", title: "3.4 Gambaran ujung ke ujung" },
-        ]
-      },
-      {
-        id: "form", title: "Keterangan layar", items: [
-          { id: "form-daftar", title: "4.1 Daftar dokumen" },
-          { id: "form-buat", title: "4.2 Form Buat Tutup Selisih Kirim" },
-          { id: "form-detail", title: "4.3 Jendela detail" },
-        ]
-      },
-      {
-        id: "entry", title: "Cara entry data", items: [
-          { id: "entry-siapkan", title: "5.1 Sebelum membuat dokumen" },
-          { id: "entry-buat", title: "5.2 Pembuat (gudang/logistik)" },
-          { id: "entry-setuju", title: "5.3 Penyetuju (keuangan/akunting)" },
-          { id: "entry-akuntan", title: "5.4 Akuntan (mkgkeu)" },
-        ]
-      },
-      {
-        id: "akuntansi", title: "Perhitungan dan jurnal", items: [
-          { id: "akuntansi-nilai", title: "6.1 Nilai DPP per item" },
-          { id: "akuntansi-jurnal", title: "6.2 Jurnal per disposisi" },
-          { id: "akuntansi-tanggal", title: "6.3 Tanggal jurnal" },
-          { id: "akuntansi-urutan", title: "6.4 Urutan dengan jurnal DO" },
-        ]
-      },
-      {
-        id: "kasus", title: "Contoh kasus", items: [
-          { id: "kasus-1", title: "Kasus 1: Ban hilang di perjalanan, klaim ke ekspedisi" },
-          { id: "kasus-2", title: "Kasus 2: Sisa DO tidak jadi dikirim pemasok" },
-          { id: "kasus-3", title: "Kasus 3: Semen rusak, tidak ada pihak yang bisa ditagih" },
-          { id: "kasus-4", title: "Kasus 4: Ditolak karena disposisi salah" },
-        ]
-      },
-      { id: "error", title: "Pesan error", items: [] },
-      { id: "faq", title: "Pertanyaan umum", items: [] },
-    ],
+    sections: sparepartSelisihKirimToc,
+  },
+  {
+    slug: "fuel-alur",
+    title: "Alur Fuel Management",
+    menu: "Fuel Management",
+    path: "Fuel Management",
+    icon: Routing2,
+    summary: "Gambaran besar pengelolaan solar: dari persiapan data, pembelian, penerimaan, pemakaian, pengukuran tangki, sampai tutup bulan. Mulai dari sini bila baru memakai Fuel Management.",
+    readers: "semua pengguna Fuel Management",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Stok Solar", href: "/fuel-management/stock" }],
+    sections: fuelAlurToc,
+  },
+  {
+    slug: "fuel-master",
+    title: "Master Fuel",
+    menu: "Fuel Management",
+    path: "Fuel Management › Master",
+    icon: Setting4,
+    summary: "Menyiapkan data dasar sebelum transaksi: supplier dan harga, tangki dan tabel ukur, saldo awal, transportir, alamat, mitra, dan fuel rate.",
+    readers: "admin fuel dan penanggung jawab data master",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Master", href: "/fuel-management/master" }],
+    sections: fuelMasterToc,
+  },
+  {
+    slug: "fuel-cabang",
+    title: "Cabang Fuel",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Cabang",
+    icon: Buildings2,
+    summary: "Memilih cabang kerja, mengatur cabang mana yang boleh dibuka tiap pengguna, dan memindahkan tangki antar cabang.",
+    readers: "semua pengguna Fuel Management, terutama admin cabang",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Cabang", href: "/fuel-management/branch" }],
+    sections: fuelCabangToc,
+  },
+  {
+    slug: "fuel-purchase-order",
+    title: "Purchase Order Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Purchase Order",
+    icon: DocumentText,
+    summary: "Memesan solar ke supplier: cara mengisi form PO, hitungan harga, pajak, dan ongkos angkut, persetujuan, revisi, sampai cetak PO.",
+    readers: "pembuat PO, penyetuju, dan bagian pembelian",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Purchase Order", href: "/fuel-management/purchase-orders" }],
+    sections: fuelPurchaseOrderToc,
+  },
+  {
+    slug: "fuel-penerimaan",
+    title: "Penerimaan Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Penerimaan",
+    icon: TruckFast,
+    summary: "Mencatat solar yang datang: sonding sebelum dan sesudah bongkar, selisih dengan surat jalan, verifikasi, dan BAST.",
+    readers: "petugas penerima solar, verifikator, dan bagian pembelian",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Penerimaan", href: "/fuel-management/receipts" }],
+    sections: fuelPenerimaanToc,
+  },
+  {
+    slug: "fuel-solar-keluar",
+    title: "Solar Keluar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Solar Keluar",
+    icon: GasStation,
+    summary: "Mencatat solar yang diisikan ke unit: scan QR unit, HM/KM, jumlah liter, dan pekerjaan, sampai cetak label QR.",
+    readers: "petugas pengisian solar dan admin fuel",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Solar Keluar", href: "/fuel-management/dispensing" }],
+    sections: fuelSolarKeluarToc,
+  },
+  {
+    slug: "fuel-transfer",
+    title: "Transfer Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Transfer",
+    icon: Convert,
+    summary: "Memindahkan solar antar tangki, serta mencatat solar yang dipinjamkan ke mitra atau dipinjam dari mitra.",
+    readers: "petugas tangki dan admin fuel",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Transfer", href: "/fuel-management/transfers" }],
+    sections: fuelTransferToc,
+  },
+  {
+    slug: "fuel-stok",
+    title: "Stok Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Stok Solar",
+    icon: Box1,
+    summary: "Membaca saldo tiap tangki dan kartu stoknya: dari mana setiap liter masuk, ke mana keluar, dan kenapa ada baris koreksi.",
+    readers: "petugas tangki, admin fuel, dan pengawas",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Stok Solar", href: "/fuel-management/stock" }],
+    sections: fuelStokToc,
+  },
+  {
+    slug: "fuel-sonding",
+    title: "Sonding Tutup",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Sonding Tutup",
+    icon: RulerPen,
+    summary: "Mengukur isi tangki setiap tutup hari operasional, membandingkannya dengan stok sistem, dan membuka kunci transaksi hari berikutnya.",
+    readers: "petugas sonding, petugas tangki, dan pengawas",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Sonding Tutup", href: "/fuel-management/soundings" }, { label: "Buka form sonding", href: "/fuel-management/soundings/new" }],
+    sections: fuelSondingToc,
+  },
+  {
+    slug: "fuel-opname",
+    title: "Opname Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Opname Solar",
+    icon: ClipboardTick,
+    summary: "Menyamakan stok di sistem dengan isi tangki yang sebenarnya lewat pengajuan dan persetujuan.",
+    readers: "pengaju opname, penyetuju, dan akuntan",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Opname Solar", href: "/fuel-management/opnames" }],
+    sections: fuelOpnameToc,
+  },
+  {
+    slug: "fuel-tutup-bulan",
+    title: "Tutup Bulan Solar",
+    menu: "Fuel Management",
+    path: "Fuel Management › Transaksi › Tutup Bulan Solar",
+    icon: CalendarTick,
+    summary: "Mengunci transaksi solar satu bulan setelah semua pemeriksaan lulus, dan membukanya kembali bila ada koreksi.",
+    readers: "admin fuel, penyetuju, dan akuntan",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Tutup Bulan Solar", href: "/fuel-management/period-close" }],
+    sections: fuelTutupBulanToc,
+  },
+  {
+    slug: "fuel-laporan",
+    title: "Laporan Fuel",
+    menu: "Fuel Management",
+    path: "Fuel Management › Laporan",
+    icon: ChartSquare,
+    summary: "Memilih laporan yang tepat, mengisi filternya, membaca kolomnya, dan mengunduh hasilnya.",
+    readers: "pengawas, manajemen, dan akuntan",
+    scope: "Berlaku untuk semua cabang fuel",
+    updated: "Januari 2027",
+    links: [{ label: "Buka Laporan", href: "/fuel-management/reports" }],
+    sections: fuelLaporanToc,
   },
 ];
 

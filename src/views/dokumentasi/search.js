@@ -2,17 +2,24 @@
 
 const normalize = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/** Isian form per kelompok, diberi nomor urut dan id untuk dituju (#isian-<form>-<nomor>). Dipakai FormGuide dan pencarian. */
+export function formItems(formId, form) {
+  let n = 0;
+  return form.groups.map((g) => ({ ...g, fields: g.fields.map((f) => ({ ...f, n: ++n, id: `isian-${formId}-${n}` })) }));
+}
+
 /** Satu baris indeks: { slug, doc, id, kind, title, text }. */
 export function buildIndex(docs, extras = {}) {
   return docs.flatMap((doc) => {
     const entry = (kind, id, title, more = "") => ({ slug: doc.slug, doc: doc.title, id, kind, title, text: normalize(`${title} ${more}`) });
-    const { errors = [], faq = [] } = extras[doc.slug] || {};
+    const { errors = [], faq = [], forms = {} } = extras[doc.slug] || {};
     return [
       entry("Panduan", "", doc.title, `${doc.menu} ${doc.summary}`),
       ...doc.sections.flatMap((s) => [
         entry("Bagian", s.id, s.title, doc.title),
         ...s.items.map((it) => entry(s.id === "kasus" ? "Contoh kasus" : "Bagian", it.id, it.title, doc.title)),
       ]),
+      ...Object.entries(forms).flatMap(([id, form]) => formItems(id, form).flatMap((g) => g.fields.map((f) => entry("Isian form", f.id, f.label, `${doc.title} ${form.title} ${f.how} ${f.example || ""}`)))),
       ...errors.map((e, i) => entry("Pesan error", `error-${i + 1}`, e.pesan, `${e.sebab} ${e.solusi}`)),
       ...faq.map((f, i) => entry("Tanya jawab", `faq-${i + 1}`, f.q, typeof f.a === "string" ? f.a : "")),
     ];

@@ -8,6 +8,10 @@ import {
 } from "@mui/material";
 import { ArrowDown, ArrowDown2, ArrowRight, InfoCircle, Lamp, TickCircle, Warning2 } from "iconsax-react";
 
+import { rich } from "./rich";
+
+export { rich, Ui } from "./rich";
+
 /** Komponen tampilan halaman dokumentasi (dipakai ulang oleh dokumen fitur lain). */
 
 /** Lebar teks yang nyaman dibaca. Tabel, jurnal, dan kartu kasus memakai lebar kolom penuh. */
@@ -36,7 +40,7 @@ export function DocSection({ id, number, title, intro, children }) {
         {number ? <Typography variant="h3" component="span" color="primary.main" sx={{ fontVariantNumeric: "tabular-nums" }}>{number}</Typography> : null}
         <Typography variant="h3" component="h2">{title}<AnchorMark id={id} /></Typography>
       </Stack>
-      {intro ? <Typography variant="body1" color="text.secondary" sx={{ mb: 3, maxWidth: TEXT_WIDTH }}>{intro}</Typography> : null}
+      {intro ? <Typography variant="body1" color="text.secondary" sx={{ mb: 3, maxWidth: TEXT_WIDTH }}>{rich(intro)}</Typography> : null}
       {children}
     </Box>
   );
@@ -51,13 +55,13 @@ export function SubTitle({ id, children }) {
 }
 
 export function P({ children, sx }) {
-  return <Typography variant="body1" sx={{ mb: 1.5, maxWidth: TEXT_WIDTH, lineHeight: 1.7, ...sx }}>{children}</Typography>;
+  return <Typography variant="body1" sx={{ mb: 1.5, maxWidth: TEXT_WIDTH, lineHeight: 1.7, ...sx }}>{rich(children)}</Typography>;
 }
 
 export function Bullets({ items, ordered = false }) {
   return (
     <Box component={ordered ? "ol" : "ul"} sx={{ listStyle: ordered ? "decimal" : "disc", pl: 3, mt: 0, mb: 2, maxWidth: TEXT_WIDTH, "& li": { mb: 0.75, lineHeight: 1.7 } }}>
-      {items.map((it, i) => <li key={i}><Typography variant="body1" component="span">{it}</Typography></li>)}
+      {items.map((it, i) => <li key={i}><Typography variant="body1" component="span">{rich(it)}</Typography></li>)}
     </Box>
   );
 }
@@ -79,7 +83,7 @@ export function Callout({ type = "info", title, children }) {
       <Box sx={{ color: main, pt: 0.25, flexShrink: 0 }}><Icon size={20} variant="Bulk" /></Box>
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.25 }}>{title || cfg.label}</Typography>
-        <Typography variant="body2" component="div" sx={{ lineHeight: 1.7 }}>{children}</Typography>
+        <Typography variant="body2" component="div" sx={{ lineHeight: 1.7 }}>{rich(children)}</Typography>
       </Box>
     </Box>
   );
@@ -119,7 +123,7 @@ export function DocTable({ columns, rows, dense = false, maxWidth = "100%", stac
             <TableRow key={i} id={r._id} data-jump={r._id ? "" : undefined} sx={{ scrollMarginTop: SCROLL_MARGIN, ...r._sx }}>
               {columns.map((c) => (
                 <TableCell key={c.key} align={c.align || "left"} data-label={c.label || undefined} sx={{ verticalAlign: "top", lineHeight: 1.6, ...(c.mono ? { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } : {}) }}>
-                  {r[c.key]}
+                  {rich(r[c.key])}
                 </TableCell>
               ))}
             </TableRow>
@@ -139,7 +143,7 @@ export function ErrorTable({ rows }) {
         { key: "sebab", label: "Penyebab" },
         { key: "solusi", label: "Yang perlu dilakukan" },
       ]}
-      rows={rows.map((e, i) => ({ ...e, _id: `error-${i + 1}`, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
+      rows={rows.map((e, i) => ({ sebab: e.sebab, solusi: e.solusi, _id: `error-${i + 1}`, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
     />
   );
 }
@@ -168,7 +172,7 @@ export function FaqList({ items }) {
               <Typography variant="subtitle1" component="h3">{f.q}</Typography>
             </AccordionSummary>
             <AccordionDetails sx={{ pl: 5, py: 1.5 }}>
-              <Typography variant="body1" component="div" color="text.secondary" sx={{ lineHeight: 1.7 }}>{f.a}</Typography>
+              <Typography variant="body1" component="div" color="text.secondary" sx={{ lineHeight: 1.7 }}>{rich(f.a)}</Typography>
             </AccordionDetails>
           </Accordion>
         );
@@ -188,7 +192,7 @@ export function Steps({ steps }) {
           <Box sx={{ width: 32, height: 32, borderRadius: "50%", bgcolor: "primary.main", color: "primary.contrastText", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, flexShrink: 0 }}>{i + 1}</Box>
           <Box sx={{ pt: 0.5, minWidth: 0 }}>
             <Typography variant="subtitle1" fontWeight={700}>{s.title}</Typography>
-            <Typography variant="body2" component="div" color="text.secondary" sx={{ lineHeight: 1.7, "& b": { color: "text.primary" } }}>{s.body}</Typography>
+            <Typography variant="body2" component="div" color="text.secondary" sx={{ lineHeight: 1.7, "& b": { color: "text.primary" } }}>{rich(s.body)}</Typography>
           </Box>
         </Box>
       ))}
@@ -253,7 +257,7 @@ export function CaseCard({ id, number, title, tags = [], situation, children }) 
         {situation ? (
           <Box sx={{ mb: 2 }}>
             <Typography variant="overline" color="text.secondary">Situasi</Typography>
-            <Typography variant="body1" sx={{ lineHeight: 1.7 }}>{situation}</Typography>
+            <Typography variant="body1" sx={{ lineHeight: 1.7 }}>{rich(situation)}</Typography>
           </Box>
         ) : null}
         {children}
@@ -290,15 +294,6 @@ export function Journal({ title, lines, note, fullWidth = false }) {
         columns={[{ key: "akun", label: "Akun" }, { key: "d", label: "Debit", align: "right", mono: true }, { key: "k", label: "Kredit", align: "right", mono: true }]}
         rows={lines.map(([akun, d, k, bold]) => ({ akun: bold ? <b>{akun}</b> : akun, d: bold ? <b>{d}</b> : d, k: bold ? <b>{k}</b> : k, _sx: bold ? { bgcolor: "action.hover" } : undefined }))} />
       {note ? <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: -1.5, mb: 1 }}>{note}</Typography> : null}
-    </Box>
-  );
-}
-
-/** Teks tombol/menu seperti yang tertulis di layar. */
-export function Ui({ children }) {
-  return (
-    <Box component="span" sx={{ px: 0.6, py: 0.1, borderRadius: 0.75, border: 1, borderColor: "divider", bgcolor: "action.hover", fontWeight: 600, fontSize: "0.92em", whiteSpace: "nowrap" }}>
-      {children}
     </Box>
   );
 }

@@ -3,39 +3,36 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { transform } = require('next/dist/build/swc');
+const { transform, transformSync } = require('next/dist/build/swc');
+
+const { sectionsInSource, tocSource } = require('../scripts/docs-toc.cjs');
 
 const root = path.resolve(__dirname, '..');
 const views = 'src/views/dokumentasi';
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-
-async function load(file, deps = {}) {
-  const { code } = await transform(read(file), {
-    filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } }, target: 'es2022' }, module: { type: 'commonjs' }
-  });
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', code)(mod, mod.exports, (name) => deps[name] || require(name));
-  return mod.exports;
-}
+const swc = (file) => ({
+  filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } }, target: 'es2022' }, module: { type: 'commonjs' }
+});
 
 const stub = new Proxy({}, { get: (_, key) => (key === '__esModule' ? true : () => null) });
+function run(file, code, deps) {
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, (name) => {
+    if (deps[name]) return deps[name];
+    if (!name.startsWith('.')) return require(name);
+    const next = `${path.join(path.dirname(file), name)}.js`;
+    return run(next, transformSync(read(next), swc(next)).code, deps);
+  });
+  return mod.exports;
+}
+const load = async (file, deps = {}) => run(file, (await transform(read(file), swc(file))).code, deps);
+
 const loadRegistry = () => load(`${views}/registry.js`, { 'iconsax-react': stub });
 const loadErrorFaq = (slug) => load(`${views}/${slug}/sec-error-faq.js`, { '../components': stub });
-const attr = (tag, name) => new RegExp(`\\b${name}=(?:"([^"]*)"|\\{([^}]*)\\})`).exec(tag)?.slice(1).find(Boolean);
+const loadData = (slug) => (fs.existsSync(path.join(root, views, slug, 'data.js')) ? load(`${views}/${slug}/data.js`) : { DIAGRAMS: {}, FORMS: {} });
 
-/** Judul dan id bagian sebagaimana tertulis di halaman, berurutan seperti dirender index.js. */
-function sectionsInSource(slug) {
-  const files = [...read(`${views}/${slug}/index.js`).matchAll(/from "\.\/(sec-[a-z-]+)"/g)].map((m) => m[1]);
-  const sections = [];
-  for (const file of files) {
-    for (const m of read(`${views}/${slug}/${file}.js`).matchAll(/<DocSection\b([^>]*)>|<SubTitle id="([^"]+)">([^<]*)<\/SubTitle>|<CaseCard\b([^>]*)>/g)) {
-      if (m[1]) sections.push({ number: Number(attr(m[1], 'number')), id: attr(m[1], 'id'), title: attr(m[1], 'title'), items: [] });
-      else if (m[2]) sections.at(-1).items.push({ id: m[2], title: m[3] });
-      else sections.at(-1).items.push({ id: attr(m[4], 'id'), title: `Kasus ${attr(m[4], 'number')}: ${attr(m[4], 'title')}` });
-    }
-  }
-  return sections;
-}
+/** Semua sumber satu panduan kecuali daftar isinya. */
+const pageSource = (slug) => fs.readdirSync(path.join(root, views, slug)).filter((f) => f !== 'toc.js').map((f) => read(`${views}/${slug}/${f}`)).join('\n');
 
 test('daftar isi di registry sama persis dengan judul di halaman', async () => {
   const { DOCS } = await loadRegistry();
@@ -43,6 +40,8 @@ test('daftar isi di registry sama persis dengan judul di halaman', async () => {
   assert.deepEqual(DOCS.map((d) => d.slug).sort(), folders.sort());
   for (const doc of DOCS) {
     const source = sectionsInSource(doc.slug);
+    assert.ok(source.length, `${doc.slug}: belum ada isi`);
+    assert.equal(read(`${views}/${doc.slug}/toc.js`), tocSource(doc.slug), `${doc.slug}: jalankan node scripts/docs-toc.cjs ${doc.slug}`);
     assert.deepEqual(source.map((s) => s.number), source.map((_, i) => i + 1), `${doc.slug}: nomor bagian berurutan`);
     assert.deepEqual(doc.sections, source.map(({ id, title, items }) => ({ id, title, items })), doc.slug);
     assert.match(read(`src/app/(dokumentasi)/dokumentasi/${doc.slug}/page.js`), new RegExp(`views/dokumentasi/${doc.slug}'[\\s\\S]*title: '${doc.title}'`));
@@ -63,7 +62,7 @@ test('pencarian: judul, pesan error dari layar, tanya jawab, dan kata yang tidak
   for (const { slug } of DOCS) {
     const m = await loadErrorFaq(slug);
     assert.ok(m.ERRORS.length && m.FAQ.length, slug);
-    extras[slug] = { errors: m.ERRORS, faq: m.FAQ };
+    extras[slug] = { errors: m.ERRORS, faq: m.FAQ, forms: (await loadData(slug)).FORMS };
   }
   const index = buildIndex(DOCS, extras);
   const top = (q) => searchDocs(index, q)[0];
@@ -79,6 +78,61 @@ test('pencarian: judul, pesan error dari layar, tanya jawab, dan kata yang tidak
   assert.deepEqual(searchDocs(index, 'zzz'), []);
   assert.deepEqual(searchDocs(index, ' '), []);
   assert.ok(searchDocs(index, 'invoice').length <= 12);
+});
+
+test('diagram mengikuti aturan tata letak dan dipakai di halamannya', async () => {
+  const { DOCS } = await loadRegistry();
+  const { checkDiagram } = await load(`${views}/diagram-layout.js`);
+  const icons = new Set([.../DIAGRAM_ICONS = \{([\s\S]*?)\n\};/.exec(read(`${views}/Diagram.js`))[1].matchAll(/(\w+):/g)].map((m) => m[1]));
+  for (const { slug } of DOCS) {
+    const page = pageSource(slug);
+    for (const [id, d] of Object.entries((await loadData(slug)).DIAGRAMS)) {
+      assert.deepEqual(checkDiagram(d), [], `${slug}: diagram ${id}`);
+      for (const n of d.nodes) assert.ok(!n.icon || icons.has(n.icon), `${slug}: ikon ${n.icon}`);
+      assert.match(page, new RegExp(`DIAGRAMS\\.${id}\\b`), `${slug}: diagram ${id} belum dipasang`);
+    }
+  }
+});
+
+test('panduan isian form lengkap dan dipakai di halamannya', async () => {
+  const { DOCS } = await loadRegistry();
+  const types = ['text', 'number', 'date', 'time', 'select', 'toggle', 'textarea', 'upload', 'check', 'scan', 'readonly'];
+  for (const { slug } of DOCS) {
+    const page = pageSource(slug);
+    for (const [id, form] of Object.entries((await loadData(slug)).FORMS)) {
+      assert.match(page, new RegExp(`id="${id}"[^>]*FORMS\\.${id}\\b`), `${slug}: form ${id} belum dipasang`);
+      for (const f of form.groups.flatMap((g) => g.fields)) {
+        const at = `${slug}/${id}: ${f.label}`;
+        assert.ok(f.label && f.how?.length > 20, `${at}: penjelasan kurang`);
+        assert.ok(types.includes(f.type), `${at}: type ${f.type}`);
+        assert.ok(['wajib', 'opsional', 'otomatis', 'bersyarat'].includes(f.need), `${at}: need ${f.need}`);
+        assert.ok(f.need !== 'bersyarat' || f.when, `${at}: isi when`);
+        assert.ok(f.type !== 'toggle' || f.options?.includes(f.sample), `${at}: sample harus salah satu options`);
+      }
+    }
+  }
+});
+
+test('tautan antar panduan menuju bagian yang ada', async () => {
+  const { DOCS } = await loadRegistry();
+  const { formItems } = await load(`${views}/search.js`);
+  const ids = new Map();
+  for (const doc of DOCS) {
+    const { ERRORS, FAQ } = await loadErrorFaq(doc.slug);
+    const { FORMS } = await loadData(doc.slug);
+    const list = [
+      ...doc.sections.flatMap((s) => [s.id, ...s.items.map((i) => i.id)]), ...ERRORS.map((_, i) => `error-${i + 1}`), ...FAQ.map((_, i) => `faq-${i + 1}`),
+      ...Object.entries(FORMS).flatMap(([id, form]) => formItems(id, form).flatMap((g) => g.fields.map((f) => f.id)))
+    ];
+    assert.equal(new Set(list).size, list.length, `${doc.slug}: id ganda`);
+    ids.set(doc.slug, new Set(['', ...list]));
+  }
+  for (const { slug } of DOCS) {
+    for (const m of pageSource(slug).matchAll(/\(doc:([a-z0-9-]*)#?([a-z0-9-]*)\)|"\/dokumentasi\/([a-z0-9-]+)#?([a-z0-9-]*)"|href="#([a-z0-9-]+)"/g)) {
+      const target = m[1] || m[3] || slug;
+      assert.ok(ids.get(target)?.has(m[2] || m[4] || m[5] || ''), `${slug}: tautan ${m[0]}`);
+    }
+  }
 });
 
 test('menu Dokumentasi: satu item, dibuka di tab baru, di luar layout dashboard', async () => {
