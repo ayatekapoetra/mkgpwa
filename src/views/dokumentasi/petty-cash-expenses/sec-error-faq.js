@@ -1,11 +1,8 @@
 "use client";
 
-import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from "@mui/material";
-import { ArrowDown2 } from "iconsax-react";
+import { DocSection, ErrorTable, FaqList, Ui } from "../components";
 
-import { DocSection, DocTable, Ui } from "../components";
-
-const ERRORS = [
+export const ERRORS = [
   { pesan: "Total pengeluaran Rp … melebihi saldo kas kecil Rp …; kurang Rp …", sebab: "Muncul saat Ajukan. Total dokumen lebih besar dari saldo tersedia kas kecil (bagian 6).", solusi: "Isi kas kecil lewat Chasier › Transfer Bank-Kas minimal sebesar kekurangannya, tunggu jurnal transfernya tercatat, lalu Ajukan lagi. Draf tidak perlu dibuat ulang." },
   { pesan: "Saldo kas kecil dari mkgkeu tidak terbaca saat ini; pengajuan diteruskan tanpa pemeriksaan saldo.", sebab: "Peringatan, bukan error. mkgkeu tidak merespons atau kas belum aktif di mkgkeu.", solusi: "Pengajuan tetap tersimpan. Beri tahu akuntan bila peringatan ini terus muncul." },
   { pesan: "Kas kecil belum dipetakan ke akun mkgkeu (…)", sebab: "Kas kecil belum dihubungkan ke akun kas di mkgkeu.", solusi: "Minta akuntan memetakannya di mkgkeu Pengaturan › Mapping, lalu Ajukan lagi." },
@@ -27,7 +24,7 @@ const ERRORS = [
   { pesan: "Hanya dokumen Diajukan yang dapat dibatalkan; draf cukup dihapus", sebab: "Menekan Batalkan pada draf.", solusi: "Gunakan Hapus Draf." },
 ];
 
-const FAQ = [
+export const FAQ = [
   { q: "Kenapa pengeluaran saya ditolak padahal uang di laci kas masih ada?", a: "Pemeriksaan memakai saldo di buku akuntansi (mkgkeu), bukan uang fisik. Kalau berbeda, berarti ada pengisian kas yang belum tercatat lewat Transfer Bank-Kas, saldo awal kas kecil belum diinput, atau ada pengeluaran yang belum dicatat. Laporkan ke akuntan supaya buku dan fisik dicocokkan." },
   { q: "Boleh menyimpan draf walaupun saldo kurang?", a: "Boleh. Yang diblokir hanya Ajukan. Simpan draf dan nota dulu, isi kas, lalu ajukan." },
   { q: "Berapa lama setelah Transfer Bank-Kas saldo bertambah?", a: "Begitu jurnal transfer tercatat di mkgkeu (status Disetujui atau Posted), biasanya beberapa detik setelah transfer diajukan. Transfer lewat dana dalam perjalanan baru menambah kas setelah penerimaannya dikonfirmasi. Layar bisa terlambat hingga 1 menit; muat ulang halaman." },
@@ -44,29 +41,11 @@ export default function SecErrorFaq() {
     <>
       <DocSection id="error" number="9" title="Pesan error"
         intro="Pesan yang paling sering muncul, penyebab, dan cara mengatasinya. Tanda … berarti bagian pesan yang berisi data.">
-        <DocTable dense maxWidth={1100}
-          columns={[
-            { key: "pesan", label: "Pesan", width: 300 },
-            { key: "sebab", label: "Penyebab" },
-            { key: "solusi", label: "Yang perlu dilakukan" },
-          ]}
-          rows={ERRORS.map((e) => ({ ...e, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
-        />
+        <ErrorTable rows={ERRORS} />
       </DocSection>
 
       <DocSection id="faq" number="10" title="Pertanyaan umum">
-        <Box sx={{ maxWidth: 860 }}>
-          {FAQ.map((f, i) => (
-            <Accordion key={i} disableGutters variant="outlined" sx={{ "&:not(:last-of-type)": { borderBottom: 0 } }}>
-              <AccordionSummary expandIcon={<ArrowDown2 size={16} />}>
-                <Typography variant="subtitle1">{f.q}</Typography>
-              </AccordionSummary>
-              <AccordionDetails sx={{ pt: 0 }}>
-                <Typography variant="body1" component="div" color="text.secondary" sx={{ lineHeight: 1.7 }}>{f.a}</Typography>
-              </AccordionDetails>
-            </Accordion>
-          ))}
-        </Box>
+        <FaqList items={FAQ} />
       </DocSection>
     </>
   );

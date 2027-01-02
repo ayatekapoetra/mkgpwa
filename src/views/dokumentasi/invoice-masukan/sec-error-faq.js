@@ -1,11 +1,8 @@
 "use client";
 
-import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from "@mui/material";
-import { ArrowDown2 } from "iconsax-react";
+import { DocSection, ErrorTable, FaqList, Ui } from "../components";
 
-import { DocSection, DocTable, Ui } from "../components";
-
-const ERRORS = [
+export const ERRORS = [
   { pesan: "No invoice … sudah dipakai untuk pemasok/mitra ini (IVX…)", sebab: "Nomor invoice yang sama sudah tercatat untuk penagih yang sama di PT itu, dan invoice tersebut masih aktif. Kode di dalam kurung menunjukkan invoice yang sudah ada.", solusi: "Buka invoice dengan kode itu. Kalau memang sama, jangan dicatat lagi. Kalau berbeda, periksa ulang nomor yang diketik." },
   { pesan: "Faktur PO ini sudah punya Invoice Masukan aktif (IVX…)", sebab: "Faktur PO itu sudah dipakai Invoice Masukan lain yang belum ditolak/dibatalkan.", solusi: "Buka invoice yang disebut. Bila invoice itu salah, batalkan dulu, baru buat yang baru." },
   { pesan: "PO belum di-close / PO belum punya faktur pembelian aktif", sebab: "Invoice Masukan PO hanya untuk PO yang sudah selesai diterima dan di-close.", solusi: "Minta purchasing/gudang menyelesaikan penerimaan dan close PO." },
@@ -40,7 +37,7 @@ const ERRORS = [
   { pesan: "Nilai invoice lebih kecil dari pembayaran yang sudah tercatat atas faktur ini", sebab: "PO cara baru: total invoice lebih kecil dari yang sudah dibayar kasir atas faktur itu.", solusi: "Periksa nilai invoice. Bila benar lebih kecil, koordinasikan pengembalian dana dengan akuntan sebelum mencatat." },
 ];
 
-const FAQ = [
+export const FAQ = [
   { q: "Apakah semua invoice PO wajib dicatat di Invoice Masukan?", a: "Ya, untuk invoice yang diterima dari pemasok. Invoice Masukan melengkapi faktur PO dengan nomor invoice pemasok, tanggal, dan jatuh tempo yang benar, serta menyimpan scan invoicenya. Tanpa itu, faktur dan buku hutang masih memakai data saat PO di-close, sehingga jatuh temponya bisa tidak sesuai invoice." },
   { q: "Kenapa PO yang saya cari tidak muncul?", a: "Ada tiga kemungkinan: PO belum di-close, PO belum punya faktur aktif, atau faktur PO itu sudah punya Invoice Masukan yang masih aktif (Draft, Menunggu Persetujuan, atau Disetujui). Untuk menemukan invoice yang sudah ada, buka daftar Invoice Masukan, pilih jenis Purchase Order, lalu cari dengan nama pemasok atau no invoice pemasok." },
   { q: "Kenapa Pengajuan Dana yang saya cari tidak muncul?", a: "Yang muncul hanya PD yang sudah diverifikasi, item ke penerima Pemasok bermetode Kredit, fakturnya belum lunas, dan belum punya Invoice Masukan aktif. PD kredit yang diverifikasi sebelum jenis Pengajuan Dana aktif juga tidak muncul, karena utangnya sudah diakui saat Verify; faktur seperti itu dibayar langsung lewat kasir." },
@@ -65,29 +62,11 @@ export default function SecErrorFaq() {
     <>
       <DocSection id="error" number="8" title="Pesan error dan cara mengatasinya"
         intro="Pesan di bawah ditulis sama seperti yang muncul di layar. Tanda … diganti sistem dengan nomor atau angka yang sebenarnya.">
-        <DocTable dense
-          columns={[
-            { key: "pesan", label: "Pesan", width: 300 },
-            { key: "sebab", label: "Penyebab" },
-            { key: "solusi", label: "Yang harus dilakukan" },
-          ]}
-          rows={ERRORS.map((e) => ({ ...e, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
-        />
+        <ErrorTable rows={ERRORS} />
       </DocSection>
 
       <DocSection id="faq" number="9" title="Pertanyaan yang sering muncul">
-        <Box sx={{ maxWidth: 860 }}>
-          {FAQ.map((f, i) => (
-            <Accordion key={i} disableGutters variant="outlined" sx={{ "&:not(:last-of-type)": { borderBottom: 0 } }}>
-              <AccordionSummary expandIcon={<ArrowDown2 size={16} />}>
-                <Typography variant="subtitle1">{f.q}</Typography>
-              </AccordionSummary>
-              <AccordionDetails sx={{ pt: 0 }}>
-                <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.7 }}>{f.a}</Typography>
-              </AccordionDetails>
-            </Accordion>
-          ))}
-        </Box>
+        <FaqList items={FAQ} />
       </DocSection>
     </>
   );

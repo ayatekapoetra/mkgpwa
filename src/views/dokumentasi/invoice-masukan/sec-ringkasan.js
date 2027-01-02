@@ -9,7 +9,7 @@ export default function SecRingkasan() {
         intro="Invoice Masukan adalah tempat mencatat tagihan (invoice) yang kita terima dari pihak luar: pemasok barang, pemilik alat yang menyewakan unitnya, atau pihak lain yang kita berutang kepadanya. Dulu menu ini bernama Invoice Eksternal.">
         <P>
           Menu ada di <Ui>Chasier › Invoice Masukan</Ui> (alamat <code>/invoice-eksternal</code>). Setiap invoice yang dicatat
-          diperiksa oleh orang kedua sebelum berlaku. Setelah disetujui, invoice itu menjadi dasar pembayaran di
+          diperiksa oleh orang kedua sebelum berlaku. Setelah disetujui, invoice itu menjadi dasar pembayaran di{" "}
           <Ui>Orders Payments</Ui> dan tercatat di buku bantu hutang di aplikasi akuntansi (mkgkeu).
         </P>
 
@@ -67,7 +67,6 @@ export default function SecRingkasan() {
           tercatat di buku hutang yang berbeda. <b>Hutang Lain-lain</b> berbeda karena tidak terikat unit dan aturannya lebih longgar.
         </P>
         <DocTable
-          maxWidth={1100}
           columns={[
             { key: "hal", label: "Hal", width: 170 },
             { key: "dt", label: "Sewa Dump Truck" },

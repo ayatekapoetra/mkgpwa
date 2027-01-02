@@ -46,8 +46,6 @@ import {
   ClipboardText,
   ShieldTick,
   DocumentText,
-  BoxRemove,
-  EmptyWallet,
   FingerScan,
   Health,
 } from 'iconsax-react';
@@ -133,38 +131,16 @@ const loadingMenu = {
   ]
 };
 
-// Dokumentasi fitur: halaman statis di /dokumentasi/*, tidak diatur lewat sys_menu.
+// Dokumentasi fitur: punya layout sendiri di /dokumentasi dan dibuka di tab baru, tidak diatur lewat sys_menu.
+// Daftar dokumennya ada di views/dokumentasi/registry.js.
 const staticDocsMenu = {
   id: 'dokumentasi',
   title: 'Dokumentasi',
-  type: 'collapse',
+  type: 'item',
+  url: '/dokumentasi',
+  target: true,
   icon: Book1,
-  children: [
-    {
-      id: 'dokumentasi-invoice-masukan',
-      title: 'Inv. Masukan',
-      type: 'item',
-      url: '/dokumentasi/invoice-masukan',
-      icon: DocumentText,
-      breadcrumbs: false
-    },
-    {
-      id: 'dokumentasi-tutup-selisih-kirim',
-      title: 'Tutup Selisih Kirim',
-      type: 'item',
-      url: '/dokumentasi/sparepart-selisih-kirim',
-      icon: BoxRemove,
-      breadcrumbs: false
-    },
-    {
-      id: 'dokumentasi-petty-cash-expenses',
-      title: 'Petty Cash Expenses',
-      type: 'item',
-      url: '/dokumentasi/petty-cash-expenses',
-      icon: EmptyWallet,
-      breadcrumbs: false
-    }
-  ]
+  breadcrumbs: false
 };
 
 // ==============================|| MENU ITEMS - API ||============================== //

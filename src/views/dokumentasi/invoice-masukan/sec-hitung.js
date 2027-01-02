@@ -8,7 +8,7 @@ export default function SecHitung() {
       intro="Semua angka dihitung server dalam rupiah penuh (dibulatkan ke rupiah terdekat). Bagian ini menjelaskan dari mana angka di panel kanan form berasal dan jurnal apa yang terbentuk.">
 
       <SubTitle id="hitung-rumus">6.1 Rumus</SubTitle>
-      <DocTable dense maxWidth={860}
+      <DocTable dense
         columns={[{ key: "nama", label: "Angka", width: 220 }, { key: "rumus", label: "Cara hitung" }]}
         rows={[
           { nama: <b>Subtotal</b>, rumus: "Jumlah (qty × harga) semua baris. Untuk PO: jumlah baris yang dicentang." },
@@ -25,7 +25,7 @@ export default function SecHitung() {
       </Callout>
 
       <SubTitle id="hitung-pajak">6.2 Tarif pajak</SubTitle>
-      <DocTable dense maxWidth={860}
+      <DocTable dense
         columns={[{ key: "pajak", label: "Pajak", width: 180 }, { key: "tarif", label: "Tarif", width: 170 }, { key: "pakai", label: "Biasanya untuk" }]}
         rows={[
           { pajak: "PPN", tarif: "11% (bisa diubah)", pakai: "Penagih berstatus PKP. Mitra non-PKP tidak boleh dikenai PPN." },
@@ -40,14 +40,14 @@ export default function SecHitung() {
         Untuk PT MKG dan MTK, akun hutang faktur PO ditentukan oleh <b>kategori</b> di <b>Master › Pemasok</b>. Kapan akun ini dipakai
         tergantung cara pencatatan PO-nya:
       </P>
-      <DocTable dense maxWidth={1000}
+      <DocTable dense
         columns={[{ key: "cara", label: "Cara pencatatan PO", width: 220 }, { key: "kapan", label: "Kapan jurnal hutang pemasok terbentuk" }]}
         rows={[
           { cara: <b>Cara lama (utang saat PO close)</b>, kapan: "Saat PO di-close. Invoice Masukan tidak membuat jurnal. Pastikan kategori pemasok benar sebelum PO di-close." },
           { cara: <b>Cara baru (utang saat DO)</b>, kapan: "Saat DO dibuat, nilai barang dicatat sebagai 21022 Utang Belum Ditagih (atau menutup 11026 Uang Muka Pembelian bila sudah dibayar). Saat Invoice Masukan disetujui, Utang Belum Ditagih dipindah ke akun hutang kategori pemasok. Pastikan kategori pemasok benar sebelum invoice disetujui." },
         ]}
       />
-      <DocTable dense maxWidth={700}
+      <DocTable dense
         columns={[{ key: "kat", label: "Kategori pemasok", width: 220 }, { key: "akun", label: "Akun hutang" }]}
         rows={[
           { kat: "Sparepart (default)", akun: "21002 Utang Sparepart" },
@@ -76,7 +76,7 @@ export default function SecHitung() {
       <P>
         Saat invoice mitra disetujui, mkgkeu membuat jurnal berstatus Disetujui (belum posted). Bentuknya:
       </P>
-      <DocTable dense maxWidth={860}
+      <DocTable dense
         columns={[{ key: "sisi", label: "Sisi", width: 80 }, { key: "akun", label: "Akun", width: 330 }, { key: "nilai", label: "Nilai" }]}
         rows={[
           { sisi: "Debit", akun: "Akun debit tiap baris (mis. 51109 Beban Sewa Peralatan)", nilai: "Subtotal baris. Satu baris jurnal per unit, jadi beban bisa dilacak per unit." },

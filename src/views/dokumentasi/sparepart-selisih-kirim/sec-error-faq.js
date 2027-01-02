@@ -1,11 +1,8 @@
 "use client";
 
-import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from "@mui/material";
-import { ArrowDown2 } from "iconsax-react";
+import { DocSection, ErrorTable, FaqList, Ui } from "../components";
 
-import { DocSection, DocTable, Ui } from "../components";
-
-const ERRORS = [
+export const ERRORS = [
   { pesan: "Fitur Tutup Selisih Kirim belum aktif: jalankan ddl/p2pap001_tahap2.sql", sebab: "Tabel fitur belum dibuat di database server ini.", solusi: "Hubungi tim IT. Fitur aktif setelah skrip database P2P tahap 2 dijalankan." },
   { pesan: "Anda tidak memiliki akses Tutup Selisih Kirim.", sebab: "Akun Anda tidak punya hak lihat menu ini dan bukan usertype penyetuju.", solusi: "Minta admin memberi hak menu Warehouse › Tutup Selisih Kirim." },
   { pesan: "Tidak ada sisa DO / surat jalan yang terbuka untuk PT ini.", sebab: "Untuk PT dan tahap yang dipilih tidak ada baris yang masih bersisa.", solusi: "Periksa pilihan Tahap. Barang di surat jalan dipilih lewat tahap Surat jalan belum diterima, bukan tahap DO." },
@@ -27,7 +24,7 @@ const ERRORS = [
   { pesan: "Transaksi pembelian PT ini sedang dikunci untuk migrasi akuntansi …", sebab: "Tim akuntansi sedang memindahkan data pembelian PT itu.", solusi: "Tunggu sampai migrasi selesai, lalu coba lagi." },
 ];
 
-const FAQ = [
+export const FAQ = [
   { q: "Barangnya hanya terlambat. Perlu ditutup?", a: "Tidak. Tutup Selisih Kirim hanya untuk barang yang dipastikan tidak akan datang. Barang terlambat dibiarkan terbuka sampai diterima." },
   { q: "Boleh menutup sebagian saja?", a: "Boleh. Turunkan Qty tutup. Sisanya tetap terbuka dan bisa diterima atau ditutup belakangan." },
   { q: "Kenapa baris DO/surat jalan yang saya cari tidak muncul?", a: "Kemungkinan: PT atau Tahap yang dipilih salah; baris itu sudah diterima/dimuat penuh; sisanya sudah ada di dokumen tutup selisih lain (Draft, Diajukan, atau Disetujui); baris itu tidak terhubung ke item PO; atau baris itu lebih lama dari 300 baris terbaru yang ditampilkan." },
@@ -46,29 +43,11 @@ export default function SecErrorFaq() {
     <>
       <DocSection id="error" number="8" title="Pesan error"
         intro="Pesan yang paling sering muncul, penyebab, dan cara mengatasinya. Tanda … berarti bagian pesan yang berisi data.">
-        <DocTable dense maxWidth={1100}
-          columns={[
-            { key: "pesan", label: "Pesan", width: 300 },
-            { key: "sebab", label: "Penyebab" },
-            { key: "solusi", label: "Yang perlu dilakukan" },
-          ]}
-          rows={ERRORS.map((e) => ({ ...e, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
-        />
+        <ErrorTable rows={ERRORS} />
       </DocSection>
 
       <DocSection id="faq" number="9" title="Pertanyaan umum">
-        <Box sx={{ maxWidth: 900 }}>
-          {FAQ.map((f, i) => (
-            <Accordion key={i} disableGutters variant="outlined" sx={{ "&:not(:last-of-type)": { borderBottom: 0 } }}>
-              <AccordionSummary expandIcon={<ArrowDown2 size={16} />}>
-                <Typography variant="subtitle1">{f.q}</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Typography variant="body2" component="div" sx={{ lineHeight: 1.7 }}>{f.a}</Typography>
-              </AccordionDetails>
-            </Accordion>
-          ))}
-        </Box>
+        <FaqList items={FAQ} />
       </DocSection>
     </>
   );

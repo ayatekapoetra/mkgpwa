@@ -86,7 +86,7 @@ export default function SecKasus() {
       <CaseCard id="kasus-4" number={4} title="Sewa dump truck dengan PPh 23" tags={["Sewa Dump Truck", "PPN", "PPh 23"]}
         situation={<>Mitra <b>PT Karya Angkut Nusantara</b> (PKP, ber-NPWP) menyewakan dua dump truck ke PT MKG selama November 2026 dengan tarif Rp250.000 per jam. Invoice no <b>KAN/2611/045</b> tanggal 2 Des 2026. Timesheet: DT-EXT-01 bekerja 120 jam, DT-EXT-02 bekerja 100 jam. Faktur pajak sudah dilampirkan.</>}>
         <Label>Yang diisi</Label>
-        <DocTable dense maxWidth={860}
+        <DocTable dense
           columns={[{ key: "f", label: "Field", width: 200 }, { key: "v", label: "Isi" }]}
           rows={[
             { f: "Jenis / PT / Divisi", v: "Sewa Dump Truck / MKG / Rental (otomatis)" },
