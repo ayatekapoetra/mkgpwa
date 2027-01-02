@@ -103,7 +103,7 @@ export default function DocPage({ slug, children }) {
           ))}
         </Stack>
         <Typography variant="body1" color="text.secondary" sx={{ mt: 2.5 }}>
-          Menu {doc.menu} › {doc.title}. {doc.scope}. Diperbarui {doc.updated}.
+          Menu {doc.path || `${doc.menu} › ${doc.title}`}. {doc.scope}. Diperbarui {doc.updated}.
         </Typography>
       </Box>
 

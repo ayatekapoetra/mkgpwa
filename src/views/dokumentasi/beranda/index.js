@@ -36,6 +36,38 @@ function DocPanel({ doc }) {
   );
 }
 
+/** Kelompok dengan banyak panduan: panduan pertama (alur) tampil penuh, sisanya ringkas sesuai urutan kerja. */
+const MANY = 4;
+
+function DocCard({ doc, number }) {
+  const Icon = doc.icon;
+  return (
+    <Paper component={Link} href={docHref(doc.slug)} variant="outlined"
+      sx={{ display: "flex", gap: 1.75, p: 2, textDecoration: "none", color: "text.primary", "&:hover, &:focus-visible": { borderColor: "primary.main", outline: "none", "& .doc-card-title": { color: "primary.main" } } }}>
+      <Box sx={{ color: "primary.main", lineHeight: 0, pt: 0.25, flexShrink: 0 }}><Icon size={24} variant="Bulk" /></Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography className="doc-card-title" variant="subtitle1" component="h3" sx={{ fontSize: "1rem" }}>
+          <Box component="span" sx={{ color: "text.secondary", fontWeight: 400, mr: 0.75, fontVariantNumeric: "tabular-nums" }}>{number}</Box>{doc.title}
+        </Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: 1.6 }}>{doc.summary}</Typography>
+      </Box>
+    </Paper>
+  );
+}
+
+function GroupDocs({ docs }) {
+  if (docs.length <= MANY) return <Stack spacing={2.5}>{docs.map((doc) => <DocPanel key={doc.slug} doc={doc} />)}</Stack>;
+  const [first, ...rest] = docs;
+  return (
+    <Stack spacing={2}>
+      <DocPanel doc={first} />
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+        {rest.map((doc, i) => <DocCard key={doc.slug} doc={doc} number={i + 1} />)}
+      </Box>
+    </Stack>
+  );
+}
+
 /** Beranda dokumentasi: semua panduan beserta daftar isinya, dikelompokkan per menu aplikasi. */
 export default function DokumentasiBeranda() {
   return (
@@ -48,7 +80,7 @@ export default function DokumentasiBeranda() {
       {DOC_GROUPS.map((group) => (
         <Box key={group.menu} component="section" sx={{ mt: 5 }}>
           <Typography variant="h5" component="h2" color="text.secondary" sx={{ mb: 1.5 }}>Menu {group.menu}</Typography>
-          <Stack spacing={2.5}>{group.docs.map((doc) => <DocPanel key={doc.slug} doc={doc} />)}</Stack>
+          <GroupDocs docs={group.docs} />
         </Box>
       ))}
     </Box>
