@@ -41,10 +41,12 @@ import {
   createPengajuanDana,
   updatePengajuanDana
 } from 'api/pengajuan-dana';
+import { useEmployeeLoanAccess } from 'api/pinjaman-karyawan';
 import OptionBank from 'components/OptionBank';
 import OptionBarang from 'components/OptionBarang';
 import OptionBisnisUnit from 'components/OptionBisnisUnit';
 import PdDivisionField, { usePdDivisionState } from './division-field';
+import { KasbonConfirmDialog, KasbonWarning, kasbonHits } from './kasbon-warning';
 import OptionCabang from 'components/OptionCabang';
 import OptionCoa from 'components/OptionCoa';
 import OptionGudang from 'components/OptionGudang';
@@ -280,6 +282,8 @@ function SummaryStat({ label, value, emphasize = false }) {
   );
 }
 
+const kasbonText = (values) => [values.narasi, ...values.items.map((item) => item.narasi)].join('\n');
+
 export default function PengajuanDanaForm({ mode = 'create', initialData = null, onSuccess }) {
   const theme = useTheme();
   const isEdit = mode === 'edit';
@@ -287,6 +291,10 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
 
   // PRD-KEU-ENT-001: aturan divisi unit terpilih (dibaca saat submit lewat ref; formik dibuat lebih dulu).
   const divisionStateRef = useRef(null);
+  // PRD-KSB-001 §4.9: uraian yang menyebut kasbon dikonfirmasi sekali, sampai uraiannya diubah lagi.
+  const { active: kasbonActive } = useEmployeeLoanAccess();
+  const [askKasbon, setAskKasbon] = useState(false);
+  const kasbonConfirmedRef = useRef('');
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: buildInitialValues(initialData),
@@ -297,6 +305,10 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
           setFieldTouched('division_code', true, false);
           setFieldError('division_code', 'Divisi wajib dipilih');
           setSubmitting(false);
+          return;
+        }
+        if (kasbonActive && kasbonHits(values).length && kasbonConfirmedRef.current !== kasbonText(values)) {
+          setAskKasbon(true);
           return;
         }
         const payload = {
@@ -374,6 +386,12 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
   const errorCount = useMemo(() => countObjectErrors(errors), [errors]);
   const showValidationSummary = submitCount > 0 && errorCount > 0;
   const canSubmit = !(isEdit && initialData?.status !== 'open');
+  const kasbonFound = kasbonActive ? kasbonHits(values) : [];
+  const confirmKasbon = () => {
+    kasbonConfirmedRef.current = kasbonText(values);
+    setAskKasbon(false);
+    formik.submitForm();
+  };
 
   const handleHeaderFieldValue = useCallback(
     (field, value) => {
@@ -1172,6 +1190,8 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
                     </Stack>
                   </Box>
 
+                  <KasbonWarning hits={kasbonFound} />
+
                   <Alert severity="info" icon={<InfoCircle size={16} />} sx={{ py: 0.5 }}>
                     Pastikan COA dan nilai tiap item sudah sesuai sebelum dikirim ke approval.
                   </Alert>
@@ -1212,6 +1232,7 @@ export default function PengajuanDanaForm({ mode = 'create', initialData = null,
           </Grid>
         </Grid>
       </form>
+      <KasbonConfirmDialog open={askKasbon} hits={kasbonFound} onClose={() => setAskKasbon(false)} onConfirm={confirmKasbon} />
     </FormikProvider>
   );
 }
