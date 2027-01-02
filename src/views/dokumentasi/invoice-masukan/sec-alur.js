@@ -19,7 +19,7 @@ export default function SecAlur() {
       intro="Setiap invoice melewati status yang sama, apa pun jenisnya. Yang berbeda hanya apa yang terjadi setelah invoice disetujui.">
 
       <SubTitle id="alur-status">3.1 Status invoice</SubTitle>
-      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, maxWidth: 1000, overflowX: "auto" }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, overflowX: "auto" }}>
         <Typography variant="overline" color="text.secondary">Jalur normal</Typography>
         <FlowRow nodes={[
           { label: "Draft", sub: "dibuat pembuat", color: "default" },
@@ -28,7 +28,7 @@ export default function SecAlur() {
           { label: "Dibayar", sub: "di Orders Payments", color: "primary", arrow: "Kasir bayar" },
         ]} />
         <Typography variant="overline" color="text.secondary" display="block" sx={{ mt: 3 }}>Jalur lain</Typography>
-        <DocTable dense maxWidth={940}
+        <DocTable dense
           columns={[
             { key: "dari", label: "Dari", width: 190 },
             { key: "aksi", label: "Aksi", width: 190 },
@@ -49,7 +49,7 @@ export default function SecAlur() {
       </Callout>
 
       <SubTitle id="alur-setuju">3.2 Apa yang terjadi saat invoice disetujui</SubTitle>
-      <Grid container spacing={2} sx={{ mb: 2.5, maxWidth: 1000 }}>
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
           <OutcomeCard title="Purchase Order" items={[
             <>Faktur PO yang sudah ada dilengkapi: <b>kode faktur</b> berisi no invoice pemasok, <b>tanggal faktur</b> = tanggal invoice, <b>jatuh tempo</b> dihitung ulang dari tanggal invoice + TOP.</>,
@@ -91,7 +91,7 @@ export default function SecAlur() {
       />
 
       <SubTitle id="alur-ujung">3.4 Gambaran ujung ke ujung</SubTitle>
-      <Box sx={{ maxWidth: 1000, mb: 2 }}>
+      <Box sx={{ mb: 2 }}>
         <DocTable dense
           columns={[{ key: "no", label: "#", width: 40 }, { key: "tahap", label: "Tahap", width: 220 }, { key: "po", label: "Purchase Order" }, { key: "mitra", label: "Mitra" }]}
           rows={[

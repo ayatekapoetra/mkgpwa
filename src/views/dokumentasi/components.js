@@ -1,38 +1,62 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { alpha, useTheme } from "@mui/material/styles";
 import {
+  Accordion, AccordionDetails, AccordionSummary,
   Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography
 } from "@mui/material";
-import { ArrowDown, ArrowRight, InfoCircle, Lamp, TickCircle, Warning2 } from "iconsax-react";
+import { ArrowDown, ArrowDown2, ArrowRight, InfoCircle, Lamp, TickCircle, Warning2 } from "iconsax-react";
 
 /** Komponen tampilan halaman dokumentasi (dipakai ulang oleh dokumen fitur lain). */
 
+/** Lebar teks yang nyaman dibaca. Tabel, jurnal, dan kartu kasus memakai lebar kolom penuh. */
+const TEXT_WIDTH = 760;
+/** Jarak berhenti saat lompat ke bagian: tinggi header (64) + ruang napas. */
+const SCROLL_MARGIN = "88px";
+
+/** Tautan # di samping judul, muncul saat disorot, untuk menyalin alamat bagian. */
+function AnchorMark({ id }) {
+  if (!id) return null;
+  return (
+    <Box component="a" href={`#${id}`} aria-label="Tautan ke bagian ini" className="doc-anchor"
+      sx={{ ml: 1, color: "text.secondary", fontWeight: 400, textDecoration: "none", opacity: 0, "&:hover": { color: "primary.main" }, "&:focus-visible": { opacity: 1 }, "@media print": { display: "none" } }}>
+      #
+    </Box>
+  );
+}
+
+const showAnchor = { "&:hover .doc-anchor": { opacity: 1 } };
+
 export function DocSection({ id, number, title, intro, children }) {
   return (
-    <Box component="section" id={id} sx={{ scrollMarginTop: 96, mb: 6 }}>
-      <Stack direction="row" spacing={1.5} alignItems="baseline" sx={{ mb: 1 }}>
-        {number ? <Typography variant="h4" color="primary.main" sx={{ fontVariantNumeric: "tabular-nums" }}>{number}</Typography> : null}
-        <Typography variant="h4">{title}</Typography>
+    <Box component="section" id={id}
+      sx={{ scrollMarginTop: SCROLL_MARGIN, "& + &": { mt: 6, pt: 6, borderTop: 1, borderColor: "divider", scrollMarginTop: "40px" } }}>
+      <Stack direction="row" spacing={1.5} alignItems="baseline" sx={{ mb: 1.5, ...showAnchor }}>
+        {number ? <Typography variant="h3" component="span" color="primary.main" sx={{ fontVariantNumeric: "tabular-nums" }}>{number}</Typography> : null}
+        <Typography variant="h3" component="h2">{title}<AnchorMark id={id} /></Typography>
       </Stack>
-      {intro ? <Typography variant="body1" color="text.secondary" sx={{ mb: 2.5, maxWidth: 860 }}>{intro}</Typography> : null}
+      {intro ? <Typography variant="body1" color="text.secondary" sx={{ mb: 3, maxWidth: TEXT_WIDTH }}>{intro}</Typography> : null}
       {children}
     </Box>
   );
 }
 
 export function SubTitle({ id, children }) {
-  return <Typography id={id} variant="h5" sx={{ mt: 3.5, mb: 1.25, scrollMarginTop: 96 }}>{children}</Typography>;
+  return (
+    <Typography id={id} variant="h5" component="h3" sx={{ mt: 4.5, mb: 1.5, fontSize: "1.0625rem", scrollMarginTop: SCROLL_MARGIN, ...showAnchor }}>
+      {children}<AnchorMark id={id} />
+    </Typography>
+  );
 }
 
 export function P({ children, sx }) {
-  return <Typography variant="body1" sx={{ mb: 1.5, maxWidth: 860, lineHeight: 1.7, ...sx }}>{children}</Typography>;
+  return <Typography variant="body1" sx={{ mb: 1.5, maxWidth: TEXT_WIDTH, lineHeight: 1.7, ...sx }}>{children}</Typography>;
 }
 
 export function Bullets({ items, ordered = false }) {
   return (
-    <Box component={ordered ? "ol" : "ul"} sx={{ pl: 3, mt: 0, mb: 2, maxWidth: 860, "& li": { mb: 0.75, lineHeight: 1.7 } }}>
+    <Box component={ordered ? "ol" : "ul"} sx={{ listStyle: ordered ? "decimal" : "disc", pl: 3, mt: 0, mb: 2, maxWidth: TEXT_WIDTH, "& li": { mb: 0.75, lineHeight: 1.7 } }}>
       {items.map((it, i) => <li key={i}><Typography variant="body1" component="span">{it}</Typography></li>)}
     </Box>
   );
@@ -51,33 +75,50 @@ export function Callout({ type = "info", title, children }) {
   const Icon = cfg.icon;
   const main = theme.palette[cfg.color].main;
   return (
-    <Box sx={{ display: "flex", gap: 1.5, p: 1.75, mb: 2, maxWidth: 860, borderRadius: 1.5, border: 1, borderColor: alpha(main, 0.35), bgcolor: alpha(main, 0.06) }}>
+    <Box sx={{ display: "flex", gap: 1.5, p: 1.75, mb: 2.5, maxWidth: TEXT_WIDTH, borderRadius: 1.5, border: 1, borderColor: alpha(main, 0.35), bgcolor: alpha(main, 0.06) }}>
       <Box sx={{ color: main, pt: 0.25, flexShrink: 0 }}><Icon size={20} variant="Bulk" /></Box>
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle2" sx={{ color: main, mb: 0.25 }}>{title || cfg.label}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.25 }}>{title || cfg.label}</Typography>
         <Typography variant="body2" component="div" sx={{ lineHeight: 1.7 }}>{children}</Typography>
       </Box>
     </Box>
   );
 }
 
-/** Tabel sederhana: columns = [{ key, label, width?, align? }], rows = [{ key: node }]. */
-export function DocTable({ columns, rows, dense = false, maxWidth = 1000 }) {
+/** Di layar sempit tiap baris tabel menjadi satu blok: kolom pertama sebagai judul, sisanya berlabel. */
+const stackedTable = (theme) => ({
+  [theme.breakpoints.down("sm").replace("@media", "@media screen and")]: {
+    "& thead": { display: "none" },
+    "& table, & tbody, & tr, & td": { display: "block", width: "100% !important" },
+    "& tr": { py: 1.25, borderBottom: 1, borderColor: "divider" },
+    "& tr:last-of-type": { borderBottom: 0 },
+    "& td": { border: 0, px: "16px !important", py: 0.5, textAlign: "left", whiteSpace: "normal" },
+    "& td:after": { display: "none" },
+    "& td:not(:first-of-type)[data-label]:before": { content: "attr(data-label)", display: "block", fontSize: "0.75rem", color: "text.secondary" },
+  },
+});
+
+/**
+ * Tabel sederhana: columns = [{ key, label, width?, align? }], rows = [{ key: node, _id?, _sx? }].
+ * stack=false mempertahankan bentuk tabel di layar sempit (untuk tabel angka).
+ */
+export function DocTable({ columns, rows, dense = false, maxWidth = "100%", stack = true }) {
+  const theme = useTheme();
   return (
-    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2.5, maxWidth, overflowX: "auto" }}>
+    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2.5, maxWidth, overflowX: "auto", ...(stack ? stackedTable(theme) : {}) }}>
       <Table size={dense ? "small" : "medium"}>
         <TableHead>
           <TableRow>
             {columns.map((c) => (
-              <TableCell key={c.key} align={c.align || "left"} sx={{ width: c.width, whiteSpace: "nowrap", fontWeight: 700, bgcolor: "action.hover" }}>{c.label}</TableCell>
+              <TableCell key={c.key} align={c.align || "left"} sx={{ width: c.width, whiteSpace: "nowrap", fontWeight: 600, bgcolor: "action.hover" }}>{c.label}</TableCell>
             ))}
           </TableRow>
         </TableHead>
         <TableBody>
           {rows.map((r, i) => (
-            <TableRow key={i} sx={r._sx}>
+            <TableRow key={i} id={r._id} data-jump={r._id ? "" : undefined} sx={{ scrollMarginTop: SCROLL_MARGIN, ...r._sx }}>
               {columns.map((c) => (
-                <TableCell key={c.key} align={c.align || "left"} sx={{ verticalAlign: "top", lineHeight: 1.6, ...(c.mono ? { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } : {}) }}>
+                <TableCell key={c.key} align={c.align || "left"} data-label={c.label || undefined} sx={{ verticalAlign: "top", lineHeight: 1.6, ...(c.mono ? { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } : {}) }}>
                   {r[c.key]}
                 </TableCell>
               ))}
@@ -89,11 +130,58 @@ export function DocTable({ columns, rows, dense = false, maxWidth = 1000 }) {
   );
 }
 
+/** Tabel pesan error: rows = [{ pesan, sebab, solusi }]. Baris ke-n bisa dituju lewat #error-n. */
+export function ErrorTable({ rows }) {
+  return (
+    <DocTable dense
+      columns={[
+        { key: "pesan", label: "Pesan", width: 300 },
+        { key: "sebab", label: "Penyebab" },
+        { key: "solusi", label: "Yang perlu dilakukan" },
+      ]}
+      rows={rows.map((e, i) => ({ ...e, _id: `error-${i + 1}`, pesan: <Typography variant="body2" fontWeight={600}>{e.pesan}</Typography> }))}
+    />
+  );
+}
+
+/** Tanya jawab: items = [{ q, a }]. Pertanyaan ke-n bisa dituju lewat #faq-n dan langsung terbuka. */
+export function FaqList({ items }) {
+  const [open, setOpen] = useState([]);
+  useEffect(() => {
+    const openTarget = () => {
+      const match = /^#(faq-\d+)$/.exec(window.location.hash);
+      if (match) setOpen((prev) => (prev.includes(match[1]) ? prev : [...prev, match[1]]));
+    };
+    openTarget();
+    window.addEventListener("hashchange", openTarget);
+    return () => window.removeEventListener("hashchange", openTarget);
+  }, []);
+  return (
+    <Box sx={{ maxWidth: TEXT_WIDTH }}>
+      {items.map((f, i) => {
+        const id = `faq-${i + 1}`;
+        return (
+          <Accordion key={id} id={id} data-jump="" disableGutters variant="outlined" expanded={open.includes(id)}
+            onChange={(_, on) => setOpen((prev) => (on ? [...prev, id] : prev.filter((x) => x !== id)))}
+            sx={{ scrollMarginTop: SCROLL_MARGIN, "&:not(:last-of-type)": { borderBottom: 0 } }}>
+            <AccordionSummary expandIcon={<ArrowDown2 size={16} />}>
+              <Typography variant="subtitle1" component="h3">{f.q}</Typography>
+            </AccordionSummary>
+            <AccordionDetails sx={{ pl: 5, py: 1.5 }}>
+              <Typography variant="body1" component="div" color="text.secondary" sx={{ lineHeight: 1.7 }}>{f.a}</Typography>
+            </AccordionDetails>
+          </Accordion>
+        );
+      })}
+    </Box>
+  );
+}
+
 /** Langkah bernomor. steps = [{ title, body }]. */
 export function Steps({ steps }) {
   const theme = useTheme();
   return (
-    <Box sx={{ mb: 2.5, maxWidth: 860 }}>
+    <Box sx={{ mb: 2.5, maxWidth: TEXT_WIDTH }}>
       {steps.map((s, i) => (
         <Box key={i} sx={{ display: "flex", gap: 2, position: "relative", pb: i === steps.length - 1 ? 0 : 2.5 }}>
           {i < steps.length - 1 ? <Box sx={{ position: "absolute", left: 15, top: 34, bottom: 0, width: 2, bgcolor: alpha(theme.palette.primary.main, 0.2) }} /> : null}
@@ -153,11 +241,11 @@ export function FlowRow({ nodes }) {
 export function CaseCard({ id, number, title, tags = [], situation, children }) {
   const theme = useTheme();
   return (
-    <Paper id={id} variant="outlined" sx={{ mb: 3, maxWidth: 1000, overflow: "hidden", scrollMarginTop: 96 }}>
+    <Paper id={id} data-jump="" variant="outlined" sx={{ mb: 3, overflow: "hidden", scrollMarginTop: SCROLL_MARGIN }}>
       <Box sx={{ px: 2.5, py: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.06), borderBottom: 1, borderColor: "divider" }}>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Chip size="small" color="primary" label={`Kasus ${number}`} />
-          <Typography variant="h6">{title}</Typography>
+          <Typography variant="subtitle1" component="h3">{title}</Typography>
           {tags.map((t) => <Chip key={t} size="small" variant="outlined" label={t} />)}
         </Stack>
       </Box>
@@ -198,7 +286,7 @@ export function Journal({ title, lines, note, fullWidth = false }) {
   return (
     <Box sx={{ mb: 2 }}>
       {title ? <Typography variant="subtitle2" sx={{ mb: 0.75 }}>{title}</Typography> : null}
-      <DocTable dense maxWidth={fullWidth ? "100%" : 720}
+      <DocTable dense stack={false} maxWidth={fullWidth ? "100%" : TEXT_WIDTH}
         columns={[{ key: "akun", label: "Akun" }, { key: "d", label: "Debit", align: "right", mono: true }, { key: "k", label: "Kredit", align: "right", mono: true }]}
         rows={lines.map(([akun, d, k, bold]) => ({ akun: bold ? <b>{akun}</b> : akun, d: bold ? <b>{d}</b> : d, k: bold ? <b>{k}</b> : k, _sx: bold ? { bgcolor: "action.hover" } : undefined }))} />
       {note ? <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: -1.5, mb: 1 }}>{note}</Typography> : null}

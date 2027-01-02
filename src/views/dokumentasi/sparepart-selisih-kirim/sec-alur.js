@@ -10,7 +10,7 @@ export default function SecAlur() {
       intro="Setiap dokumen Tutup Selisih Kirim melewati status yang sama. Jurnal baru dibuat saat dokumen disetujui.">
 
       <SubTitle id="alur-status">3.1 Status dokumen</SubTitle>
-      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, maxWidth: 1000, overflowX: "auto" }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, overflowX: "auto" }}>
         <Typography variant="overline" color="text.secondary">Jalur normal</Typography>
         <FlowRow nodes={[
           { label: "Draft", sub: "dibuat gudang", color: "default" },
@@ -18,7 +18,7 @@ export default function SecAlur() {
           { label: "Disetujui", sub: "jurnal dikirim ke mkgkeu", color: "success", arrow: "Setujui" },
         ]} />
         <Typography variant="overline" color="text.secondary" display="block" sx={{ mt: 3 }}>Jalur lain</Typography>
-        <DocTable dense maxWidth={940}
+        <DocTable dense
           columns={[
             { key: "dari", label: "Dari", width: 170 },
             { key: "aksi", label: "Aksi", width: 130 },

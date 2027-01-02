@@ -10,7 +10,7 @@ export default function SecAlur() {
       intro="Dokumen hanya punya tiga status di mkgapp. Persetujuan dan posting jurnal terjadi di mkgkeu dan dipantau lewat bagian Status di akuntansi.">
 
       <SubTitle id="alur-status">3.1 Status dokumen</SubTitle>
-      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, maxWidth: 1000, overflowX: "auto" }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, overflowX: "auto" }}>
         <Typography variant="overline" color="text.secondary">Jalur normal</Typography>
         <FlowRow nodes={[
           { label: "Draft", sub: "dicatat kasir", color: "default" },
@@ -18,7 +18,7 @@ export default function SecAlur() {
           { label: "Posted di mkgkeu", sub: "oleh akuntan", color: "success", arrow: "Akuntan post" },
         ]} />
         <Typography variant="overline" color="text.secondary" display="block" sx={{ mt: 3 }}>Jalur lain</Typography>
-        <DocTable dense maxWidth={940}
+        <DocTable dense
           columns={[
             { key: "dari", label: "Dari", width: 150 },
             { key: "aksi", label: "Aksi", width: 130 },

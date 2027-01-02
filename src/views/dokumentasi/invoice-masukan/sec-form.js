@@ -46,7 +46,7 @@ export default function SecForm() {
         { kolom: "Selisih", arti: "Subtotal invoice dikurangi subtotal PO untuk qty yang sama. Hijau 0 berarti cocok." },
       ]} />
       <Callout type="warning" title="Selisih harga">
-        Kalau total selisih lebih dari Rp5, field <Ui>Alasan selisih harga *</Ui> muncul dan wajib diisi minimal 10 karakter.
+        Kalau total selisih lebih dari Rp5, field <Ui>Alasan selisih harga *</Ui> muncul dan wajib diisi minimal 10 karakter.{" "}
         <b>PO cara lama:</b> selisih <b>hanya dicatat</b>. Nilai faktur PO dan jurnal tidak berubah. Bila selisih itu memang harus dibayar,
         ajukan perubahan nilai lewat <Ui>Koreksi Faktur</Ui> di menu Faktur Pembelian.
         <br /><b>PO cara baru (utang saat DO):</b> selisih <b>ikut dijurnal</b> ke akun Selisih Harga (bawaan 11040 Persediaan) dan nilai faktur PO
