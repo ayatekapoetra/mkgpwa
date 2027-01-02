@@ -33,6 +33,7 @@ import OrderPaymentFilter, {
 } from "./filter";
 import OrderPaymentList from "./list";
 import AssetPaymentList, { useAssetPaymentQueueCount } from "./asset-payments";
+import EmployeeLoanPaymentList, { useEmployeeLoanTab } from "./employee-loans";
 import useFilterStorage from "hooks/useFilterStorage";
 
 const money = (v) =>
@@ -64,6 +65,8 @@ export default function OrderPaymentPage() {
   // Tab "Pembayaran Aset": instruksi pembayaran aset (angsuran leasing/DP), baca-saja di sini.
   const [tab, setTab] = useState("invoice");
   const assetQueue = useAssetPaymentQueueCount(params, true);
+  // Tab "Kasbon Karyawan": PRD-KSB-001, baca-saja di sini.
+  const loanTab = useEmployeeLoanTab(params);
   const {
     permissions,
     loading: accessLoading,
@@ -215,6 +218,8 @@ export default function OrderPaymentPage() {
             <Button variant="contained" startIcon={<AddIcon />} href="/asset-payment-instructions/create">
               Instruksi Aset
             </Button>
+          ) : tab === "kasbon" ? (
+            <Button variant="outlined" href="/pinjaman-karyawan">Pinjaman Karyawan</Button>
           ) : canRead ? (
             <Stack direction="row" spacing={1.5} alignItems="center">
               {permissions?.can_post || permissions?.can_create || permissions?.can_update ? (
@@ -256,9 +261,21 @@ export default function OrderPaymentPage() {
               </Badge>
             }
           />
+          {loanTab.visible ? (
+            <Tab
+              value="kasbon"
+              label={
+                <Badge color="warning" badgeContent={loanTab.queue} invisible={!loanTab.queue} sx={{ "& .MuiBadge-badge": { right: -12 } }}>
+                  Kasbon Karyawan
+                </Badge>
+              }
+            />
+          ) : null}
         </Tabs>
         {tab === "asset" ? (
           <AssetPaymentList params={params} />
+        ) : tab === "kasbon" ? (
+          <EmployeeLoanPaymentList params={params} />
         ) : accessLoading || loading ? (
           <Box py={6} display="flex" justifyContent="center">
             <CircularProgress size={28} />

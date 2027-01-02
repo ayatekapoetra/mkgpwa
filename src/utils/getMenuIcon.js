@@ -63,6 +63,7 @@ import {
   Danger,
   SearchStatus,
   UsdCoin,
+  MoneySend,
   TruckTick,
   Hospital,
   Lifebuoy,
@@ -103,6 +104,8 @@ const iconMap = {
   // PRD-KEU-ENT-001 §18: Cashier › Petty Cash Expenses (pengeluaran tunai kas kecil).
   emptyWallet: EmptyWallet,
   EmptyWallet: EmptyWallet,
+  // PRD-KSB-001: Cashier › Pinjaman Karyawan
+  MoneySend: MoneySend,
   noteText: NoteText,
   clipboardText: ClipboardText,
   shield: Shield,

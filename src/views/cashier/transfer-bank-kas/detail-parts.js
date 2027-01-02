@@ -136,7 +136,7 @@ export function CheckLine({ ok, warn, children }) {
   const color = ok ? "success.main" : warn ? "warning.main" : "text.disabled";
   return (
     <Stack direction="row" spacing={1} alignItems="flex-start" mt={0.5}>
-      <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: color, mt: "7px", flexShrink: 0 }} />
+      <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: color, position: "relative", top: "7px", flexShrink: 0 }} />
       <Typography variant="body2" color={warn ? "warning.dark" : "text.secondary"}>{children}</Typography>
     </Stack>
   );
